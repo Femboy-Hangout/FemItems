@@ -126,9 +126,14 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     private fun registerCommands() {
         val jukeboxCommands = jukebox?.let { JukeboxCommands(this, it) }
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
-            event.registrar().register(buildRootCommand("femitems"))
-            event.registrar().register(buildRootCommand("femi"))
-            jukeboxCommands?.let { event.registrar().register(it.build(), "Play NBS music and manage Custom Jukeboxes") }
+            val registrar = event.registrar()
+            val labels = registrar.register(buildRootCommand("femitems")) +
+                registrar.register(buildRootCommand("femi")) +
+                (jukeboxCommands?.let { registrar.register(it.build(), "Play NBS music and manage Custom Jukeboxes") } ?: emptySet())
+            // Paper also registers femitems:femitems, femitems:femi and femitems:femjukebox; only the plain ones are wanted.
+            val namespace = pluginMeta.name.lowercase()
+            val namespaced = labels.filter { ':' in it } + listOf("femitems", "femi", "femjukebox").map { "$namespace:$it" }
+            removeRootCommands(registrar.dispatcher.root, namespaced.distinct())
         }
     }
 
@@ -619,6 +624,27 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             }
         }
         return item
+    }
+
+    /**
+     * Drops [labels] from the command tree. Brigadier has no public removal, so this uses Paper's own
+     * `removeCommand` when the server has it, otherwise the node's child maps. Anything unexpected only logs.
+     */
+    private fun removeRootCommands(root: com.mojang.brigadier.tree.CommandNode<*>, labels: Collection<String>) {
+        if (labels.isEmpty()) return
+        try {
+            val paperRemove = runCatching { root.javaClass.getMethod("removeCommand", String::class.java) }.getOrNull()
+            if (paperRemove != null) {
+                labels.forEach { paperRemove.invoke(root, it) }
+                return
+            }
+            for (field in listOf("children", "literals")) {
+                val map = com.mojang.brigadier.tree.CommandNode::class.java.getDeclaredField(field).apply { isAccessible = true }.get(root)
+                (map as? MutableMap<*, *>)?.let { m -> labels.forEach { m.remove(it) } }
+            }
+        } catch (exception: Exception) {
+            logger.warning("Could not hide the namespaced commands (${labels.joinToString()}): $exception")
+        }
     }
 
     companion object {

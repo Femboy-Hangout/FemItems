@@ -132,6 +132,16 @@ class LiveServerFakePlayerIT {
                     )
                     opPlayer.awaitChatContaining("16 mob rules · 8 recipes · debug off", sinceIndex = opChatBeforeInfo)
 
+                    // Only the plain commands exist: /femi still works, the femitems: namespaced copies are gone.
+                    val opChatBeforeAlias = opPlayer.chatCount()
+                    opPlayer.sendCommand("femi")
+                    opPlayer.awaitChatContaining("[FemItems] v$pluginVersion on $expectedPlatformLabel", sinceIndex = opChatBeforeAlias)
+                    for (namespaced in listOf("femitems:femitems", "femitems:femi", "femitems:femjukebox")) {
+                        val mark = opPlayer.chatCount()
+                        opPlayer.sendCommand(namespaced)
+                        opPlayer.awaitChatContaining("command.unknown.command", sinceIndex = mark)
+                    }
+
                     // 3. Verify non-OP fake player cannot run /femitems reload
                     val guestChatMark = guestPlayer.chatCount()
                     guestPlayer.sendCommand("femitems reload")
