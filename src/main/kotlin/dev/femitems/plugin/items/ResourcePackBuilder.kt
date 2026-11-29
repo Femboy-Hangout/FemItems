@@ -63,6 +63,18 @@ object ResourcePackBuilder {
                 }
                 files["assets/$ns/equipment/${equipment.key}.json"] = json("""{"layers":{${layers.joinToString(",")}}}""")
             }
+            // Captioned equip sounds: an event of our own that plays the chosen sound, with its own subtitle.
+            val captioned = pack.equipment.filter { it.caption != null && it.sound != null }
+            if (captioned.isNotEmpty()) {
+                fun event(e: EquipmentDefinition) = e.captionedSound.substringAfter(':')
+                fun subtitle(e: EquipmentDefinition) = "subtitles.$ns.${event(e)}"
+                files["assets/$ns/sounds.json"] = json(
+                    captioned.joinToString(",", "{", "}") { e ->
+                        """${quote(event(e))}:{"sounds":[{"name":${quote(e.sound!!)},"type":"event"}],"subtitle":${quote(subtitle(e))}}"""
+                    },
+                )
+                files["assets/$ns/lang/en_us.json"] = json(captioned.joinToString(",", "{", "}") { e -> "${quote(subtitle(e))}:${quote(e.caption!!)}" })
+            }
         }
         for ((path, data) in extra.files) {
             if (path in files) throw ContentPackException(extra.fileFor(path), "resourcepack/include/$path clashes with a file FemItems generates for custom items; rename or remove it")

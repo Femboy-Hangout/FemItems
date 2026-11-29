@@ -175,16 +175,54 @@ data class CustomItemDefinition(
     val soulbound: Boolean = false,
     /** Announced to the whole server when a mob drops it. */
     val announce: Boolean = false,
+    /** Hide the vanilla "When on Body / In Main Hand" attribute lines, for items whose lore says it all. */
+    val hideAttributes: Boolean = false,
     /** Equipment asset id (`namespace:name`) giving the worn texture, for armour. */
     val equipment: String?,
     val armorSlot: ArmorSlot?,
+    /** Sound played when it is put on, from its [equipment]'s `sound`/`caption`; null = the material's own. */
+    val equipSound: String? = null,
+) {
+    val id: String get() = "$namespace:$key"
+}
+
+/** A potion effect a set bonus gives while worn; [level] 1 = level I. */
+data class SetEffect(val effect: NamespacedKey, val level: Int)
+
+/**
+ * An armour set (`sets:` in a content pack): wearing every one of [pieces] (full item ids) gives [effects]
+ * and [attributes] until a piece comes off.
+ */
+data class SetBonusDefinition(
+    val namespace: String,
+    val key: String,
+    /** Shown when the bonus turns on/off (MiniMessage or `&` codes); null = the set id. */
+    val name: String?,
+    val pieces: List<String>,
+    val effects: List<SetEffect>,
+    val attributes: List<AttributeSpec>,
 ) {
     val id: String get() = "$namespace:$key"
 }
 
 /** Worn-armour textures: [layer1] (helmet, chestplate, boots) and [layer2] (leggings), as texture paths. */
-data class EquipmentDefinition(val namespace: String, val key: String, val layer1: String?, val layer2: String?) {
+data class EquipmentDefinition(
+    val namespace: String,
+    val key: String,
+    val layer1: String?,
+    val layer2: String?,
+    /** Sound event key played when a piece is put on (e.g. `minecraft:item.armor.equip_netherite`); null = the material's own. */
+    val sound: String? = null,
+    /** Closed-caption text; the resource pack then defines its own sound event ([captionedSound]) that plays [sound]. */
+    val caption: String? = null,
+) {
     val id: String get() = "$namespace:$key"
+
+    /** The generated sound event that carries [caption]. */
+    val captionedSound: String get() = "$namespace:item.armor.equip.$key"
+
+    /** What the item's equippable component plays: the captioned event, else [sound]. */
+    val equipSound: String? get() = if (caption != null) captionedSound else sound
 }
 
 /** A `contents/<namespace>/` folder: its YAML definitions plus the texture files they reference. */
@@ -193,6 +231,7 @@ data class ContentPack(
     val folder: Path,
     val items: List<CustomItemDefinition>,
     val equipment: List<EquipmentDefinition>,
+    val sets: List<SetBonusDefinition> = emptyList(),
 ) {
     fun texturePath(texture: String): Path = folder.resolve("textures").resolve("$texture.png")
 }
@@ -217,7 +256,32 @@ class ContentPackLoader(
         val folders = Files.list(contentsFolder).use { stream ->
             stream.filter(Files::isDirectory).sorted().toList()
         }
-        return folders.map(::loadPack)
+        val packs = folders.map(::loadPack)
+        validateSets(packs)
+        // Equip sounds come from the equipment entry, which may live in another pack.
+        val sounds = packs.flatMap(ContentPack::equipment).mapNotNull { e -> e.equipSound?.let { e.id to it } }.toMap()
+        return packs.map { pack ->
+            pack.copy(items = pack.items.map { item -> item.equipment?.let(sounds::get)?.let { item.copy(equipSound = it) } ?: item })
+        }
+    }
+
+    /** Set pieces may come from any pack, so they are checked once every pack is loaded. */
+    private fun validateSets(packs: List<ContentPack>) {
+        val items = packs.flatMap(ContentPack::items).associateBy(CustomItemDefinition::id)
+        for (pack in packs) {
+            val file = pack.folder.resolve("items.yml").toFile()
+            for (set in pack.sets) {
+                val where = "contents/${pack.namespace} sets.${set.key}"
+                val slots = HashMap<ArmorSlot, String>()
+                for (piece in set.pieces) {
+                    val item = items[piece] ?: throw ContentPackException(file, "$where.pieces: unknown item '$piece'")
+                    val slot = item.armorSlot ?: throw ContentPackException(file, "$where.pieces: '$piece' is not armour (sets are worn helmet, chestplate, leggings and boots)")
+                    slots.put(slot, piece)?.let { other ->
+                        throw ContentPackException(file, "$where.pieces: '$other' and '$piece' are both worn on ${slot.configName}, so the set could never be complete")
+                    }
+                }
+            }
+        }
     }
 
     private fun loadPack(folder: Path): ContentPack {
@@ -231,6 +295,7 @@ class ContentPackLoader(
         }
         val items = ArrayList<CustomItemDefinition>()
         val equipment = ArrayList<EquipmentDefinition>()
+        val sets = ArrayList<SetBonusDefinition>()
         for (path in yamlFiles) {
             val file = path.toFile()
             val yaml = YamlConfiguration()
@@ -250,18 +315,35 @@ class ContentPackLoader(
                     items += readItem(section.getConfigurationSection(key), namespace, key, "$where items.$key", file)
                 }
             }
+            yaml.getConfigurationSection("sets")?.let { section ->
+                for (key in section.getKeys(false)) {
+                    sets += readSet(section.getConfigurationSection(key), namespace, key, "$where sets.$key", file)
+                }
+            }
         }
-        val pack = ContentPack(namespace, folder, items, equipment)
+        val pack = ContentPack(namespace, folder, items, equipment, sets)
         validate(pack)
         return pack
     }
 
     private fun readEquipment(section: ConfigurationSection?, namespace: String, key: String, where: String, file: File): EquipmentDefinition {
         if (section == null || !KEY.matches(key)) throw ContentPackException(file, "$where: invalid equipment entry")
+        for (option in section.getKeys(false)) {
+            if (option !in EQUIPMENT_OPTIONS) throw ContentPackException(file, "$where.$option: unknown option (options: ${EQUIPMENT_OPTIONS.joinToString(", ")})")
+        }
         val layer1 = section.getString("layer-1")?.let { checkedTexture(it, "$where.layer-1", file) }
         val layer2 = section.getString("layer-2")?.let { checkedTexture(it, "$where.layer-2", file) }
         if (layer1 == null && layer2 == null) throw ContentPackException(file, "$where needs layer-1 and/or layer-2")
-        return EquipmentDefinition(namespace, key, layer1, layer2)
+        val sound = section.getString("sound")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.let { raw ->
+            ARMOR_SOUNDS[raw]?.let { "minecraft:item.armor.equip_$it" }
+                ?: raw.takeIf(SOUND_KEY::matches)?.let { if (':' in it) it else "minecraft:$it" }
+                ?: throw ContentPackException(file, "$where.sound must be one of ${ARMOR_SOUNDS.keys.joinToString(", ")} or a sound key like minecraft:item.armor.equip_iron")
+        }
+        val caption = section.getString("caption")?.trim()?.takeIf(String::isNotEmpty)
+        if (caption != null && sound == null) {
+            throw ContentPackException(file, "$where.caption needs a sound to play (e.g. sound: netherite)")
+        }
+        return EquipmentDefinition(namespace, key, layer1, layer2, sound, caption)
     }
 
     private fun readItem(section: ConfigurationSection?, namespace: String, key: String, where: String, file: File): CustomItemDefinition {
@@ -350,9 +432,46 @@ class ContentPackLoader(
             onHit = section.get("on-hit")?.let { readOnHit(section.getConfigurationSection("on-hit"), "$where.on-hit", file) },
             soulbound = flag(section, "soulbound", where, file),
             announce = flag(section, "announce", where, file),
+            hideAttributes = flag(section, "hide-attributes", where, file),
             equipment = equipment,
             armorSlot = armorSlot,
         )
+    }
+
+    private fun readSet(section: ConfigurationSection?, namespace: String, key: String, where: String, file: File): SetBonusDefinition {
+        if (section == null) throw ContentPackException(file, "$where must be a section (options: ${SET_OPTIONS.joinToString(", ")})")
+        if (!KEY.matches(key)) throw ContentPackException(file, "$where: set id must be lowercase (a-z, 0-9, _ . -)")
+        for (option in section.getKeys(false)) {
+            if (option !in SET_OPTIONS) throw ContentPackException(file, "$where.$option: unknown option (options: ${SET_OPTIONS.joinToString(", ")})")
+        }
+        val pieces = section.getStringList("pieces").map { raw ->
+            val id = raw.trim().lowercase(Locale.ROOT)
+            if (':' in id) id else "$namespace:$id"
+        }.distinct()
+        if (pieces.size < 2) throw ContentPackException(file, "$where.pieces needs at least 2 items (e.g. [my_helmet, my_chestplate, my_leggings, my_boots])")
+        val effects = ArrayList<SetEffect>()
+        section.getConfigurationSection("effects")?.let { effectSection ->
+            for (name in effectSection.getKeys(false)) {
+                val effectKey = minecraftKey(name) ?: throw ContentPackException(file, "$where.effects.$name: invalid key")
+                if (!effectExists(effectKey)) throw ContentPackException(file, "$where.effects.$name: unknown effect")
+                val level = number(effectSection.get(name))?.takeIf { it == Math.floor(it) }?.toInt()
+                    ?: throw ContentPackException(file, "$where.effects.$name must be a whole number (the level, 1 = I)")
+                if (level !in 1..10) throw ContentPackException(file, "$where.effects.$name must be 1 to 10")
+                effects += SetEffect(effectKey, level)
+            }
+        } ?: section.get("effects")?.let { throw ContentPackException(file, "$where.effects must be a section, e.g. { regeneration: 1 }") }
+        val attributes = ArrayList<AttributeSpec>()
+        section.getConfigurationSection("attributes")?.let { attrSection ->
+            for (name in attrSection.getKeys(false)) {
+                val attributeKey = minecraftKey(name) ?: throw ContentPackException(file, "$where.attributes.$name: invalid key")
+                if (!attributeExists(attributeKey)) throw ContentPackException(file, "$where.attributes.$name: unknown attribute")
+                val spec = readAttribute(attrSection, name, attributeKey, "$where.attributes.$name", file)
+                if (spec.slot != null) throw ContentPackException(file, "$where.attributes.$name.slot: a set bonus has no slot; leave it out")
+                attributes += spec
+            }
+        }
+        if (effects.isEmpty() && attributes.isEmpty()) throw ContentPackException(file, "$where needs effects and/or attributes")
+        return SetBonusDefinition(namespace, key, section.getString("name"), pieces, effects, attributes)
     }
 
     private fun readAbility(section: ConfigurationSection?, where: String, file: File): ItemAbility {
@@ -530,7 +649,7 @@ class ContentPackLoader(
         /** Every option an item section may have; anything else is a typo and is reported. */
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
-            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "announce",
+            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "announce", "hide-attributes",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val ABILITY_OPTIONS = listOf("type", "cooldown", "cooldown-message")
         private val ON_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "heal")
@@ -543,8 +662,18 @@ class ContentPackLoader(
             "stack-size" to "max-stack-size", "max_stack_size" to "max-stack-size",
             "enchantments" to "enchants", "attribute" to "attributes", "display-name" to "name",
             "onhit" to "on-hit", "on_hit" to "on-hit", "soul-bound" to "soulbound", "soulbind" to "soulbound",
+            "hide_attributes" to "hide-attributes", "hide-stats" to "hide-attributes", "hide-tooltip" to "hide-attributes",
         )
         private val ATTRIBUTE_OPTIONS = setOf("amount", "operation", "slot")
+        private val EQUIPMENT_OPTIONS = listOf("layer-1", "layer-2", "sound", "caption")
+        /** `sound:` shorthands -> the vanilla `item.armor.equip_<name>` event. */
+        private val ARMOR_SOUNDS = linkedMapOf(
+            "leather" to "leather", "chain" to "chain", "chainmail" to "chain", "iron" to "iron", "gold" to "gold",
+            "golden" to "gold", "diamond" to "diamond", "netherite" to "netherite", "turtle" to "turtle",
+            "elytra" to "elytra", "copper" to "copper", "generic" to "generic",
+        )
+        private val SOUND_KEY = Regex("([a-z0-9_.-]+:)?[a-z0-9_./-]+")
+        private val SET_OPTIONS = listOf("name", "pieces", "effects", "attributes")
         /** Vanilla equipment slot group names (`EquipmentSlotGroup.getByName`). */
         val SLOT_GROUPS = listOf("mainhand", "offhand", "hand", "head", "chest", "legs", "feet", "armor", "body", "any")
         private val HANDHELD_SUFFIXES = listOf("_SWORD", "_AXE", "_PICKAXE", "_SHOVEL", "_HOE", "_SPEAR")

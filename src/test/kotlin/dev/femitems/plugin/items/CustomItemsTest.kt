@@ -484,12 +484,51 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `smithing recipes read template, base and addition, with optional slots`() {
+        val parsed = parse(
+            """
+            recipes:
+              upgrade:
+                type: smithing
+                template: netherite_upgrade_smithing_template
+                base: minecraft:netherite_sword
+                addition: blossom_studios:platinum_ingot
+                result:
+                  item: blossom_studios:platinum_sword
+              bare:
+                type: smithing
+                template: none
+                base: blossom_studios:platinum_sword
+                result:
+                  material: NETHERITE_SWORD
+            """,
+        )
+        val upgrade = parsed.recipes[0] as dev.femitems.plugin.SmithingRecipeDefinition
+        assertEquals(Ingredient.Vanilla(Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE), upgrade.template)
+        assertEquals(Ingredient.Vanilla(Material.NETHERITE_SWORD), upgrade.base)
+        assertEquals(Ingredient.Custom("blossom_studios:platinum_ingot"), upgrade.addition)
+        assertEquals("blossom_studios:platinum_sword", upgrade.result.customItem)
+        val bare = parsed.recipes[1] as dev.femitems.plugin.SmithingRecipeDefinition
+        assertNull(bare.template)
+        assertNull(bare.addition)
+        assertEquals(Ingredient.Custom("blossom_studios:platinum_sword"), bare.base)
+
+        fun error(yaml: String) = assertFailsWith<IllegalArgumentException> { parse(yaml) }.message!!
+        assertContains(error("recipes:\n  r:\n    type: smithing\n    addition: DIAMOND\n    result: { material: STONE }\n"), "recipes.r.base is required")
+        assertContains(error("recipes:\n  r:\n    type: smithing\n    base: NOT_AN_ITEM\n    result: { material: STONE }\n"), "Unknown ingredient in recipes.r.base")
+        // A smithing recipe naming a missing custom item is skipped like any other recipe.
+        val skipped = parse("recipes:\n  r:\n    type: smithing\n    base: DIAMOND_SWORD\n    addition: blossom_studios:ghost\n    result: { material: STONE }\n")
+        assertTrue(skipped.recipes.isEmpty())
+        assertContains(skipped.skipped.single(), "recipes.r skipped")
+    }
+
+    @Test
     fun `bad smelting recipes and invalid custom item use are errors`() {
         fun error(yaml: String) = assertFailsWith<IllegalArgumentException> { parse(yaml) }.message!!
         assertContains(error("recipes:\n  r:\n    type: shapeless\n    ingredients: [STONE]\n    result: { item: blossom_studios:platinum_sword, amount: 2 }\n"), "invalid amount")
         assertContains(error("recipes:\n  r:\n    type: smelting\n    result: { material: STONE }\n"), "ingredient is required")
         assertContains(error("recipes:\n  r:\n    type: smelting\n    ingredient: COBBLESTONE\n    machines: [oven]\n    result: { material: STONE }\n"), "unknown machine 'oven'")
-        assertContains(error("recipes:\n  r:\n    type: cooking\n    result: { material: STONE }\n"), "shaped, shapeless or smelting")
+        assertContains(error("recipes:\n  r:\n    type: cooking\n    result: { material: STONE }\n"), "shaped, shapeless, smelting or smithing")
         assertContains(
             error("mobs:\n  m:\n    entity: ZOMBIE\n    entity-tag: t\n    drops:\n      - { item: blossom_studios:raw_platinum, random-enchantment: true }\n"),
             "random-enchantment cannot be used with item",
@@ -858,5 +897,155 @@ class CustomItemsTest {
             net.kyori.adventure.text.format.TextDecoration.State.FALSE,
             mini.decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC),
         )
+    }
+
+    // ------------------------------------------------------------------ armour set bonuses
+
+    private val setItems = """
+        items:
+          plate_helmet: { material: NETHERITE_HELMET, texture: t }
+          plate_chestplate: { material: NETHERITE_CHESTPLATE, texture: t }
+          plate_leggings: { material: NETHERITE_LEGGINGS, texture: t }
+          plate_boots: { material: NETHERITE_BOOTS, texture: t }
+          plate_sword: { material: NETHERITE_SWORD, texture: t }
+    """.trimIndent()
+
+    @Test
+    fun `armour sets are read with their effects and attributes`(@TempDir root: Path) {
+        pack(
+            root, "ns",
+            setItems + "\n" + """
+            sets:
+              plate:
+                name: "<gradient:#ffffff:#8a7fff>Plate</gradient>"
+                pieces: [plate_helmet, ns:plate_chestplate, plate_leggings, plate_boots]
+                effects: { regeneration: 1, minecraft:resistance: 2 }
+                attributes:
+                  max_health: 4
+                  movement_speed: { amount: 0.1, operation: multiply_base }
+            """.trimIndent(),
+            "t",
+        )
+        val set = loader(root).load().single().sets.single()
+        assertEquals("ns:plate", set.id)
+        assertEquals(listOf("ns:plate_helmet", "ns:plate_chestplate", "ns:plate_leggings", "ns:plate_boots"), set.pieces)
+        assertEquals(listOf(SetEffect(NamespacedKey.minecraft("regeneration"), 1), SetEffect(NamespacedKey.minecraft("resistance"), 2)), set.effects)
+        assertEquals(
+            listOf(
+                AttributeSpec(NamespacedKey.minecraft("max_health"), 4.0),
+                AttributeSpec(NamespacedKey.minecraft("movement_speed"), 0.1, ModifierOperation.MULTIPLY_BASE),
+            ),
+            set.attributes,
+        )
+        assertEquals("<gradient:#ffffff:#8a7fff>Plate</gradient>", set.name)
+    }
+
+    @Test
+    fun `armour set mistakes are reported`(@TempDir root: Path) {
+        var n = 0
+        fun error(setYaml: String): String {
+            val folder = root.resolve("case${n++}")
+            pack(folder, "ns", setItems + "\nsets:\n" + setYaml.trimIndent().prependIndent("  "), "t")
+            return assertFailsWith<ContentPackException> { loader(folder).load() }.message!!
+        }
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_ghost]\n  effects: { regeneration: 1 }"), "unknown item 'ns:plate_ghost'")
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_sword]\n  effects: { regeneration: 1 }"), "'ns:plate_sword' is not armour")
+        assertContains(error("plate:\n  pieces: [plate_helmet]\n  effects: { regeneration: 1 }"), "needs at least 2 items")
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]"), "needs effects and/or attributes")
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]\n  effects: { regeneration: 11 }"), "must be 1 to 10")
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]\n  effects: { regeneration: 1.5 }"), "must be a whole number")
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]\n  bonus: { regeneration: 1 }"), "sets.plate.bonus: unknown option")
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]\n  attributes: { max_health: { amount: 4, slot: head } }"), "a set bonus has no slot")
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]\n  attributes: { flying: 1 }"), "unknown attribute")
+    }
+
+    @Test
+    fun `two pieces for the same slot can never complete a set`(@TempDir root: Path) {
+        pack(
+            root, "ns",
+            """
+            items:
+              plate_helmet: { material: NETHERITE_HELMET, texture: t }
+              other_helmet: { material: DIAMOND_HELMET, texture: t }
+            sets:
+              plate:
+                pieces: [plate_helmet, other_helmet]
+                attributes: { max_health: 2 }
+            """,
+            "t",
+        )
+        assertContains(assertFailsWith<ContentPackException> { loader(root).load() }.message!!, "are both worn on head")
+    }
+
+    @Test
+    fun `hide-attributes is read, off by default, and its misspellings get a hint`(@TempDir root: Path) {
+        pack(root, "ns", "items:\n  shown: { material: NETHERITE_HELMET, texture: t }\n  hidden: { material: NETHERITE_HELMET, texture: t, hide-attributes: true }\n", "t")
+        val items = loader(root).load().single().items.associateBy(CustomItemDefinition::key)
+        assertEquals(false, items.getValue("shown").hideAttributes)
+        assertEquals(true, items.getValue("hidden").hideAttributes)
+        val typo = root.resolve("typo")
+        pack(typo, "ns", "items:\n  bad: { material: NETHERITE_HELMET, texture: t, hide_attributes: true }\n", "t")
+        assertContains(assertFailsWith<ContentPackException> { loader(typo).load() }.message!!, "did you mean hide-attributes?")
+        val notBool = root.resolve("notbool")
+        pack(notBool, "ns", "items:\n  bad: { material: NETHERITE_HELMET, texture: t, hide-attributes: maybe }\n", "t")
+        assertContains(assertFailsWith<ContentPackException> { loader(notBool).load() }.message!!, "hide-attributes must be true or false")
+    }
+
+    @Test
+    fun `set bonus messages show the set name`() {
+        val plain = PlainTextComponentSerializer.plainText()
+        assertEquals("Set bonus active: Plate", plain.serialize(Messages.setBonus(true, net.kyori.adventure.text.Component.text("Plate"))))
+        assertEquals("Set bonus lost: Plate", plain.serialize(Messages.setBonus(false, net.kyori.adventure.text.Component.text("Plate"))))
+    }
+
+    // ------------------------------------------------------------------ equip sounds
+
+    private val platinumLayer2 = "            layer-2: armor/platinum_layer_2\n"
+
+    private fun platinumWithEquipment(contents: Path, extra: String) = pack(
+        contents, "blossom_studios", platinumYaml.replace(platinumLayer2, platinumLayer2 + extra),
+        "item/platinum_ingot", "item/platinum_sword", "item/platinum_helmet", "armor/platinum_layer_1", "armor/platinum_layer_2",
+    )
+
+    @Test
+    fun `equipment sound and caption give the pieces a captioned equip sound in the pack`(@TempDir contents: Path) {
+        platinumWithEquipment(contents, "            sound: netherite\n            caption: Platinum armor clanks\n")
+        val packs = loader(contents).load()
+        val equipment = packs.single().equipment.single()
+        assertEquals("minecraft:item.armor.equip_netherite", equipment.sound)
+        assertEquals("Platinum armor clanks", equipment.caption)
+        assertEquals("blossom_studios:item.armor.equip.platinum", packs.single().items.single { it.key == "platinum_helmet" }.equipSound)
+        assertEquals(null, packs.single().items.single { it.key == "platinum_sword" }.equipSound)
+
+        val files = ResourcePackBuilder.entries(packs).mapValues { String(it.value, StandardCharsets.UTF_8) }
+        assertEquals(
+            """{"item.armor.equip.platinum":{"sounds":[{"name":"minecraft:item.armor.equip_netherite","type":"event"}],""" +
+                """"subtitle":"subtitles.blossom_studios.item.armor.equip.platinum"}}""",
+            files["assets/blossom_studios/sounds.json"],
+        )
+        assertEquals(
+            """{"subtitles.blossom_studios.item.armor.equip.platinum":"Platinum armor clanks"}""",
+            files["assets/blossom_studios/lang/en_us.json"],
+        )
+    }
+
+    @Test
+    fun `equipment sound without a caption plays that sound directly and adds no pack files`(@TempDir contents: Path) {
+        platinumWithEquipment(contents, "            sound: minecraft:item.armor.equip_iron\n")
+        val packs = loader(contents).load()
+        assertEquals("minecraft:item.armor.equip_iron", packs.single().items.single { it.key == "platinum_helmet" }.equipSound)
+        val files = ResourcePackBuilder.entries(packs)
+        assertTrue("assets/blossom_studios/sounds.json" !in files && "assets/blossom_studios/lang/en_us.json" !in files)
+    }
+
+    @Test
+    fun `bad equipment sound options are errors`(@TempDir contents: Path) {
+        fun error(extra: String): String {
+            platinumWithEquipment(contents, extra)
+            return assertFailsWith<ContentPackException> { loader(contents).load() }.message!!
+        }
+        assertContains(error("            caption: Clank\n"), "caption needs a sound")
+        assertContains(error("            sound: \"Not A Sound!\"\n"), "sound must be one of")
+        assertContains(error("            sounds: iron\n"), "unknown option")
     }
 }

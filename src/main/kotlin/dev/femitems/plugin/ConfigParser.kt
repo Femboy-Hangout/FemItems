@@ -244,7 +244,17 @@ object ConfigParser {
                         recipes.add(CookingRecipeDefinition(id, result, ingredient, machines, experience.toFloat(), cookTime))
                     }
 
-                    else -> throw IllegalArgumentException("recipes.$id.type must be shaped, shapeless or smelting")
+                    "smithing" -> {
+                        fun slot(name: String): Ingredient? {
+                            val value = recipeSection.getString(name)?.trim().orEmpty()
+                            if (value.isEmpty() || value.equals("none", ignoreCase = true)) return null
+                            return readIngredient(value, customItems, "recipes.$id.$name")
+                        }
+                        val base = slot("base") ?: throw IllegalArgumentException("recipes.$id.base is required (the item that gets upgraded)")
+                        recipes.add(SmithingRecipeDefinition(id, result, slot("template"), base, slot("addition")))
+                    }
+
+                    else -> throw IllegalArgumentException("recipes.$id.type must be shaped, shapeless, smelting or smithing")
                 }
             } catch (missing: MissingCustomItemException) {
                 skipped?.add("recipes.$id skipped: ${missing.message}") ?: throw missing

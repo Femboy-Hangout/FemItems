@@ -37,6 +37,10 @@ items:
   rare-drop: "<gold>✦</gold> <color:#ff7eb6><player></color> <color:#a1a1aa>got</color> <item> <color:#a1a1aa>from</color> <white><mob></white><color:#a1a1aa>!</color>"
   rare-drop-no-player: "<gold>✦</gold> <white><mob></white> <color:#a1a1aa>dropped</color> <item><color:#a1a1aa>!</color>"
 
+  # Action bar when a player puts on / takes off the last piece of an armour set (`sets:` in items.yml). <set>
+  set-bonus-on: "<color:#7ee8a2>Set bonus active:</color> <set>"
+  set-bonus-off: "<color:#a1a1aa>Set bonus lost:</color> <set>"
+
   # /femitems debug
   debug-on: "<color:#c084fc>Mob death debug enabled; check console after killing a mob.</color>"
   debug-off: "<color:#a1a1aa>Mob death debug disabled.</color>"

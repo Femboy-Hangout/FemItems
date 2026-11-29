@@ -42,6 +42,7 @@ import org.bukkit.inventory.CampfireRecipe
 import org.bukkit.inventory.FurnaceRecipe
 import org.bukkit.inventory.Recipe
 import org.bukkit.inventory.RecipeChoice
+import org.bukkit.inventory.SmithingTransformRecipe
 import org.bukkit.inventory.SmokingRecipe
 import org.bukkit.inventory.ShapedRecipe
 import org.bukkit.inventory.ShapelessRecipe
@@ -80,6 +81,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     /** Item refresh, soulbound and on-hit effects. */
     private val perks = dev.femitems.plugin.items.ItemPerkService(this, customItems)
 
+    /** Armour set bonuses (`sets:` in items.yml). */
+    private val setBonuses = dev.femitems.plugin.items.SetBonusService(this, customItems)
+
     /** NBS music & Custom Jukebox feature (formerly the standalone FemJukebox plugin). */
     private var jukebox: JukeboxFeature? = null
 
@@ -90,6 +94,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(itemBrowser, this)
         server.pluginManager.registerEvents(abilities, this)
         server.pluginManager.registerEvents(perks, this)
+        server.pluginManager.registerEvents(setBonuses, this)
 
         val platform = if (isFolia()) "Folia" else "Paper"
         logger.info("Initializing FemItems ${pluginMeta.version} on $platform.")
@@ -104,6 +109,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         jukebox = null
         customItems.shutdown()
         abilities.shutdown()
+        setBonuses.shutdown()
         removeRegisteredRecipes()
     }
 
@@ -182,7 +188,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             .then(
                 Commands.literal("stats").executes { context ->
                     val sizes = (jukebox?.music?.stateSizes() ?: emptyMap()) +
-                        mapOf("ability_players" to abilities.trackedPlayers(), "swing_players" to perks.trackedSwings(), "custom_items" to customItems.current.count, "recipes" to registeredRecipeKeys.size)
+                        mapOf("ability_players" to abilities.trackedPlayers(), "swing_players" to perks.trackedSwings(), "set_bonus_players" to setBonuses.trackedPlayers(), "custom_items" to customItems.current.count, "recipes" to registeredRecipeKeys.size)
                     context.source.sender.sendMessage(Messages.stats(sizes))
                     Command.SINGLE_SUCCESS
                 },
@@ -316,6 +322,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 try {
                     applyContent(content)
                     perks.refreshOnline()
+                    setBonuses.refreshOnline()
                     sender.sendMessage(Messages.reloaded(content.mobRules.size, content.definitionCount, content.items.count))
                     if (content.skipped.isNotEmpty()) sender.sendMessage(Messages.skippedMissing(content.skipped))
                     customItems.checkExternalPack(sender::sendMessage)
@@ -397,6 +404,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             is ShapedRecipeDefinition -> definition.ingredients.values
             is ShapelessRecipeDefinition -> definition.ingredients
             is CookingRecipeDefinition -> listOf(definition.ingredient)
+            is SmithingRecipeDefinition -> listOfNotNull(definition.template, definition.base, definition.addition)
         }.filterIsInstance<Ingredient.Custom>().map(Ingredient.Custom::id) + listOfNotNull(definition.result.customItem)
         val fingerprint = listOf(definition) + referenced.sorted().map { items.definitions[it] }
         fun choice(ingredient: Ingredient): RecipeChoice = when (ingredient) {
@@ -427,6 +435,25 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                     CookingMachine.CAMPFIRE -> CampfireRecipe(key, result, input, definition.experience, definition.cookTime)
                 }
             }
+
+            // copyDataComponents: like the vanilla netherite upgrade, the base keeps its enchantments, damage,
+            // trim and repair cost; the result's own components (model, name, stats, custom id) go on top.
+            is SmithingRecipeDefinition -> listOf(
+                SmithingTransformRecipe(
+                    NamespacedKey(this, baseKey),
+                    result,
+                    definition.template?.let(::choice) ?: RecipeChoice.empty(),
+                    // A custom base is matched by its material here and by its custom id in the smithing guard
+                    // (CustomItemService.onPrepareSmithing): an exact-stack match would fail for an enchanted,
+                    // damaged or renamed piece, which is exactly what players upgrade.
+                    when (val base = definition.base) {
+                        is Ingredient.Custom -> RecipeChoice.MaterialChoice(items.templates.getValue(base.id).type)
+                        is Ingredient.Vanilla -> choice(base)
+                    },
+                    definition.addition?.let(::choice) ?: RecipeChoice.empty(),
+                    true,
+                ),
+            )
         }.map { LoadedRecipe(definition, it, fingerprint) }
     }
 
@@ -522,6 +549,10 @@ class FemItemsPlugin : JavaPlugin(), Listener {
 
         val snapshot = registeredDefinitions.keys.toSet()
         registeredRecipeKeys = snapshot
+        customItems.smithingBases = recipes.mapNotNull { loaded ->
+            val base = (loaded.definition as? SmithingRecipeDefinition)?.base as? Ingredient.Custom
+            if (base != null && loaded.key in snapshot) loaded.key to base.id else null
+        }.toMap()
         RecipeSwap(snapshot, added)
     }
 
@@ -532,6 +563,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         }
         registeredDefinitions.clear()
         registeredRecipeKeys = emptySet()
+        customItems.smithingBases = emptyMap()
     }
 
     private fun discoverRecipesForOnlinePlayers(keys: Set<NamespacedKey>) {

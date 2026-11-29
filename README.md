@@ -1,6 +1,6 @@
 # FemItems
 
-A native **Paper & Folia** plugin for **Minecraft 26.3** written in **Kotlin** targeting **Java 25**. It adds **fully custom items with their own textures** (ItemsAdder-style: weapons, tools, armour with worn textures, materials), configurable, reloadable custom mob drops, and shaped, shapeless or smelting recipes, and can be reloaded live with `/femitems reload` (or `/femi reload`). FemItems builds the resource pack for custom items and verifies the uploaded copy (or hosts it itself). See [Custom items](#custom-items). It also includes the **jukebox** feature (formerly the standalone FemJukebox plugin): `.nbs`/`.gnbs` note-block music, Custom Jukebox blocks, and custom music discs. See [Jukebox and music](#jukebox-and-music).
+A native **Paper & Folia** plugin for **Minecraft 26.3** written in **Kotlin** targeting **Java 25**. It adds **fully custom items with their own textures** (ItemsAdder-style: weapons, tools, armour with worn textures, materials), armour set bonuses, configurable, reloadable custom mob drops, and shaped, shapeless, smelting or smithing recipes, and can be reloaded live with `/femitems reload` (or `/femi reload`). FemItems builds the resource pack for custom items and verifies the uploaded copy (or hosts it itself). See [Custom items](#custom-items). It also includes the **jukebox** feature (formerly the standalone FemJukebox plugin): `.nbs`/`.gnbs` note-block music, Custom Jukebox blocks, and custom music discs. See [Jukebox and music](#jukebox-and-music).
 
 > **AI Agents:** See [AGENTS.md](AGENTS.md) (also referenced by [CLAUDE.md](CLAUDE.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md)) for mandatory coding standards, Folia thread-safety rules, version bumping, and testing steps.
 
@@ -87,6 +87,9 @@ equipment:                       # worn-armour textures, referenced by armour it
   platinum:
     layer-1: armor/platinum_layer_1
     layer-2: armor/platinum_layer_2
+    sound: netherite             # optional equip sound: leather, chain, iron, gold, diamond, netherite, turtle,
+                                 # elytra, copper, generic or a sound key (default: the material's own)
+    caption: "Platinum armor clanks"   # optional closed caption; the pack gets its own sound event for it
 
 items:
   platinum_ingot:
@@ -136,6 +139,23 @@ Other item options: `unbreakable: true`, `max-stack-size: 1-99` (not with durabi
 **Items people already have stay up to date.** After you change an item in `items.yml`, copies players already own get the new stats, name, lore and ability on join, after `/femitems reload`, when held, picked up, or when they close a chest. Each copy keeps its own enchantments, wear, anvil cost, armour trim, anvil rename, and other plugins' data.
 
 **Soulbound and announcements.** `soulbound: true` keeps the item on death instead of dropping it. `announce: true` tells the whole server when a mob drops it (text: `rare-drop` in `messages.yml`; hover the item name to see it), and plays a toast sound for the killer.
+
+**Hiding the attribute lines.** `hide-attributes: true` hides Minecraft's own "When on Body / When in Main Hand" lines (armour, max health in half-hearts, step height...) for an item whose lore already explains its stats in plain words, so the tooltip doesn't say the same thing twice in different units. The stats still apply.
+
+**Armour set bonuses.** A `sets:` section (in any content pack yml) gives a bonus while a player wears every piece of a set. It turns on and off by itself as pieces go on and come off, and the player sees `set-bonus-on` / `set-bonus-off` from `messages.yml` in the action bar:
+
+```yaml
+sets:
+  reinforced_platinum:
+    name: "<gradient:#e8e8ff:#8a7fff>Reinforced Platinum</gradient>"   # shown in the action bar
+    pieces: [reinforced_platinum_helmet, reinforced_platinum_chestplate, reinforced_platinum_leggings, reinforced_platinum_boots]
+    effects:                  # potion effects while worn: effect -> level (1 = I, max 10)
+      regeneration: 1
+    attributes:               # like an item's attributes, but without slot
+      max_health: 4           # +2 hearts on top of the pieces' own
+```
+
+Pieces must be armour, one per slot (at least 2), from this pack (`helmet_id`) or another (`namespace:id`). Effects are infinite and hidden (no particles); milk or a totem can't remove them while the set is worn, and a stronger potion of the same type is never taken away. A player can have one set bonus at a time; the first matching set wins. The number of players with an active bonus shows in `/femitems stats`.
 
 **On-hit effects.** `on-hit:` adds a light touch to every fully charged melee hit (spam-clicking adds nothing): `particle` (any particle without extra data), `particles` (count), `sound`, and with `chance` (percent) a small extra: `effect` on the target (`level` max 5, `duration` max 10 s), `fire` seconds, or `heal` for the attacker (max 4). The limits keep it a style touch rather than a big boost.
 
@@ -200,6 +220,23 @@ mobs:
     drops:
       - { item: blossom_studios:raw_platinum, min: 1, max: 3, chance: 0.5 }
 ```
+
+A **smithing** recipe upgrades an item at the smithing table, like vanilla's diamond-to-netherite upgrade. The upgraded item keeps its enchantments, wear, armour trim and repair cost:
+
+```yaml
+recipes:
+  reinforced_platinum_chestplate:
+    type: smithing
+    template: none                                  # or e.g. netherite_upgrade_smithing_template
+    base: NETHERITE_CHESTPLATE                      # the item that gets upgraded
+    addition: custom:platinum_block                 # one item; 'none' leaves the slot empty
+    result:
+      item: custom:reinforced_platinum_chestplate
+```
+
+The base can be a custom item too (`base: custom:platinum_chestplate`), for upgrade chains like netherite → Platinum → Reinforced Platinum. Any copy of that item fits, enchanted, worn or renamed. Two recipes with the same base material need different additions, or the first one found wins.
+
+A slot that takes a vanilla item never takes a custom item made from it, so a Reinforced chestplate (a netherite chestplate underneath) can't be upgraded again. Vanilla smithing upgrades never take custom items either: a custom diamond item can't be turned into netherite and keep its custom stats. Trimming custom armour still works.
 
 Custom items never work as their base item in vanilla recipes or furnaces (a platinum ingot is paper underneath, but cannot be crafted into a book).
 

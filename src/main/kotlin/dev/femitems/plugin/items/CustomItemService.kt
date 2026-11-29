@@ -3,6 +3,7 @@ package dev.femitems.plugin.items
 import dev.femitems.plugin.Messages
 import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.datacomponent.item.ItemAttributeModifiers
+import io.papermc.paper.datacomponent.item.TooltipDisplay
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
 import net.kyori.adventure.resource.ResourcePackInfo
@@ -21,6 +22,10 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.inventory.FurnaceSmeltEvent
 import org.bukkit.event.inventory.PrepareItemCraftEvent
+import org.bukkit.event.inventory.PrepareSmithingEvent
+import org.bukkit.inventory.RecipeChoice
+import org.bukkit.inventory.SmithingTransformRecipe
+import org.bukkit.inventory.SmithingTrimRecipe
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.EquipmentSlotGroup
@@ -47,6 +52,9 @@ class LoadedItems(
 ) {
     val count: Int get() = definitions.size
 
+    /** Armour set bonuses from every content pack. */
+    val sets: List<SetBonusDefinition> = packs.flatMap(ContentPack::sets)
+
     companion object {
         val EMPTY = LoadedItems(emptyList(), emptyMap(), emptyMap(), null, ResourcePackSettings())
     }
@@ -70,6 +78,13 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     @Volatile
     var current: LoadedItems = LoadedItems.EMPTY
         private set
+
+    /**
+     * FemItems smithing recipes whose base is a custom item -> that item's id. Those recipes take any item of
+     * the base's material (so an enchanted or worn piece still fits), and [onPrepareSmithing] checks the id.
+     */
+    @Volatile
+    var smithingBases: Map<NamespacedKey, String> = emptyMap()
 
     val contentsFolder: Path get() = plugin.dataFolder.toPath().resolve("contents")
 
@@ -223,6 +238,32 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         if (event.inventory.matrix.any { idOf(it) != null }) event.inventory.result = null
     }
 
+    /**
+     * Smithing: a vanilla upgrade must not turn a custom diamond item into netherite while it keeps its custom id,
+     * and a FemItems recipe whose slot takes a plain vanilla item must not take a custom item made of it (e.g. one
+     * Reinforced piece upgraded again). Trimming custom armour stays allowed.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    fun onPrepareSmithing(event: PrepareSmithingEvent) {
+        val inventory = event.inventory
+        val recipe = inventory.recipe ?: return
+        val template = inventory.inputTemplate
+        val base = inventory.inputEquipment
+        val addition = inventory.inputMineral
+        val blocked = when {
+            (recipe as? Keyed)?.key?.namespace == plugin.name.lowercase() -> {
+                val transform = recipe as? SmithingTransformRecipe ?: return
+                val baseId = smithingBases[transform.key]
+                val wrongBase = if (baseId != null) idOf(base) != baseId else idOf(base) != null
+                wrongBase || listOf(transform.template to template, transform.addition to addition)
+                    .any { (choice, item) -> choice is RecipeChoice.MaterialChoice && idOf(item) != null }
+            }
+            recipe is SmithingTrimRecipe -> idOf(template) != null || idOf(addition) != null
+            else -> listOf(template, base, addition).any { idOf(it) != null }
+        }
+        if (blocked) event.result = null
+    }
+
     @EventHandler(ignoreCancelled = true)
     fun onSmelt(event: FurnaceSmeltEvent) {
         if (event.recipe?.key?.namespace == plugin.name.lowercase()) return
@@ -258,7 +299,20 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
                 meta.setEquippable(equippable)
             }
         }
+        if (definition.equipment != null && definition.armorSlot != null) {
+            // A new equippable component plays the generic "Gear equips" sound; use the equipment's own sound,
+            // else the base material's (a netherite chestplate clanks like netherite).
+            val sound = definition.equipSound?.let(NamespacedKey::fromString)
+                ?: definition.material.getDefaultData(DataComponentTypes.EQUIPPABLE)?.equipSound()
+            val equippable = item.getData(DataComponentTypes.EQUIPPABLE)
+            if (sound != null && equippable != null) {
+                item.setData(DataComponentTypes.EQUIPPABLE, equippable.toBuilder().equipSound(sound).build())
+            }
+        }
         applyAttributes(item, definition)
+        if (definition.hideAttributes) {
+            item.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().addHiddenComponents(DataComponentTypes.ATTRIBUTE_MODIFIERS).build())
+        }
         return item
     }
 
@@ -381,7 +435,10 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         private fun plain(component: Component): String = PlainTextComponentSerializer.plainText().serialize(component)
 
         /** Stable across restarts (enum names, not identity hashes): changes whenever the definition does. */
-        fun fingerprint(definition: CustomItemDefinition): String = Integer.toHexString(definition.toString().hashCode())
+        fun fingerprint(definition: CustomItemDefinition): String = Integer.toHexString("$BUILD_REVISION/$definition".hashCode())
+
+        /** Bump when [build] makes different stacks from the same definition, so existing copies get refreshed. */
+        private const val BUILD_REVISION = 2 // 2: armour plays its equip sound (2.15.0)
 
         private fun equipmentSlot(slot: ArmorSlot): EquipmentSlot = when (slot) {
             ArmorSlot.HEAD -> EquipmentSlot.HEAD
@@ -390,7 +447,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             ArmorSlot.FEET -> EquipmentSlot.FEET
         }
 
-        private fun operation(operation: ModifierOperation): AttributeModifier.Operation = when (operation) {
+        internal fun operation(operation: ModifierOperation): AttributeModifier.Operation = when (operation) {
             ModifierOperation.ADD -> AttributeModifier.Operation.ADD_NUMBER
             ModifierOperation.MULTIPLY_BASE -> AttributeModifier.Operation.ADD_SCALAR
             ModifierOperation.MULTIPLY_TOTAL -> AttributeModifier.Operation.MULTIPLY_SCALAR_1
