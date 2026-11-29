@@ -18,6 +18,8 @@ import org.geysermc.mcprotocollib.protocol.data.game.entity.attribute.ModifierOp
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundAddEntityPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundSetEntityMotionPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundUpdateMobEffectPacket
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundRemoveMobEffectPacket
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetActionBarTextPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundSetHealthPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundSetEntityDataPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundUpdateAttributesPacket
@@ -178,6 +180,8 @@ class FakePlayerClient(
     private val ownHealth = BoundedEventBuffer<Float>(MAX_CAPTURED_EVENTS)
     /** Potion effects added to this player, as `EFFECT:amplifier`. */
     private val ownEffects = BoundedEventBuffer<String>(MAX_CAPTURED_EVENTS)
+    /** Effects removed from this player (kept apart so effect counts only ever count additions). */
+    private val removedEffects = BoundedEventBuffer<String>(MAX_CAPTURED_EVENTS)
 
     private var session: ClientNetworkSession? = null
 
@@ -272,6 +276,13 @@ class FakePlayerClient(
                     is ClientboundSystemChatPacket -> {
                         val plain = PlainTextComponentSerializer.plainText().serialize(packet.content)
                         chatMessages.add(plain)
+                    }
+
+                    // Action bar texts land in the chat log too, so the same await/assert helpers work for them.
+                    is ClientboundSetActionBarTextPacket -> chatMessages.add(PlainTextComponentSerializer.plainText().serialize(packet.text))
+
+                    is ClientboundRemoveMobEffectPacket -> if (packet.entityId == ownEntityId.get()) {
+                        removedEffects.add(packet.effect.toString())
                     }
 
                     is ClientboundSoundPacket -> sounds.add(CapturedSound(packet.sound.name, packet.volume, packet.pitch))
@@ -432,6 +443,8 @@ class FakePlayerClient(
 
     fun slotUpdateCount(): Int = slotUpdates.count()
 
+    fun slotUpdatesSince(index: Int): List<SlotUpdate> = slotUpdates.snapshotSince(index)
+
     fun awaitSlotUpdate(description: String, sinceIndex: Int = 0, timeout: Duration = Duration.ofSeconds(15), predicate: (SlotUpdate) -> Boolean): SlotUpdate =
         awaitEvent(slotUpdates, description, sinceIndex, timeout, predicate)
 
@@ -501,6 +514,11 @@ class FakePlayerClient(
 
     fun awaitEffect(description: String, sinceIndex: Int = 0, timeout: Duration = Duration.ofSeconds(15), predicate: (String) -> Boolean): String =
         awaitEvent(ownEffects, description, sinceIndex, timeout, predicate)
+
+    fun removedEffectCount(): Int = removedEffects.count()
+
+    fun awaitEffectRemoved(description: String, sinceIndex: Int = 0, timeout: Duration = Duration.ofSeconds(15), predicate: (String) -> Boolean): String =
+        awaitEvent(removedEffects, description, sinceIndex, timeout, predicate)
 
     /** Waits for the server to move this player to a position matching [predicate] (x, y, z). */
     fun awaitTeleport(description: String, sinceIndex: Int = 0, timeout: Duration = Duration.ofSeconds(15), predicate: (List<Double>) -> Boolean): List<Double> =

@@ -78,6 +78,18 @@ data class CookingRecipeDefinition(
     val cookTime: Int,
 ) : RecipeDefinition
 
+/**
+ * Smithing table upgrade (like diamond -> netherite): [base] becomes the result and keeps its enchantments,
+ * damage, trim and name. [template] / [addition] null = that slot stays empty.
+ */
+data class SmithingRecipeDefinition(
+    override val id: String,
+    override val result: ItemDefinition,
+    val template: Ingredient?,
+    val base: Ingredient,
+    val addition: Ingredient?,
+) : RecipeDefinition
+
 data class ParsedConfig(
     val mobRules: List<MobRule>,
     val recipes: List<RecipeDefinition>,

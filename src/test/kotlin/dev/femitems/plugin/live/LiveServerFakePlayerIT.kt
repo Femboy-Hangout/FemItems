@@ -809,6 +809,8 @@ class LiveServerFakePlayerIT {
               ruby:
                 layer-1: armor/ruby_layer_1
                 layer-2: armor/ruby_layer_2
+                sound: netherite
+                caption: Ruby armor clanks
             items:
               ruby:
                 name: "&cRuby"
@@ -914,6 +916,8 @@ class LiveServerFakePlayerIT {
                 "assets/livetest/textures/entity/equipment/humanoid_leggings/ruby.png",
                 "assets/minecraft/sounds/records/pigstep.ogg",
                 "assets/minecraft/sounds.json",
+                "assets/livetest/sounds.json",
+                "assets/livetest/lang/en_us.json",
             )) {
                 assertTrue(entry in entries, "[$platform] Resource pack is missing $entry: $entries")
             }
@@ -1381,6 +1385,218 @@ class LiveServerFakePlayerIT {
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
         op.selectHotbarSlot(0)
+
+        // C18. Smithing upgrade (like diamond -> netherite): an enchanted netherite helmet plus a ruby, with no
+        //      template, becomes the custom Forged Helmet and keeps its enchantment. Custom items can't be pushed
+        //      through other upgrades: upgrading the Forged Helmet again (it is a netherite helmet too) or a vanilla
+        //      netherite upgrade of the diamond-based ruby helmet gives no result.
+        val setsFile = pack.resolve("sets.yml")
+        Files.writeString(
+            setsFile,
+            """
+            items:
+              forged_helmet:
+                name: "&6Forged Helmet"
+                material: NETHERITE_HELMET
+                texture: item/ruby_helmet
+                equipment: ruby
+                hide-attributes: true
+              masterwork_helmet:
+                name: "&dMasterwork Helmet"
+                material: NETHERITE_HELMET
+                texture: item/ruby_helmet
+                equipment: ruby
+              forged_boots:
+                name: "&6Forged Boots"
+                material: NETHERITE_BOOTS
+                texture: item/ruby_helmet
+                equipment: ruby
+            sets:
+              forged:
+                name: "&6Forged"
+                pieces: [forged_helmet, forged_boots]
+                effects: { regeneration: 1 }
+                attributes: { max_health: 6 }
+            """.trimIndent() + "\n",
+            StandardCharsets.UTF_8,
+        )
+        val configBeforeSmithing = Files.readString(configFile)
+        Files.writeString(
+            configFile,
+            configBeforeSmithing.replaceFirst(
+                "recipes:\n",
+                "recipes:\n  forged_helmet:\n    type: smithing\n    template: none\n    base: NETHERITE_HELMET\n" +
+                    "    addition: livetest:ruby\n    result: { item: livetest:forged_helmet }\n" +
+                    // A custom base (like Platinum -> Reinforced Platinum): the enchanted Forged Helmet is no
+                    // exact copy of the template, so it must be matched by its custom id.
+                    "  masterwork_helmet:\n    type: smithing\n    template: none\n    base: livetest:forged_helmet\n" +
+                    "    addition: DIAMOND\n    result: { item: livetest:masterwork_helmet }\n",
+            ),
+        )
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 4 recipes, 7 custom items)", sinceIndex = mark)
+        server.sendConsoleCommand("clear FakeOp")
+        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
+        op.sendCommand("setblock 3 -60 -2 minecraft:smithing_table")
+        Thread.sleep(500)
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_helmet[minecraft:enchantments={\"minecraft:protection\":4}]")
+        Thread.sleep(500)
+        fun giveCustom(id: String) {
+            val m = op.chatCount()
+            op.sendCommand("femitems give FakeOp livetest:$id")
+            op.awaitChatContaining("[FemItems] Gave 1x livetest:$id to FakeOp.", sinceIndex = m)
+            Thread.sleep(500)
+        }
+        giveCustom("ruby") // hotbar 1
+        fun containing(screen: OpenedScreen, slot: Int, text: String): (SlotUpdate) -> Boolean = { update ->
+            update.containerId == screen.id && update.slot == slot && update.item?.dataComponentsPatch?.toString().orEmpty().contains(text)
+        }
+        screens = op.openedScreenCount()
+        op.useItemOnBlock(3, -60, -2)
+        val smithy = op.awaitScreenTitleContaining("upgrade", sinceIndex = screens)
+        // Smithing screen: 0 template, 1 base, 2 addition, 3 result, 31-39 hotbar.
+        var slotMark = op.slotUpdateCount()
+        op.clickContainerSlot(smithy, 31) // hotbar 0: the enchanted netherite helmet
+        op.clickContainerSlot(smithy, 1)
+        op.clickContainerSlot(smithy, 32) // hotbar 1: the ruby
+        op.clickContainerSlot(smithy, 2)
+        val upgraded = op.awaitSlotUpdate("Forged Helmet in the smithing result slot", sinceIndex = slotMark, predicate = containing(smithy, 3, "livetest:forged_helmet"))
+        assertTrue(
+            Regex("(?<!stored_)enchantments").containsMatchIn(upgraded.item!!.dataComponentsPatch.toString()),
+            "[$platform] The smithing upgrade lost the helmet's enchantment: ${upgraded.item}",
+        )
+        // hide-attributes: the client is told to hide the attribute lines (the lore lists the stats instead).
+        assertTrue(
+            upgraded.item!!.dataComponentsPatch!!.get(DataComponentTypes.TOOLTIP_DISPLAY)?.hiddenComponents().orEmpty().isNotEmpty(),
+            "[$platform] hide-attributes did not hide the attribute tooltip: ${upgraded.item}",
+        )
+        slotMark = op.slotUpdateCount()
+        op.clickContainerSlot(smithy, 3)  // take it
+        op.clickContainerSlot(smithy, 33) // hotbar 2
+        op.awaitSlotUpdate("Forged Helmet in the inventory", sinceIndex = slotMark, predicate = containing(smithy, 33, "livetest:forged_helmet"))
+        fun assertNoSmithingResult(what: String, since: Int) {
+            Thread.sleep(1500)
+            val results = op.slotUpdatesSince(since).filter { it.containerId == smithy.id && it.slot == 3 && it.item != null }
+            assertTrue(results.isEmpty(), "[$platform] $what gave a smithing result: $results")
+        }
+        // The Forged Helmet again, with another ruby: no result.
+        giveCustom("ruby") // hotbar 0
+        slotMark = op.slotUpdateCount()
+        op.clickContainerSlot(smithy, 33)
+        op.clickContainerSlot(smithy, 1)
+        op.clickContainerSlot(smithy, 31)
+        op.clickContainerSlot(smithy, 2)
+        op.awaitSlotUpdate("Forged Helmet in the base slot", sinceIndex = slotMark, predicate = containing(smithy, 1, "livetest:forged_helmet"))
+        op.awaitSlotUpdate("ruby in the addition slot", sinceIndex = slotMark, predicate = containing(smithy, 2, "livetest:ruby"))
+        assertNoSmithingResult("Upgrading the Forged Helmet again", slotMark)
+        op.clickContainerSlot(smithy, 1)
+        op.clickContainerSlot(smithy, 33) // back to hotbar 2
+        op.clickContainerSlot(smithy, 2)
+        op.clickContainerSlot(smithy, 31) // back to hotbar 0
+        // A vanilla netherite upgrade of the custom (diamond) ruby helmet: no result.
+        // Wait for each item to reach its hotbar slot: clicking an empty slot would shuffle the rest.
+        fun awaitInSlot(what: String, slot: Int, since: Int) =
+            op.awaitSlotUpdate("$what in container slot $slot", sinceIndex = since) { it.containerId == smithy.id && it.slot == slot && it.item != null }
+        slotMark = op.slotUpdateCount()
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_upgrade_smithing_template") // hotbar 1
+        awaitInSlot("netherite upgrade template", 32, slotMark)
+        slotMark = op.slotUpdateCount()
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_ingot") // hotbar 3
+        awaitInSlot("netherite ingot", 34, slotMark)
+        slotMark = op.slotUpdateCount()
+        giveCustom("ruby_helmet") // hotbar 4
+        awaitInSlot("ruby helmet", 35, slotMark)
+        slotMark = op.slotUpdateCount()
+        op.clickContainerSlot(smithy, 32)
+        op.clickContainerSlot(smithy, 0)
+        op.clickContainerSlot(smithy, 35)
+        op.clickContainerSlot(smithy, 1)
+        op.clickContainerSlot(smithy, 34)
+        op.clickContainerSlot(smithy, 2)
+        op.awaitSlotUpdate("ruby helmet in the base slot", sinceIndex = slotMark, predicate = containing(smithy, 1, "livetest:ruby_helmet"))
+        assertNoSmithingResult("A vanilla netherite upgrade of a custom diamond helmet", slotMark)
+        op.clickContainerSlot(smithy, 0)
+        op.clickContainerSlot(smithy, 32) // template back to hotbar 1
+        op.clickContainerSlot(smithy, 1)
+        op.clickContainerSlot(smithy, 35) // ruby helmet back to hotbar 4
+        op.clickContainerSlot(smithy, 2)
+        op.clickContainerSlot(smithy, 34) // netherite ingot back to hotbar 3
+        // Custom base: the enchanted Forged Helmet + a diamond becomes the Masterwork Helmet, still enchanted;
+        // a plain netherite helmet + a diamond gives nothing.
+        slotMark = op.slotUpdateCount()
+        server.sendConsoleCommand("give FakeOp minecraft:diamond 2") // hotbar 5
+        awaitInSlot("diamonds", 36, slotMark)
+        slotMark = op.slotUpdateCount()
+        op.clickContainerSlot(smithy, 33) // hotbar 2: the enchanted Forged Helmet
+        op.clickContainerSlot(smithy, 1)
+        op.clickContainerSlot(smithy, 36) // hotbar 5: the diamonds
+        op.clickContainerSlot(smithy, 2)
+        val masterwork = op.awaitSlotUpdate("Masterwork Helmet in the smithing result slot", sinceIndex = slotMark, predicate = containing(smithy, 3, "livetest:masterwork_helmet"))
+        assertTrue(
+            Regex("(?<!stored_)enchantments").containsMatchIn(masterwork.item!!.dataComponentsPatch.toString()),
+            "[$platform] The custom-base smithing upgrade lost the helmet's enchantment: ${masterwork.item}",
+        )
+        op.clickContainerSlot(smithy, 1)
+        op.clickContainerSlot(smithy, 33) // Forged Helmet back to hotbar 2; the diamonds stay in the addition slot
+        slotMark = op.slotUpdateCount()
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_helmet") // hotbar 5, free again
+        op.awaitSlotUpdate("plain netherite helmet in hotbar 5", sinceIndex = slotMark) { it.containerId == smithy.id && it.slot == 36 && it.item != null }
+        slotMark = op.slotUpdateCount()
+        op.clickContainerSlot(smithy, 36)
+        op.clickContainerSlot(smithy, 1)
+        op.awaitSlotUpdate("plain netherite helmet in the base slot", sinceIndex = slotMark) { it.containerId == smithy.id && it.slot == 1 && it.item != null }
+        assertNoSmithingResult("A plain netherite helmet in the custom-base recipe", slotMark)
+        op.closeContainer(smithy)
+
+        // C19. Set bonus: wearing both Forged pieces gives +3 hearts and Regeneration I and says so in the action
+        //      bar; a cleared effect comes back; a reload's new numbers apply; taking a piece off ends it all.
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        // Put on like a player: right-click the piece in hand (Folia has no /item command).
+        fun wear(id: String) {
+            giveCustom(id) // hotbar 0
+            op.selectHotbarSlot(0)
+            Thread.sleep(300)
+            op.useHeldItem()
+            Thread.sleep(500)
+        }
+        val regeneration: (String) -> Boolean = { it.uppercase().contains("REGENERATION") && it.endsWith(":0") }
+        op.awaitOwnAttribute("minecraft:max_health", 20.0)
+        mark = op.chatCount()
+        val equipSoundMark = guest.soundCount()
+        wear("forged_helmet")
+        // The ruby equipment has a caption, so putting it on plays the pack's own captioned event.
+        guest.awaitSoundContaining("livetest:item.armor.equip.ruby", sinceIndex = equipSoundMark) // FakeGuest stands 7 blocks away
+        Thread.sleep(500)
+        op.assertNoChatContaining("Set bonus", sinceIndex = mark)
+        op.awaitOwnAttribute("minecraft:max_health", 20.0)
+        val effectMark = op.effectCount()
+        wear("forged_boots")
+        op.awaitChatContaining("Set bonus active: Forged", sinceIndex = mark)
+        op.awaitOwnAttribute("minecraft:max_health", 26.0)
+        op.awaitEffect("Regeneration I from the full set", sinceIndex = effectMark, predicate = regeneration)
+        val reapplyMark = op.effectCount()
+        server.sendConsoleCommand("effect clear FakeOp minecraft:regeneration")
+        op.awaitEffect("Regeneration I back after it was cleared", sinceIndex = reapplyMark, predicate = regeneration)
+        Files.writeString(setsFile, Files.readString(setsFile).replace("max_health: 6", "max_health: 8"))
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+        op.awaitOwnAttribute("minecraft:max_health", 28.0)
+        mark = op.chatCount()
+        val removedMark = op.removedEffectCount()
+        server.sendConsoleCommand("clear FakeOp minecraft:netherite_boots")
+        op.awaitChatContaining("Set bonus lost: Forged", sinceIndex = mark)
+        op.awaitOwnAttribute("minecraft:max_health", 20.0)
+        op.awaitEffectRemoved("Regeneration removed with the set", sinceIndex = removedMark) { it.uppercase().contains("REGENERATION") }
+
+        server.sendConsoleCommand("clear FakeOp")
+        Files.delete(setsFile)
+        Files.writeString(configFile, configBeforeSmithing)
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
     }
 
     /**

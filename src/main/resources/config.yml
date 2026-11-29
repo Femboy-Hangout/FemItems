@@ -342,6 +342,8 @@ recipes:
         unbreaking: 1
 
   # ---- Platinum Set (custom: items) ----
+  # ---- Netherite gear + Platinum Ingot (smithing) -> Platinum; Platinum Ingot + Netherite Ingot
+  # ---- -> Reinforced Platinum Ingot; Platinum gear + Reinforced Platinum Ingot (smithing) -> Reinforced.
   # ---- Platinum recipes: disabled for now. Remove the leading '# ' from these lines
   # ---- (keeping the indentation) and run /femitems reload to enable them.
 #   platinum_block_craft:
@@ -404,108 +406,6 @@ recipes:
 #     result:
 #       item: custom:platinum_nugget
 #       amount: 9
-#   platinum_sword_craft:
-#     type: shaped
-#     shape:
-#     - I
-#     - I
-#     - S
-#     ingredients:
-#       I: custom:platinum_ingot
-#       S: minecraft:stick
-#     result:
-#       item: custom:platinum_sword
-#       amount: 1
-#   platinum_pickaxe_craft:
-#     type: shaped
-#     shape:
-#     - III
-#     - ' S '
-#     - ' S '
-#     ingredients:
-#       I: custom:platinum_ingot
-#       S: minecraft:stick
-#     result:
-#       item: custom:platinum_pickaxe
-#       amount: 1
-#   platinum_axe_craft:
-#     type: shaped
-#     shape:
-#     - II
-#     - IS
-#     - ' S'
-#     ingredients:
-#       I: custom:platinum_ingot
-#       S: minecraft:stick
-#     result:
-#       item: custom:platinum_axe
-#       amount: 1
-#   platinum_shovel_craft:
-#     type: shaped
-#     shape:
-#     - I
-#     - S
-#     - S
-#     ingredients:
-#       I: custom:platinum_ingot
-#       S: minecraft:stick
-#     result:
-#       item: custom:platinum_shovel
-#       amount: 1
-#   platinum_hoe_craft:
-#     type: shaped
-#     shape:
-#     - II
-#     - ' S'
-#     - ' S'
-#     ingredients:
-#       I: custom:platinum_ingot
-#       S: minecraft:stick
-#     result:
-#       item: custom:platinum_hoe
-#       amount: 1
-#   platinum_helmet_craft:
-#     type: shaped
-#     shape:
-#     - III
-#     - I I
-#     ingredients:
-#       I: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_helmet
-#       amount: 1
-#   platinum_chestplate_craft:
-#     type: shaped
-#     shape:
-#     - I I
-#     - III
-#     - III
-#     ingredients:
-#       I: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_chestplate
-#       amount: 1
-#   platinum_leggings_craft:
-#     type: shaped
-#     shape:
-#     - III
-#     - I I
-#     - I I
-#     ingredients:
-#       I: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_leggings
-#       amount: 1
-#   platinum_boots_craft:
-#     type: shaped
-#     shape:
-#     - I I
-#     - I I
-#     ingredients:
-#       I: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_boots
-#       amount: 1
 #   raw_platinum_smelt:
 #     type: smelting
 #     ingredient: custom:raw_platinum
@@ -538,6 +438,289 @@ recipes:
 #     cook-time: 200
 #     result:
 #       item: custom:platinum_ingot
+#       amount: 1
+  # ---- Platinum: netherite gear + a Platinum Ingot in a smithing table (no template) ----
+#   platinum_sword_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_SWORD
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_sword
+#   platinum_pickaxe_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_PICKAXE
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_pickaxe
+#   platinum_axe_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_AXE
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_axe
+#   platinum_shovel_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_SHOVEL
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_shovel
+#   platinum_hoe_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_HOE
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_hoe
+#   platinum_helmet_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_HELMET
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_helmet
+#   platinum_chestplate_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_CHESTPLATE
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_chestplate
+#   platinum_leggings_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_LEGGINGS
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_leggings
+#   platinum_boots_upgrade:
+#     type: smithing
+#     template: none
+#     base: NETHERITE_BOOTS
+#     addition: custom:platinum_ingot
+#     result:
+#       item: custom:platinum_boots
+  # ---- Reinforced Platinum Ingot: 1 Platinum Ingot + 1 Netherite Ingot ----
+#   reinforced_platinum_ingot_craft:
+#     type: shapeless
+#     ingredients:
+#     - custom:platinum_ingot
+#     - NETHERITE_INGOT
+#     result:
+#       item: custom:reinforced_platinum_ingot
+#       amount: 1
+  # ---- Reinforced Platinum: Platinum gear + a Reinforced Platinum Ingot in a smithing table ----
+#   reinforced_platinum_sword_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_sword
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_sword
+#   reinforced_platinum_pickaxe_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_pickaxe
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_pickaxe
+#   reinforced_platinum_axe_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_axe
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_axe
+#   reinforced_platinum_shovel_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_shovel
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_shovel
+#   reinforced_platinum_hoe_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_hoe
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_hoe
+#   reinforced_platinum_helmet_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_helmet
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_helmet
+#   reinforced_platinum_chestplate_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_chestplate
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_chestplate
+#   reinforced_platinum_leggings_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_leggings
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_leggings
+#   reinforced_platinum_boots_upgrade:
+#     type: smithing
+#     template: none
+#     base: custom:platinum_boots
+#     addition: custom:reinforced_platinum_ingot
+#     result:
+#       item: custom:reinforced_platinum_boots
+
+  # ---- Armour sets (custom: items): Tidecaller, Berserker, Bulwark. Disabled like the Platinum recipes. ----
+  # ---- Tidecaller: prismarine shards + iron, a nautilus shell in the chestplate ----
+#   tidecaller_helmet_craft:
+#     type: shaped
+#     shape:
+#     - 'PIP'
+#     - 'P P'
+#     ingredients:
+#       P: PRISMARINE_SHARD
+#       I: IRON_INGOT
+#     result:
+#       item: custom:tidecaller_helmet
+#       amount: 1
+#   tidecaller_chestplate_craft:
+#     type: shaped
+#     shape:
+#     - 'P P'
+#     - 'INI'
+#     - 'PIP'
+#     ingredients:
+#       P: PRISMARINE_SHARD
+#       I: IRON_INGOT
+#       N: NAUTILUS_SHELL
+#     result:
+#       item: custom:tidecaller_chestplate
+#       amount: 1
+#   tidecaller_leggings_craft:
+#     type: shaped
+#     shape:
+#     - 'PIP'
+#     - 'P P'
+#     - 'P P'
+#     ingredients:
+#       P: PRISMARINE_SHARD
+#       I: IRON_INGOT
+#     result:
+#       item: custom:tidecaller_leggings
+#       amount: 1
+#   tidecaller_boots_craft:
+#     type: shaped
+#     shape:
+#     - 'P P'
+#     - 'I I'
+#     ingredients:
+#       P: PRISMARINE_SHARD
+#       I: IRON_INGOT
+#     result:
+#       item: custom:tidecaller_boots
+#       amount: 1
+  # ---- Berserker: leather + iron, blaze powder in the chestplate ----
+#   berserker_helmet_craft:
+#     type: shaped
+#     shape:
+#     - 'LIL'
+#     - 'L L'
+#     ingredients:
+#       L: LEATHER
+#       I: IRON_INGOT
+#     result:
+#       item: custom:berserker_helmet
+#       amount: 1
+#   berserker_chestplate_craft:
+#     type: shaped
+#     shape:
+#     - 'L L'
+#     - 'LBL'
+#     - 'LIL'
+#     ingredients:
+#       L: LEATHER
+#       I: IRON_INGOT
+#       B: BLAZE_POWDER
+#     result:
+#       item: custom:berserker_chestplate
+#       amount: 1
+#   berserker_leggings_craft:
+#     type: shaped
+#     shape:
+#     - 'LIL'
+#     - 'L L'
+#     - 'L L'
+#     ingredients:
+#       L: LEATHER
+#       I: IRON_INGOT
+#     result:
+#       item: custom:berserker_leggings
+#       amount: 1
+#   berserker_boots_craft:
+#     type: shaped
+#     shape:
+#     - 'L L'
+#     - 'I I'
+#     ingredients:
+#       L: LEATHER
+#       I: IRON_INGOT
+#     result:
+#       item: custom:berserker_boots
+#       amount: 1
+  # ---- Bulwark: iron + obsidian, a shield in the chestplate ----
+#   bulwark_helmet_craft:
+#     type: shaped
+#     shape:
+#     - 'IOI'
+#     - 'I I'
+#     ingredients:
+#       I: IRON_INGOT
+#       O: OBSIDIAN
+#     result:
+#       item: custom:bulwark_helmet
+#       amount: 1
+#   bulwark_chestplate_craft:
+#     type: shaped
+#     shape:
+#     - 'I I'
+#     - 'ISI'
+#     - 'IOI'
+#     ingredients:
+#       I: IRON_INGOT
+#       O: OBSIDIAN
+#       S: SHIELD
+#     result:
+#       item: custom:bulwark_chestplate
+#       amount: 1
+#   bulwark_leggings_craft:
+#     type: shaped
+#     shape:
+#     - 'IOI'
+#     - 'I I'
+#     - 'I I'
+#     ingredients:
+#       I: IRON_INGOT
+#       O: OBSIDIAN
+#     result:
+#       item: custom:bulwark_leggings
+#       amount: 1
+#   bulwark_boots_craft:
+#     type: shaped
+#     shape:
+#     - 'I I'
+#     - 'O O'
+#     ingredients:
+#       I: IRON_INGOT
+#       O: OBSIDIAN
+#     result:
+#       item: custom:bulwark_boots
 #       amount: 1
 
 # Custom items (ItemsAdder-style) live in plugins/FemItems/contents/<namespace>/ — see the README.

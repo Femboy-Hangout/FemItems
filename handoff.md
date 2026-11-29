@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [AGENTS.md](AGENTS.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** `2.12.1` (no namespaced commands). The next change should bump to `2.12.2` (fix) or `2.13.0` (feature). Commit and push only when the user asks; they usually say "commit and push" after a green build.
+**Current version:** `2.15.0` (equip sounds and captions; 2.14.0: Platinum upgrade chain, custom smithing bases, armour sets). Neither is committed yet. The next change should bump to `2.15.1` (fix) or `2.16.0` (feature). Commit and push only when the user asks; they usually say "commit and push" after a green build.
 
 ## Current implementation
 
@@ -41,6 +41,7 @@ For mandatory coding standards, Folia rules, version bumping, and testing workfl
   - `items/AbilityService.kt`: right-click abilities (teleport, leap, heal, effect, fireball, lightning, aura, freeze, drain, shockwave, volley) with per-player cooldowns.
   - `items/ItemPerkService.kt`: refresh, soulbound and on-hit (2.11.0).
   - `items/ItemBrowser.kt`: `/femitems gui`.
+  - `items/SetBonusService.kt`: armour set bonuses (2.13.0).
   - `jukebox/*`: the jukebox feature. Files are in `plugins/FemItems/jukebox/`, and it has its own `config.yml` and file watcher.
 - **Testing & CI:**
   - 81 JUnit 5 unit tests: `ConfigParserTest`, `CustomItemsTest`, `MessagesTest`, `MissingKeysTest`, `PluginDescriptorTest`, `JukeboxParsingTest`, `BoundedEventBufferTest`.
@@ -146,3 +147,46 @@ A drop or recipe naming a custom item that isn't loaded throws `MissingCustomIte
 ## No namespaced commands (2.12.1)
 
 Paper registers `femitems:femitems`, `femitems:femi` and `femitems:femjukebox` next to the plain commands; the user doesn't want them. `registerCommands()` removes them from the Brigadier root right after registering (`removeRootCommands`: Paper's `CommandNode.removeCommand` via reflection when present, else the private `children`/`literals` maps; failure only logs). `/femi` is kept as the short alias. Live check right after the info panel: the three namespaced labels answer `command.unknown.command`.
+
+## Smithing recipes and set bonuses (2.13.0)
+
+- **`type: smithing`** (`SmithingRecipeDefinition`): `template` / `base` / `addition` (`none` or blank = empty slot; `base` required) → `SmithingTransformRecipe(..., copyDataComponents = true)`, so the base keeps enchantments, damage, trim and repair cost while the result's components (model, name, stats, PDC id) go on top.
+- **Smithing guard** (`CustomItemService.onPrepareSmithing`): vanilla transforms never take custom items (before 2.13.0 a custom diamond item could be netherite-upgraded and keep its custom id); trims block custom items only in the template/mineral slots; FemItems recipes reject a custom item in a slot whose choice is a plain `MaterialChoice` (no re-upgrading a Reinforced piece). Crafting recipes still have that last gap (a vanilla ingredient letter accepts a custom item of that material); not fixed yet.
+- **`sets:`** in content-pack yml (`SetBonusDefinition`: `name`, `pieces` ≥ 2 armour items, one per slot, cross-pack allowed, `effects` {effect: level 1-10}, `attributes` without slot). `SetBonusService`: checks on `EntityEquipmentChangedEvent` (armour slots), join, post-respawn, reload (`refreshOnline`); effects infinite/ambient/no particles, re-added after milk/totem/`effect clear` (`EntityPotionEffectEvent`, next tick); attributes are transient modifiers `femitems:set/<ns>/<set>/<i>`, added only when missing (removing max_health would clamp health); removed on quit; stale effects from a crash are removed on join by signature (infinite + ambient + no particles + same level). One bonus at a time, first match wins. Action bar `items.set-bonus-on/off`. `/femitems stats` shows `set_bonus_players`.
+- Live steps C18 (smithing upgrade keeps Protection IV; re-upgrade and vanilla netherite upgrade of a custom item give no result) and C19 (set bonus on/off, cleared effect comes back, reload applies new numbers). The fake client now logs action bar texts into the chat log and effect removals into `removedEffects`.
+- **User content (2026-11-29):** `Desktop
+einforced_platinum.yml` (a paste-in for the merged `items.yml`, not a separate file: the user keeps everything in one items.yml; 4 Reinforced Platinum pieces + `reinforced_platinum` set: +2 hearts, no effects; user chose that over Regeneration) and `Desktop
+einforced_platinum_recipes.yml` (4 smithing recipes: netherite piece + one `custom:platinum_ingot`, no template; plain Platinum perk lines). Stats: armour 4/9/8/4, toughness 4, KB 0.15, durability 610/890/835/720, +5 hearts across pieces. Reuses Platinum textures/equipment, but the pack still needs a rebuild + upload (new item models).
+- The user reported "unknown recipe" console lines (exact text not seen yet). Likely cause: vanilla's recipe book: player data still lists `femitems:` recipes that were removed (the disabled Platinum recipes). Harmless, and logged once per player (vanilla drops them from the player's data).
+- **`hide-attributes: true`** (item option, 2.13.0): sets `tooltip_display` to hide `attribute_modifiers`, for items whose lore lists their stats (the Reinforced pieces: lore starts with "N Armor · N Toughness"; knockback resistance 0.15 isn't listed). The boss weapons' lore doesn't repeat stats, so they keep the vanilla lines. Live C18 asserts the smithing result carries the hidden tooltip.
+
+## Platinum upgrade chain (2.14.0)
+
+- **The user's design (2026-11-29):** netherite gear + `custom:platinum_ingot` in a smithing table (no template) → Platinum gear; 1 Platinum Ingot + 1 Netherite Ingot (shapeless crafting) → `custom:reinforced_platinum_ingot`; Platinum gear + Reinforced Platinum Ingot in a smithing table → Reinforced Platinum gear. That covers all 9 pieces (5 tools + 4 armour). The old crafting-table recipes for Platinum gear are gone.
+- **Code:** a smithing recipe with a **custom base** registers the base as a `MaterialChoice` of the base's material, and `CustomItemService.onPrepareSmithing` checks the custom id (`smithingBases`: recipe key → id, set in `replaceRegisteredRecipes`). Before this, the base was an `ExactChoice`, so an enchanted, worn or renamed Platinum piece never matched. Template and addition stay `ExactChoice`. So two recipes with the same base material must differ in their addition, or vanilla picks the first match and the guard blocks it. Live C18 now also upgrades an enchanted custom Forged Helmet + a diamond → Masterwork Helmet, and checks that a plain netherite helmet gives nothing.
+- **Content on the test server** (`test-server/paper/plugins/FemItems`; backups of the 2.13.0 copies are in the session scratchpad):
+  - Platinum gear is now `NETHERITE_*` underneath, so it is fireproof and keeps netherite stats. Tools have 2200 durability; armour keeps its own numbers plus `knockback_resistance: 0.1`.
+  - New items: `reinforced_platinum_ingot` (reuses the platinum ingot texture) and Reinforced sword, pickaxe, axe, shovel and hoe. These reuse the Platinum textures and have 2600 durability, +1 attack damage over netherite, and `mining_efficiency: 5` (like Efficiency II) on the diggers.
+  - The default `config.yml` ships the same 28 Platinum recipes, commented out.
+- The live server's pack needs a rebuild and upload to FemItems-pack, because of the new item models.
+- In a vanilla smithing table, the base slot only accepts items that are a base in some recipe. That's why "platinum ingot + netherite ingot" only fit in the addition slot: that combination is a crafting recipe.
+
+## Armour sets: Tidecaller, Berserker, Bulwark (2.14.0, content only)
+
+- The user's brief: pieces or sets with small perks, nothing overpowered, and full-set bonuses with a trade-off. They picked these three from the suggestions. Everything is in the test server's `items.yml` (12 items + 3 `sets:`) and `config.yml` (12 shaped recipes). The default `config.yml` has the same recipes, commented out.
+  - **Tidecaller** (iron underneath, iron stats): helmet `oxygen_bonus 1`, boots `water_movement_efficiency 0.33`. Set: Water Breathing, `submerged_mining_speed 0.8`, `water_movement_efficiency 0.33`. Recipe: prismarine shards + iron, a nautilus shell in the chestplate.
+  - **Berserker** (leather underneath, 2/4/3/1 armour, chainmail durability). Set: +1 `attack_damage`, +10% `attack_speed`, `max_health -4`. Recipe: leather + iron, blaze powder in the chestplate.
+  - **Bulwark** (iron underneath, iron armour + 1 toughness each, a bit more durability). Set: +4 armour, +0.2 knockback resistance, −10% movement speed. Recipe: iron + obsidian, a shield in the chestplate.
+- **Textures:** 16×16 placeholder icons (original pixel art), drawn by a script into `contents/custom/textures/item/<set>_<piece>.png`. There is no `equipment:`, so worn they look like the base material (iron or undyed leather). Real art can replace the same files, plus `equipment:` layers.
+
+## Equip sounds and captions (2.15.0)
+
+- **The bug:** a custom armour piece with `equipment:` got a new equippable component, and that plays `item.armor.equip_generic` (caption "Gear equips", very quiet).
+- **The fix:** `build()` now sets the equip sound to the equipment's `sound`, else the base material's own (`Material.getDefaultData(EQUIPPABLE).equipSound()`).
+- **New equipment options:**
+  - `sound:` accepts a shorthand (leather, chain, iron, gold, diamond, netherite, turtle, elytra, copper, generic) or a sound key.
+  - `caption:` makes `ResourcePackBuilder` write `assets/<ns>/sounds.json` (event `item.armor.equip.<key>`, an `"type":"event"` entry pointing at the chosen sound, subtitle `subtitles.<ns>.item.armor.equip.<key>`) and `assets/<ns>/lang/en_us.json`. Paper's `equipSound(Key)` makes a direct holder for the unregistered key.
+  - A `resourcepack/include/assets/<ns>/sounds.json` in the same namespace would now clash (reported as an error).
+- **Refresh:** `CustomItemService.BUILD_REVISION` (now 2) is part of the fingerprint, so existing copies of every custom item refresh once and pick up the sound. Bump it whenever `build()` changes output for the same definition.
+- **Test server:** `equipment.platinum` has `sound: netherite`, `caption: "Platinum armor clanks"` (Platinum + Reinforced). The live pack needs a rebuild + upload for the caption to show.
+- **Tests:** CustomItemsTest has 3 new tests. In live C1 the ruby equipment has sound + caption, and the pack zip must contain the sounds.json and lang file. In C19, FakeGuest (7 blocks away) hears `livetest:item.armor.equip.ruby` when FakeOp puts the Forged Helmet on. The wearer's own client plays it locally, so the server may not send it to them.
