@@ -5,7 +5,7 @@
 
     <groupId>dev.femitems</groupId>
     <artifactId>femitems</artifactId>
-    <version>2.15.0</version>
+    <version>2.28.0</version>
     <name>FemItems</name>
     <description>Paper and Folia plugin for reloadable custom mob drops, crafting recipes, and NBS jukebox music.</description>
 
@@ -52,6 +52,13 @@
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
             <version>${paper.api.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- The server's own logging (Paper/Folia ship it); only used to hide one harmless vanilla console line. -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <version>2.26.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

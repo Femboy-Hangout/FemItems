@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [AGENTS.md](AGENTS.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** `2.15.0` (equip sounds and captions; 2.14.0: Platinum upgrade chain, custom smithing bases, armour sets). Neither is committed yet. The next change should bump to `2.15.1` (fix) or `2.16.0` (feature). Commit and push only when the user asks; they usually say "commit and push" after a green build.
+**Current version:** `2.28.0` (`model-file:` Blockbench models; 2.27.1 boss weapons at Platinum level, nuggets 25%; 2.27.0 `item-effects.affect-players`: hit effects only on mobs by default; 2.26.2 boss armour back to netherite-level stats; 2.26.1 boss armour buff, nuggets 3–6; 2.26.0 stored copies refresh: shulker boxes/bundles, containers on open; 2.25.1 gear balance: rarer platinum, Reinforced hearts only from the set, +1 heart on boss sets; 2.25.0 the default config.yml is now the test server's; 2.24.1 boss armour 6% per piece; 2.24.0 `blocked-loot`; 2.23.2 creeper disc drop without Stal/Ward; 2.23.1 menu icons hide vanilla tooltip lines, boss armour 12% per piece; 2.23.0 boss armour sets and their set options, `replaces:`, recipe log filter, anvil resend; 2.22.0 sets inside their own category, Platinum set; 2.21.0 Armor Sets in the GUI; 2.20.0 prior-work, toned-down Crafted Gear; 2.19.0 Crafted Gear custom items, craft guard, saddle slot; 2.18.0 drops for ordinary mobs with farm safeguards, anvil fix; 2.17.0 vanilla look: trim, color, glow; 2.16.0 anvil `repair-with`; 2.15.0 equip sounds; 2.14.0 Platinum chain and armour sets). This work lives on the `test-server` branch, not main. The next change should bump to `2.28.1` (fix) or `2.29.0` (feature). Commit and push only when the user asks; they usually say "commit and push" after a green build.
 
 ## Current implementation
 
@@ -41,7 +41,8 @@ For mandatory coding standards, Folia rules, version bumping, and testing workfl
   - `items/AbilityService.kt`: right-click abilities (teleport, leap, heal, effect, fireball, lightning, aura, freeze, drain, shockwave, volley) with per-player cooldowns.
   - `items/ItemPerkService.kt`: refresh, soulbound and on-hit (2.11.0).
   - `items/ItemBrowser.kt`: `/femitems gui`.
-  - `items/SetBonusService.kt`: armour set bonuses (2.13.0).
+  - `items/SetBonusService.kt`: armour set bonuses (2.13.0), plus `immune-to`, `when-hit`, `heal-on-kill`, `with-weapon` (2.23.0).
+  - `RecipeLogFilter.kt`: hides vanilla's "unrecognized recipe ... femitems:" console errors (2.23.0).
   - `jukebox/*`: the jukebox feature. Files are in `plugins/FemItems/jukebox/`, and it has its own `config.yml` and file watcher.
 - **Testing & CI:**
   - 81 JUnit 5 unit tests: `ConfigParserTest`, `CustomItemsTest`, `MessagesTest`, `MissingKeysTest`, `PluginDescriptorTest`, `JukeboxParsingTest`, `BoundedEventBufferTest`.
@@ -53,7 +54,7 @@ For mandatory coding standards, Folia rules, version bumping, and testing workfl
   - The fake client auto-respawns after death (`deathCount()`).
   - `scripts/run-server.*` start a local dev server; `scripts/smoke-test.*` run smoke tests.
   - `.github/workflows/build.yml` builds the JAR on every push, runs unit and live tests, and creates a GitHub Release when a new version reaches `main`.
-- **Default config** (`src/main/resources/config.yml`, 2.11.1):
+- **Default config** (`src/main/resources/config.yml`): since 2.25.0 it is the test server's config.yml (rollout-ready) with `resource-pack.mode: external` (empty url) and the six boss weapon drops active at 12%. 28 mob rules, 48 recipes, all recipes and the boss weapon/armour/platinum drops use `custom:` items, so a fresh install (live test startup) loads 28 mob rules and 0 recipes. The notes below are the pre-2.25.0 default:
   - 16 mob rules: the five loot tables plus the FemMobs bosses and minions. The six `custom:` boss weapon drops are commented out, because a fresh install has no `custom:` pack.
   - The 8 recipes (`soulpiercer_bow`, `emberblade`, `warlords_axe`, `aegis_shield`, `prospectors_pick`, `cloudstep_boots`, `wayfarers_saddle`, `heartwood_bow`).
   - The 18 Platinum recipes, commented out.
@@ -84,7 +85,7 @@ For mandatory coding standards, Folia rules, version bumping, and testing workfl
   - Recipe: 6 essences + 2 themed items + 1 netherite ingot (`ETE / ENE / ETE`), about 10 kills per weapon. The crafting grid takes one item per slot, so a "12 essences" recipe isn't possible.
   - The essences would need textures and a pack re-upload.
   - The user wanted the recipes generated but disabled with `#`.
-- **Other suggestions not yet requested:** bonus damage against bosses or Forsaken mobs, boss armour sets with set bonuses, weapon upgrades, rarity labels or auto stat lines in lore, and a glow on rare dropped items.
+- **Other suggestions not yet requested:** bonus damage against bosses or Forsaken mobs, weapon upgrades, rarity labels or auto stat lines in lore, and a glow on rare dropped items.
 
 ## Tooling gotchas (this machine)
 
@@ -190,3 +191,266 @@ einforced_platinum_recipes.yml` (4 smithing recipes: netherite piece + one `cust
 - **Refresh:** `CustomItemService.BUILD_REVISION` (now 2) is part of the fingerprint, so existing copies of every custom item refresh once and pick up the sound. Bump it whenever `build()` changes output for the same definition.
 - **Test server:** `equipment.platinum` has `sound: netherite`, `caption: "Platinum armor clanks"` (Platinum + Reinforced). The live pack needs a rebuild + upload for the caption to show.
 - **Tests:** CustomItemsTest has 3 new tests. In live C1 the ruby equipment has sound + caption, and the pack zip must contain the sounds.json and lang file. In C19, FakeGuest (7 blocks away) hears `livetest:item.armor.equip.ruby` when FakeOp puts the Forged Helmet on. The wearer's own client plays it locally, so the server may not send it to them.
+
+## Anvil repairs: `repair-with` (2.16.0)
+
+- **Item option** `repair-with:` takes a custom id (`custom:platinum_ingot`, checked after every pack loads) or a vanilla material (stored as `minecraft:<name>`). The built stack drops the `repairable` component, so the material's own repair item (netherite ingots for Platinum) no longer works.
+- **`AnvilRepairService`** (`PrepareAnvilEvent`, HIGH):
+  - When the right slot matches `repair-with`, it computes a vanilla-style repair: a quarter of max damage per item, 1 level each, plus 1 for a rename. Cost = both items' prior work + levels, and new prior work = max × 2 + 1. It sets `repairCost` and `repairItemCountCost`. At or above `maximumRepairCost` it shows "Too Expensive!" (creative is exempt).
+  - It also blocks combining a custom item with a different item of the same material, including plain vanilla items. That closes the old "repair a Reinforced helmet with a netherite helmet" gap. Two copies of the same custom id still combine the vanilla way.
+- **Test server:** the 9 Platinum pieces repair with `custom:platinum_ingot`, the 9 Reinforced pieces with `custom:reinforced_platinum_ingot` (the user's choice).
+- **Tests:** CustomItemsTest has 2 new tests. Live C20: a test-only Ruby Dagger (`repair-with: ruby`) is worn down by hitting a pig. In an anvil, a diamond gives no result, a plain diamond sword gives no result, and a ruby gives a fully repaired dagger. (Moving worn armour into the hotbar was unreliable in the fake client: right-click swaps and inventory clicks both failed.)
+- Same session, content only: Platinum items have `category: Platinum`; Reinforced armour lore names its 15% knockback resistance; Berserker attack speed uses `multiply_total` (a true 10%).
+
+## Vanilla look: no texture, `trim:`, `color:`, `glow:` (2.17.0)
+
+- **The user's view:** the special sets are side options or kit material, and Platinum and netherite stay the main progression. They chose vanilla icons over custom art, with trims, glow and Berserker dye.
+- **`texture:` is optional.** Without it there's no `item_model`, so the vanilla icon and model show trims and dye, and `ResourcePackBuilder` skips the item.
+- **New item options:**
+  - `trim: { pattern, material }` is armour only. It's checked against the registries (injectable `trimPatternExists` / `trimMaterialExists`) and set via `ArmorMeta.trim`. `onPrepareSmithing` blocks trim recipes on items with a fixed trim.
+  - `color: "#rrggbb"` is leather (and wolf armour) only, set via `LeatherArmorMeta`.
+  - `glow: true` sets `enchantment_glint_override`.
+- **Test server sets:** the 16 pieces have no texture and `glow: true`.
+
+  | Set | Trim | Extra |
+  |---|---|---|
+  | Tidecaller | tide/lapis | |
+  | Berserker | rib/quartz | dyed `#7a1212` |
+  | Bulwark | ward/gold | |
+  | Windrunner | flow/quartz | |
+
+  The placeholder icons were moved out of the pack, to the session scratchpad.
+- **Tests:**
+  - 2 new CustomItemsTest tests.
+  - Live C21: a no-texture Tide Helmet arrives with `trim` and `enchantment_glint_override` and no `item_model`.
+  - C20 now waits for the dagger to show damage and sends the anvil name box (`FakePlayerClient.typeAnvilName`). Without it, vanilla offers a "remove custom name" result.
+
+## Drops for ordinary mobs with farm safeguards (2.18.0)
+
+- **Rules without `entity-tag`** need a specific `entity`. They match every mob of that type, but only when no tagged rule matched (`onMobDeath`: tagged matches win), so FemMobs mobs keep their own drops.
+- **Safeguards** (`MobRule`): `player-kill-only`, `ignore-spawners` (SPAWNER, TRIAL_SPAWNER), `min-player-damage` (a share of max health) and `max-per-hour`.
+  - Defaults for untagged rules: true, true, 0.5, 20. For tagged rules they're off unless set.
+  - Player damage is summed in the mob's PDC (`femitems:player_damage`) by `onPlayerDamagesMob` (MONITOR, melee and player projectiles, capped at the remaining health).
+  - `HourlyLimiter` (in memory) counts kills that actually rolled drops, per player per rule.
+  - `/femitems debug` logs the skipped rules with the reason.
+- **New drop option** `potion:` (a PotionType name) for potions and tipped arrows.
+- **The user's ask:** the 12 suggested vanilla drops are active on the test server and commented out in the default config.
+
+  | Mob | Drop |
+  |---|---|
+  | Drowned | nautilus shell 3% |
+  | Guardian | prismarine shards 25% |
+  | Zombie | leather 8% |
+  | Husk | sand 15% |
+  | Skeleton | bone meal 10% |
+  | Spider | cobweb 3% |
+  | Creeper | 12 classic discs, ~1% total |
+  | Enderman | eye of ender 1% |
+  | Witch | healing, swiftness or fire resistance potion, ~5% total |
+  | Pillager | emeralds 10% |
+  | Rabbit | rabbit's foot 10% |
+  | Phantom | membrane 15% |
+
+- **Anvil fix in the same version:** on Paper 26.3 the anvil writes its own result after `PrepareAnvilEvent`. `AnvilRepairService` now applies its outcome in the event and again one tick later on the viewer's scheduler (found with a temporary debug log; the log is removed).
+- **Tests:**
+  - ConfigParserTest has 3 new tests (vanilla rule defaults, bad values, the limiter).
+  - Live C22, with a plain pig rule set to `max-per-hour: 1`:
+    - a kill by a command gives nothing;
+    - `/damage` 9 then a player hit gives nothing;
+    - a real fight gives the diamond;
+    - a second fight gives nothing.
+- **Also 2.18.0:** recipe results and drops render `name`/`lore` like custom items (`CustomItemService.legacy`: MiniMessage when a tag is present, else `&` codes, never italic). Before, lore without a colour showed in vanilla's purple.
+  - The test server's 8 default recipe items (Soulpiercer, Emberblade, Warlord's Axe, Aegis, Prospector's Pick, Cloudstep Boots, Wayfarer's Saddle, Heartwood Bow) got gradient names and grey two-line lore (backup in the scratchpad).
+  - Crafted copies players already own keep their old look, because recipe results aren't custom items and don't refresh.
+- **Anvil, final cause:** the server always blocked correctly. Debug logs showed result slot 2 empty after the event and on the next tick.
+  - The failing live check came from `FakePlayerClient`, which skipped empty slots in `ClientboundContainerSetContentPacket`. It now records them as `SlotUpdate(item = null)`.
+  - `AnvilRepairService` still re-applies its outcome one tick later and calls `player.updateInventory()`. Paper sends the whole anvil, with vanilla's result, before the event (`createResult` → `sendAllDataToRemote`), so a real client could briefly show a result it can't take.
+- **Flaky J9 jukebox placement (Paper):** a stray pickup can take hotbar 0. The step now selects whichever hotbar slot the jukebox landed in.
+- **Green:** 97 unit tests plus live Paper and Folia, 2.18.0 (2026-11-29).
+
+## Crafted Gear as custom items, craft guard, saddle slot (2.19.0)
+
+- **The 8 default recipe items are custom items** on the test server (`category: Crafted Gear`, vanilla look, no texture). Ids: `custom:soulpiercer`, `emberblade`, `warlords_axe`, `aegis`, `prospectors_pick`, `cloudstep_boots`, `wayfarers_saddle`, `heartwood_bow`.
+  - Each has a gradient name, 2-line grey lore, and stronger enchants than before. The user said the old ones were poor value.
+
+  | Item | Enchants | Extras |
+  |---|---|---|
+  | Soulpiercer | Power III, Punch I, Unbreaking II | 576 durability |
+  | Emberblade | Fire Aspect II | 7 damage, flame on-hit |
+  | Warlord's Axe | Sharpness III, Unbreaking II | 15% chance of Slowness I for 2 s |
+  | Aegis | Unbreaking III | 504 durability, +0.1 knockback resistance in hand |
+  | Prospector's Pick | Efficiency III, Fortune I, Unbreaking I | |
+  | Cloudstep Boots | Feather Falling III | safe fall +2 |
+  | Wayfarer's Saddle | none (glow) | mount +10% speed via the `saddle` slot group |
+  | Heartwood Bow | Power II, Unbreaking III | 768 durability |
+
+  - The recipes were redone (see the test server `config.yml`), and their results are now `item: custom:<id>`.
+  - Copies crafted before this stay plain vanilla items, because they never were custom items.
+  - The repo's default `config.yml` still ships the old 8 recipes (main's content), on purpose.
+- **Craft guard:** `onPrepareCraft` now also covers FemItems recipes. A custom item in the grid is only allowed where the recipe has an `ExactChoice` for that custom item, so a recipe wanting a plain bow won't eat a Soulpiercer. This closes the "Crafting recipes still have that last gap" note from 2.13.0. Live C23: a paper → nether star recipe refuses a ruby (paper underneath) and accepts plain paper.
+- **`saddle` added to `SLOT_GROUPS`:** attributes on a saddle apply to the animal wearing it.
+- **Vanilla 26.3 has its own saddle recipe** (3 leather, 1 iron), so the Wayfarer's Saddle now upgrades a saddle instead of making one.
+- **Checking the user's real files:** a one-off JUnit test loading the test server's `items.yml` and `config.yml` through `ContentPackLoader` and `ConfigParser` was a quick pre-check (deleted after). The user doesn't want a permanent "real content" test.
+
+## Toned-down Crafted Gear and `prior-work` (2.20.0)
+
+- **The user agreed the Crafted Gear was too strong for its cost.** New values on the test server:
+
+  | Item | Now |
+  |---|---|
+  | Soulpiercer | Power III, Unbreaking II |
+  | Emberblade | iron damage, Fire Aspect I, flames kept |
+  | Warlord's Axe | Sharpness II, Unbreaking II, slow kept |
+  | Prospector's Pick | Efficiency II, Fortune I |
+  | Cloudstep Boots | Feather Falling II, safe fall +2 |
+  | Heartwood Bow | Power I, Unbreaking III |
+  | Aegis | unchanged |
+  | Wayfarer's Saddle | unchanged (+10% mount speed) |
+
+- **Item option `prior-work: N`** (0 to 5) sets the anvil repair cost to 2^N - 1, so further enchanting costs more. All 8 Crafted Gear items have `prior-work: 2`.
+- **Tests:** CustomItemsTest covers parsing and errors. Live C21: the Tide Helmet has `prior-work: 2` and must arrive with repair cost 3.
+
+## Armor Sets in the GUI, Reinforced glow (2.21.0)
+
+- **`/femitems gui` main menu:**
+  - Categories made only of set pieces are hidden (`ItemCategories.withoutSetOnly`); Tidecaller, Berserker, Bulwark and Windrunner have no tab of their own now.
+  - One **Armor Sets** entry is added after the categories.
+- **The Armor Sets menu** (`openSets`) shows one row per set, five per page:
+  - an info icon: the set's chest piece, glowing, named after the set, with "Full set bonus:" and an automatic description from `ItemCategories.describeBonus`. That description gives effects with roman levels, `max_health` in hearts, multipliers and knockback resistance as %, and other values as +N.
+  - then the pieces, helmet to boots.
+  - For `femitems.give` holders, clicking the info icon gives the whole set (`TakeSet`) and clicking a piece gives that piece.
+- **Reinforced Platinum category kept:** it also holds the tools and the ingot.
+- **Test server:** the 9 Reinforced Platinum pieces and the Reinforced ingot have `glow: true`.
+- **Tests:**
+  - A CustomItemsTest test covers the filtering and the bonus wording.
+  - Live C21b opens the gui, finds "Armor Sets", checks the Forged row (info, helmet, boots), and clicks the info icon to get both pieces.
+- **C18 smithing step:** it finds items by asking the server (`execute if items entity @s hotbar.N <item>`, using `[minecraft:custom_data]` or `[!minecraft:custom_data]` to tell custom from plain) instead of assuming hotbar positions; the earlier put-back clicks could leave gaps. Green: 98 unit tests plus live Paper and Folia, 2.21.0.
+
+## Sets inside their own category, Platinum set bonus (2.22.0)
+
+- **The user saw** Reinforced armour in both its tab and Armor Sets, and normal Platinum armour nowhere as a set.
+- **New rule** (`ItemCategories.setHomes`): a set is listed inside the category that holds all its pieces when that category also has other items (Platinum, Reinforced Platinum). Otherwise it goes under **Armor Sets** (Tidecaller, Berserker, Bulwark, Windrunner).
+- **Category pages:** their sets come first as set rows (shared `setRow`: info icon plus the pieces, at most 4 rows), then the other items. `categoryPageCount` / `categoryPage` page the rest (page 0 has 45 − 9 × rows slots).
+- **The Armor Sets entry** only appears when some set has no category home.
+- **Test server:** new `sets: platinum` gives +1 heart (`max_health: 2`) for the 4 normal Platinum pieces. That sits between netherite (no bonus) and Reinforced (+5 hearts from the pieces, +2 from the set). A mixed Platinum/Reinforced outfit gives no set bonus.
+- **Tests:**
+  - CustomItemsTest has new tests for `setHomes` and the paging.
+  - Live: the Forged test set got `category: Forged` (set pieces only), so C21b still exercises the Armor Sets menu.
+- **Flaky aura step (Paper):** a right-click sent while the reload's item refresh lands can go unseen; the "Nothing in range" check retries up to 3 times (no cooldown starts on that message). Green: 99 unit tests plus live Paper and Folia, 2.22.0.
+
+## Boss armour sets, set extras, `replaces:`, fixes (2.23.0)
+
+- **Set options** (`sets:` in a content pack; parsed in `CustomItems.kt`, run by `SetBonusService`):
+  - `immune-to: [effect, ..., freezing]`: cancels `EntityPotionEffectEvent` ADDED/CHANGED for those effects (any cause, plugins included), removes them when the set goes on. `freezing`: FREEZE damage cancelled, and a per-player task on the player's scheduler (every 2 ticks) resets freeze ticks. An immunity may not repeat one of the set's own `effects`.
+  - `when-hit:` (chance, effect/level ≤3/duration ≤10, fire ≤8, damage ≤4 as THORNS from the wearer, lightning flash, particle, sound): melee `ENTITY_ATTACK` on the wearer; applied next tick on the attacker's scheduler, so it never chains (thorns isn't ENTITY_ATTACK).
+  - `heal-on-kill: N` (0.5–10 health): on `EntityDeathEvent`, on the killer's scheduler.
+  - `with-weapon: { item, attributes }`: transient modifiers `femitems:set/<ns>/<set>/weapon/<i>` while the set is worn and that item is in the main hand (`EntityEquipmentChangedEvent` HAND).
+  - `/femitems stats` has `set_extras` (weapon bonuses plus thaw tasks); both clear on quit/death.
+  - GUI `describeBonus` lists them ("Immune to Poison, Freezing", "Attackers get 20%: Slowness for 2s", "Heal 1 heart per kill", "With Frost Axe: +1 Attack Damage").
+- **Item option `replaces:`** (list of `{ name, lore }`, lore required against anvil forgeries): a plain item of the same material whose plain-text name and lore match becomes the custom item in `CustomItemService.refreshed()` (so on join, reload, held, pickup, inventory close). Keeps amount, damage, higher repair cost, max of each enchantment, foreign PDC. Adding the field changed every definition's fingerprint, so all custom items refresh once.
+- **The "unknown recipe" lines** were vanilla's `Tried to load unrecognized recipe: ResourceKey[minecraft:recipe / femitems:...] removed now.` (ERROR, on join, for recipes renamed/removed since the player's last visit; vanilla drops them from the player data right then). `RecipeLogFilter` (log4j-core 2.26.0 `provided`, root LoggerConfig filter, removed on disable) hides only `femitems:` ones.
+- **Anvil:** Paper 26.3's `AnvilMenu.createResult` sets vanilla's result and calls `sendAllDataToRemote()` *before* `PrepareAnvilEvent` (fired from `slotsChanged` → `callPrepareResultEvent`, checked with javap). `AnvilRepairService` now writes its result into slot 2 and calls `player.updateInventory()` inside the event, so the correction arrives in the same flush; the next-tick re-apply stays.
+- **Test server content** (backups of the 2.22.0 files: `%TEMP%\claude-backup-2.22`):
+  - Six boss sets, 24 pieces with no texture, glowing, trimmed like the boss's own outfit, soulbound, announced, `repair-with: minecraft:netherite_ingot`, netherite durability, `category: <Set>` (so they show under Armor Sets):
+
+    | Set | Boss | Base | Armour | Bonus | Trade-off | Weapon bonus |
+    |---|---|---|---|---|---|---|
+    | Magmaforged | Molten Warden | leather #3b2622, rib/gold | 3/8/6/3, T3 | Fire Resistance, 50% explosion KB res, attackers 20% fire 3 s | 5% slower | Molten Mace +1 dmg |
+    | Voidwoven | Cosmic Wraith | leather #2a0a4a, spire/amethyst | 3/6/5/2, T3 | Night Vision, gravity −20%, safe fall +4, immune Blindness | lower armour | Cosmic Sword +10% speed |
+    | Gravebound | Hollow Reaper | leather #141414, silence/netherite | 3/8/6/3, T3 | heal 1 heart per kill, sneak +30%, immune Wither | −2 hearts | Reaper's Scythe +1 dmg |
+    | Jarlsplate | Frost Jarl | iron, ward/diamond | 3/8/6/3, T3 | +0.3 KB res, immune freezing, attackers 20% Slowness 2 s, Frost Walker I boots | burns 50% longer | Frost Axe +1 dmg |
+    | Stormcaller | Storm Ronin | chainmail, bolt/copper | 3/7/5/2, T0 | +15% attack speed, +0.5 reach, attackers 15% 2 dmg + sparks | no toughness | Storm Katana +10% move |
+    | Venomweave | Venom Stalker | leather #1f4d1f, eye/emerald | 2/5/4/2, T2 | sneak +40%, fall damage −30%, immune Poison, attackers 20% Poison 3 s | lowest armour | Poison Dagger +10% speed |
+
+  - Drops: each boss rule drops each of its 4 pieces at 6% (2.24.1; 4% in 2.23.0, 12% in 2.23.1 felt far too generous: 40% of kills gave a piece). At 6%: a piece on 22% of kills, 2+ pieces 2%, a full set about 34 kills. Nuggets: see the 2.26.1 section.
+  - Crafted Gear (7 items; Heartwood Bow isn't a custom item on the test server) has `replaces:` with main's old recipe look (the live server's), e.g. `{ name: "&5Soulpiercer Bow", lore: ["A bow attuned to lost souls."] }`. Copies crafted on the test server during 2.18.0 testing had other texts and are not matched.
+  - Nothing was given a texture, so the pack doesn't change for these.
+- **Boss drops into the inventory (user question):** FemMobs' `boss-loot` (top-damage by default) already reserves all boss drops for one player, but on the ground (glowing, owner-only for 60 s). Sending them straight into the winner's inventory would be a FemMobs change (`BossLoot.kt`); not done yet.
+- **Tests:** CustomItemsTest +4 (set options, their errors, GUI wording, `replaces`), `RecipeLogFilterTest`. Live C24 (Hunter test set): Poison and freeze damage don't land, FakeGuest punching FakeOp gets Slowness II, a kill heals 4 at once, Ruby Dagger attack damage 10 with the set / 7 without, an old-look bow becomes `livetest:relic_bow` when held and a name-only one doesn't.
+- **GUI (same version), reworked after the user found set rows confusing:**
+  - Main menu: a gray glass pane border, entries in the inner slots (`innerSlots`, 7 per row, from slot 10). Weapons and Tools always have an entry (`withFixedEntries`; empty ones show an iron sword / pickaxe and open an empty page). Category icons say how many items and armour sets they hold.
+  - Category pages and Armor Sets: each set is one icon (its chest piece, glowing, set name, bonus lore, "Click to see the set"), first; the other items start on the next fresh row (`categoryLayout`, `Cell.SetIcon` / `Cell.Item`, paged by 45; bottom row is gray panes plus Back / Previous / Next).
+  - Set page (`openSet`, black panes): helmet 11, chestplate 20, leggings 29, boots 38, the set's `with-weapon` items in the same category at 21/22 (`rowWeapons`; not listed again in the category), a nether star with the bonus at 24, "Take the whole set" at 33 (give permission), Back at 45 to the page it was opened from (`Action.OpenSet(setId, back)`).
+  - Test server: the 6 boss weapons and 24 boss pieces have `category: Boss Loot` (6 set icons, each page with its weapon). The live server's styled weapons use `category: Boss Weapons`; change that to `Boss Loot` when the boss armour goes live.
+  - Menu icons (category, Armor Sets, set icons) are copies of a custom item with a `tooltip_display` hiding every component except name/lore (`hideVanillaTooltip`, plus prototype attributes/enchantments/dye/trim), so only the picture, name and count show (2.23.1). Item cells inside a category keep their full tooltip.
+  - Live C9 checks the border offset and that the empty Tools entry opens; C21b checks the Armor Sets icon, the Forged page slots and Take, Back, and that the Hunter Gear tab shows only the set icon while its page has the Ruby Dagger at 21.
+
+## Creeper discs and the hourly limit (2.23.2)
+
+- Players got custom-looking discs from creepers: `jukebox/resource-pack-discs.yml` maps vanilla `MUSIC_DISC_PIGSTEP`, `WARD`, `STAL` and `RELIC` to Lucy's Mixtape tracks, and the pack retextures them, so a plain vanilla Stal/Ward *is* the custom disc. The `vanilla_creeper` rule (test server and the commented default) now drops only the other 10 classic discs at 0.1% each (about 1% total). Vanilla's own sources (a skeleton killing a creeper, structure chests: Pigstep in bastions, Relic in trail ruins) still exist; FemItems doesn't touch them.
+- `max-per-hour` only gates the rule's own extra drops (`onMobDeath` adds to `event.drops`, never clears it), so vanilla drops and XP are never affected by the limit.
+
+## `blocked-loot` (2.24.0)
+
+- Top-level `blocked-loot: [MATERIAL, ...]` in config.yml (`ConfigParser.readBlockedLoot`; unknown names and a non-list are config errors). A `@Volatile` set in `FemItemsPlugin`, swapped on reload.
+- Removed from: creeper deaths (`onMobDeath`, before the rules' own drops are added, so a configured drop of a blocked item still drops; only creepers, so items mobs picked up are never deleted), `LootGenerateEvent` (structure chests and chest minecarts, when first opened), and `BlockDropItemEvent` from `SUSPICIOUS_SAND`/`SUSPICIOUS_GRAVEL` (Paper 26.3's `BrushableBlockEntity.dropContent` fires it with the block still suspicious; checked with javap).
+- Not covered: vanilla trial-chamber vaults (no Pigstep/Ward/Stal/Relic there), discs already in the world.
+- Test server: `blocked-loot: [MUSIC_DISC_PIGSTEP, MUSIC_DISC_WARD, MUSIC_DISC_STAL, MUSIC_DISC_RELIC]` (the four Lucy's Mixtape discs). Since 2.25.0 the default config has it active too, so a config without it gets a "blocked-loot is missing" line on reload.
+- Tests: `ConfigParserTest` blocked-loot; live C25: a `spawn_bonus_chest` chest opened by FakeOp has a pickaxe but no stone/wooden axe, six killed creepers leave no gunpowder.
+- Seen once in 2.24.1 (Paper): the jukebox suite's "Expected no entity in [x=2,y=-60,z=2 ...]" check failed (something in the way of the placement spot); the rerun passed with no change.
+
+## Rollout config (2.25.0)
+
+- The user asked for the config to be ready to roll out. `src/main/resources/config.yml` = the test server's `config.yml`, except `resource-pack.mode: external` (url empty) and the boss weapon lines uncommented (12%). Heartwood Bow's recipe is gone (the test server dropped it; it isn't a custom item there).
+- An existing server keeps its own `config.yml`: to roll out, copy the new default (or the test server's file) over the live one and put the live pack `url:` back.
+- Tests: `ConfigParserTest` bundled-config test rewritten (28 rules, no skips with the pack's ids, skips without, 6%/12%, blocked-loot); live startup expects `28 mob rules and 0 recipes`; the join-unlock check moved to the soak test (Soak0 has `femitems:ruby_sword`).
+
+## Gear balance (2.25.1, content only)
+
+- The user found Reinforced Platinum far too strong (+7 hearts: +5 from the pieces and +2 from the set, about 2.4× netherite effective health) and the boss sets weaker yet harder to get.
+- Test server `items.yml` (backup: scratchpad `items-before-balance.yml`):
+  - Reinforced pieces no longer give `max_health`; only the set's +2 hearts. Their lores were updated to match.
+  - Every boss set gets `max_health: 2` (+1 heart). Gravebound is -1 heart net (-2 + its own -2 trade-off... written as `max_health: -2`). The piece lores say "Full set: +1 heart, ...".
+- config.yml (test server and default):
+  - `reinforced_platinum_ingot_craft` = 2 Platinum Ingots + 1 Netherite Ingot.
+  - Boss platinum: no ingot drop. Nuggets 15% per kill, 1–3 (2–4 from Champion and Hollow Reaper), so about 30 kills per ingot. The user asked for "slightly higher than the boss loot, in small amounts" (boss weapon 12%).
+
+## Live item updates and Looting (2.26.0)
+
+- `CustomItemService.refreshedDeep`: `refreshed` plus the custom items inside a shulker box (`BlockStateMeta` snapshot inventory) or bundle. `refreshAll` and pickup use it, so reload/join/close also update copies stored in shulkers and bundles in the inventory and ender chest. Worn armour and the off hand were already covered (PlayerInventory size 41).
+- `ItemPerkService.onOpen`: an opened block container (`Container`, `DoubleChest`) or entity inventory (minecart, chest boat, donkey; not players) refreshes its contents. Menus have no such holder, so GUI icons (custom item copies) are never touched.
+- Looting: `max-per-hour` only holds back the rule's own drops; vanilla drops, Looting's extra and XP always drop. Rule drops don't scale with Looting.
+- Tests: live C13 gives a stale helmet (id only, no version) inside a shulker box (`/give`) and in a chest (`/setblock` NBT), then checks FakeOp's client gets "Ruby Helmet" for the shulker after reload and for the chest's slot 0 when opened. Folia has no `/item` or `/data`, so neither is used. C22 d) checks that porkchops still drop with a Looting III sword at the hourly limit.
+
+## Boss armour worth it (2.26.1, content only)
+
+- The user wanted boss armour to feel worth getting, more than the crafted sets (Tidecaller, Berserker, Bulwark, Windrunner), without touching Platinum's power. Before: Venomweave/Stormcaller/Voidwoven were below the crafted Bulwark and every boss set was below Platinum.
+- Test server `items.yml` (backup: scratchpad `items-before-boss-buff.yml`), armour per piece (helmet/chest/legs/boots), toughness per piece, effective health vs a 10 / 20 damage hit:
+  - Magmaforged, Jarlsplate: 3/8/7/4, T3 → 110 / 79 (= Platinum). Gravebound the same → 90 / 64 (its -1 heart).
+  - Voidwoven 3/8/6/3 T3 → 79 / 61. Stormcaller 3/8/6/3 T2 (had none; lore now says "less toughness") → 73 / 55. Venomweave 3/7/6/3 T2 → 65 / 50.
+  - Durability on all 24 pieces = Platinum's 468/680/638/494. Lore stat lines updated.
+  - Reference: netherite 71 / 56, Bulwark 54, Platinum 110 / 79, Reinforced 120 / 120.
+- config.yml (both): platinum nuggets 15% at 3–6 (4–7 from Champion and Hollow Reaper). About 55 kills for Platinum armour, 160 for Reinforced, vs about 34 for a boss set at 6% per piece.
+- Tests: `ConfigParserTest` checks the nugget amounts.
+
+## Boss armour at netherite level (2.26.2, content only)
+
+- The user preferred boss armour at about netherite's stats, with the set perks as the reward. This replaces the 2.26.1 armour numbers (backup: scratchpad `items-before-netherite-level.yml`).
+- All 24 pieces: 3/8/6/3 armour, netherite durability 407/592/555/481. Toughness 3 per piece (Magmaforged, Jarlsplate, Gravebound, Voidwoven) or 2 (Stormcaller, Venomweave; these two also have no knockback resistance). Lore stat lines match.
+- Effective health vs a 10 / 20 damage hit, with the set's hearts: Magmaforged/Jarlsplate/Voidwoven 79 / 61, Stormcaller/Venomweave 73 / 55, Gravebound 64 / 50; netherite 71 / 56, Platinum 110 / 79.
+- The nugget change from 2.26.1 (15%, 3–6) stands. A 25% chance was suggested to shorten the Platinum grind but not yet approved.
+- 2.26.2's first live run failed on Folia at the Champion's Trophy step (no items at all); the rerun with no changes passed, so it's another flaky step.
+
+## Hit effects only on mobs: `item-effects.affect-players` (2.27.0)
+
+- The user asked that effects like poisoning an attacker only apply to mobs, not players, with a toggle.
+- New config.yml section `item-effects:` with `affect-players` (default `false`; must be true/false). `ConfigParser.readEffectsAffectPlayers` → `ParsedConfig.effectsAffectPlayers` → `LoadedContent` → `applyContent` sets `@Volatile effectsAffectPlayers` on `ItemPerkService` and `SetBonusService`.
+- `effectLands(isPlayer, affectPlayers)` (ItemPerkService.kt) gates: weapon `on-hit` potion effect and fire on the target; set `when-hit` potion effect, fire and shock damage on the attacker. Particles, sound and the cosmetic lightning still play. On-hit heal and `heal-on-kill` are untouched (they heal the wearer).
+- Added to the default config.yml and the test server's config.yml (after `blocked-loot`). README documents it.
+- Tests: ConfigParserTest (default off, true/false, bad value, `effectLands`, bundled default is off). Live step 5 now expects 'item-effects' missing and 3 settings missing. Live C24: FakeGuest's punch on the Hunter set wearer lands but gives no Slowness with the setting off; after `affect-players: true` and a reload it gives Slowness II.
+
+## Boss loot and Platinum take about as long (2.27.1, content + config)
+
+- The user: Platinum and boss loot have similar stats, so their drops should match; same for the boss weapons.
+- Nuggets: 25% (was 15%) at 3–6, 4–7 from Champion and Hollow Reaper, in both config.yml files. About 1.1 nuggets per kill: a Platinum sword (9 nuggets) ≈ 8 kills, the same as a boss weapon at 12%; Platinum armour (36) ≈ 32 kills vs ≈ 34 for a boss set at 6% per piece; Reinforced ≈ 95 kills in total.
+- Test server items.yml (backup: scratchpad `items-before-weapons.yml`): the boss weapons were plain diamond (mace) items. Cosmic Sword, Storm Katana, Poison Dagger, Reaper's Scythe: `attack-damage: 8`, `max-durability: 2200`; Frost Axe: `attack-damage: 10`, 2200; Molten Mace: 2200 only (keeps the mace's damage and smash). That is the Platinum sword/axe (netherite damage, 2200 durability). Repairs unchanged (vanilla materials).
+- The test server's boss weapon drop lines are still commented out; the default config has them active at 12%.
+- Tests: ConfigParserTest checks 25% / 3–6 / 4–7.
+
+## Blockbench models: `model-file:` (2.28.0)
+
+- The user asked for Blockbench support. Item option `model-file: <path>` = a Blockbench *Export Java Block/Item Model* `.json` in `contents/<ns>/models/` (subfolders ok, `.json` and a leading `models/` optional). Not with `texture:` or `model:`; a `.bbmodel` path gets a hint to export.
+- `BlockbenchModel.convert(pack, item)` (Gson, from paper-api): the model must be a JSON object with `elements` or `parent`. Each `textures` entry: `#slot` refs and other namespaces kept; otherwise looked up (path as written, then file name) next to the model, in `models/`, in `textures/`; found → copied to `assets/<ns>/textures/item/models/<id>/<clean name>.png` (+ `.png.mcmeta`) and rewritten to `<ns>:item/models/<id>/<name>`. Not found: a path with `/` and no namespace is kept as vanilla; a bare name is an error. Everything else (display, elements, gui_light, texture_size) is kept.
+- ContentPackLoader.validate runs the conversion on load so errors are reported then. `CustomItemDefinition.hasOwnModel` (texture or model-file) decides the `item_model` component. ResourcePackBuilder writes the item definition + converted model + textures.
+- Worn armour can't be 3D (flat equipment layers only). README says a non-armour item with `slot: head` shows its model on the head; not checked in a real client.
+- Tests: CustomItemsTest (conversion with spaces/capitals in names, mcmeta, vanilla and `#` refs kept, display kept; errors: both texture and model-file, model + model-file, missing file, .bbmodel, ../ path, bad JSON, non-model JSON, missing texture, `blockbench:` hint). Live C26: a `models.yml` Ruby Staff with `models/staffs/ruby_staff.json` + `Ruby Staff Tex.png`; after reload the built zip has the model (re-pointed texture, elements, display) and texture, and `/femitems give` gives a stick with `item_model` livetest:ruby_staff.

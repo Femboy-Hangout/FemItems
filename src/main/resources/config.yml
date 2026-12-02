@@ -27,7 +27,7 @@ mobs:
       - { material: GOLD_NUGGET, min: 2, max: 4, chance: 0.30 }
       - { material: COOKED_BEEF, min: 1, max: 2, chance: 0.25 }
       - { material: IRON_INGOT, min: 1, max: 1, chance: 0.20 }
-      - { material: EMERALD, min: 1, max: 2, chance: 0.18 }
+      - { material: EMERALD, min: 1, max: 2, chance: 0.22 }
       - { material: EXPERIENCE_BOTTLE, min: 1, max: 1, chance: 0.10 }
       - { material: IRON_SWORD, min: 1, max: 1, chance: 0.05 }
   champion:
@@ -35,51 +35,58 @@ mobs:
     entity-tag: "forsaken.champion"
     name-contains: "Champion"
     drops:
+      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      - { item: custom:platinum_nugget, min: 4, max: 7, chance: 0.25 }
       - { material: GOLD_INGOT, min: 5, max: 8, chance: 1.0 }
-      - { material: DIAMOND, min: 2, max: 4, chance: 0.75 }
+      - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
       - { material: EMERALD, min: 4, max: 8, chance: 0.65 }
-      - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.20, random-enchantment: true }
+      - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
       - { material: DIAMOND_SWORD, min: 1, max: 1, chance: 0.12, name: "&6Champion's Blade",
           enchants: { sharpness: 4, unbreaking: 3, looting: 2 } }
-      - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.15 }
+      - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
       - { material: ECHO_SHARD, min: 1, max: 1, chance: 0.10, name: "&6&lChampion's Trophy" }
-      - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.25 }
+      - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
   dreadbound:
     entity: HUSK
     entity-tag: "forsaken.dreadbound"
     name-contains: "Dreadbound"
     drops:
       - { material: GOLD_INGOT, min: 2, max: 4, chance: 0.65 }
-      - { material: EMERALD, min: 2, max: 4, chance: 0.50 }
+      - { material: EMERALD, min: 4, max: 8, chance: 1.0 }
       - { material: IRON_INGOT, min: 3, max: 5, chance: 0.60 }
-      - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.20, random-enchantment: true }
-      - { material: IRON_SWORD, min: 1, max: 1, chance: 0.08 }
-      - { material: DIAMOND, min: 1, max: 1, chance: 0.15 }
-      - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.05 }
-      - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.10 }
+      - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.50, random-enchantment: true }
+      - { material: DIAMOND, min: 1, max: 2, chance: 0.75 }
+      - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.10 }
+      - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.30 }
   ravager:
     entity: VINDICATOR
     entity-tag: "forsaken.ravager"
     name-contains: "Ravager"
     drops:
-      - { material: EMERALD, min: 2, max: 4, chance: 0.60 }
-      - { material: IRON_INGOT, min: 2, max: 4, chance: 0.55 }
-      - { material: GOLD_INGOT, min: 1, max: 2, chance: 0.30 }
-      - { material: DIAMOND, min: 1, max: 1, chance: 0.18 }
-      - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.15, random-enchantment: true }
+      - { material: EMERALD, min: 1, max: 2, chance: 0.50 }
+      - { material: IRON_INGOT, min: 1, max: 3, chance: 0.50 }
+      - { material: GOLD_INGOT, min: 1, max: 2, chance: 0.25 }
+      - { material: DIAMOND, min: 1, max: 1, chance: 0.06 }
+      - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.08, random-enchantment: true }
       - { material: IRON_AXE, min: 1, max: 1, chance: 0.08 }
       - { material: SADDLE, min: 1, max: 1, chance: 0.05 }
 
   # ---- FemMobs bosses and their minions (custom weapons are rare: 12% per boss kill) ----
-  # The boss weapon drops are commented out here because they need the custom: content pack
-  # (contents/custom/items.yml). With it installed, remove the '# ' in front of each '- { item: custom:...' line.
+  # The custom: drops (boss weapons, boss armour, platinum) need the custom: content pack (contents/custom/items.yml).
   # A drop or recipe naming a custom item that isn't loaded is skipped (and named in the console); the rest still loads.
   molten_warden:
     entity: HUSK
     entity-tag: "forsaken.molten_warden"
     name-contains: "Molten Warden"
     drops:
-      # - { item: custom:molten_mace, min: 1, max: 1, chance: 0.12 }   # needs the custom: content pack
+      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
+      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
+      - { item: custom:magmaforged_helmet, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:magmaforged_chestplate, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:magmaforged_leggings, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:magmaforged_boots, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:molten_mace, min: 1, max: 1, chance: 0.12 }   # boss weapon
       - { material: GOLD_INGOT, min: 6, max: 10, chance: 1.0 }
       - { material: MAGMA_CREAM, min: 3, max: 6, chance: 0.90 }
       - { material: BLAZE_ROD, min: 2, max: 4, chance: 0.60 }
@@ -101,7 +108,14 @@ mobs:
     entity-tag: "forsaken.cosmic_wraith"
     name-contains: "Cosmic Wraith"
     drops:
-      # - { item: custom:cosmic_sword, min: 1, max: 1, chance: 0.12 }   # needs the custom: content pack
+      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
+      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
+      - { item: custom:voidwoven_helmet, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:voidwoven_chestplate, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:voidwoven_leggings, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:voidwoven_boots, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:cosmic_sword, min: 1, max: 1, chance: 0.12 }   # boss weapon
       - { material: AMETHYST_SHARD, min: 6, max: 12, chance: 1.0 }
       - { material: ENDER_PEARL, min: 2, max: 4, chance: 0.80 }
       - { material: EXPERIENCE_BOTTLE, min: 4, max: 8, chance: 0.70 }
@@ -123,7 +137,14 @@ mobs:
     entity-tag: "forsaken.hollow_reaper"
     name-contains: "Hollow Reaper"
     drops:
-      # - { item: custom:reapers_scythe, min: 1, max: 1, chance: 0.12 }   # needs the custom: content pack
+      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      - { item: custom:platinum_nugget, min: 4, max: 7, chance: 0.25 }
+      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
+      - { item: custom:gravebound_helmet, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:gravebound_chestplate, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:gravebound_leggings, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:gravebound_boots, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:reapers_scythe, min: 1, max: 1, chance: 0.12 }   # boss weapon
       - { material: BONE_BLOCK, min: 3, max: 6, chance: 1.0 }
       - { material: SOUL_LANTERN, min: 1, max: 2, chance: 0.60 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
@@ -145,7 +166,14 @@ mobs:
     entity-tag: "forsaken.frost_jarl"
     name-contains: "Frost Jarl"
     drops:
-      # - { item: custom:frost_axe, min: 1, max: 1, chance: 0.12 }   # needs the custom: content pack
+      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
+      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
+      - { item: custom:jarlsplate_helmet, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:jarlsplate_chestplate, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:jarlsplate_leggings, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:jarlsplate_boots, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:frost_axe, min: 1, max: 1, chance: 0.12 }   # boss weapon
       - { material: BLUE_ICE, min: 4, max: 8, chance: 1.0 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
       - { material: PRISMARINE_CRYSTALS, min: 3, max: 6, chance: 0.60 }
@@ -166,7 +194,14 @@ mobs:
     entity-tag: "forsaken.storm_ronin"
     name-contains: "Storm Ronin"
     drops:
-      # - { item: custom:storm_katana, min: 1, max: 1, chance: 0.12 }   # needs the custom: content pack
+      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
+      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
+      - { item: custom:stormcaller_helmet, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:stormcaller_chestplate, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:stormcaller_leggings, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:stormcaller_boots, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:storm_katana, min: 1, max: 1, chance: 0.12 }   # boss weapon
       - { material: COPPER_INGOT, min: 8, max: 16, chance: 1.0 }
       - { material: LIGHTNING_ROD, min: 1, max: 2, chance: 0.70 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
@@ -180,7 +215,14 @@ mobs:
     entity-tag: "forsaken.venom_stalker"
     name-contains: "Venom Stalker"
     drops:
-      # - { item: custom:poison_dagger, min: 1, max: 1, chance: 0.12 }   # needs the custom: content pack
+      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
+      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
+      - { item: custom:venomweave_helmet, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:venomweave_chestplate, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:venomweave_leggings, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:venomweave_boots, min: 1, max: 1, chance: 0.06 }
+      - { item: custom:poison_dagger, min: 1, max: 1, chance: 0.12 }   # boss weapon
       - { material: SPIDER_EYE, min: 3, max: 6, chance: 1.0 }
       - { material: FERMENTED_SPIDER_EYE, min: 1, max: 3, chance: 0.60 }
       - { material: SLIME_BALL, min: 2, max: 5, chance: 0.60 }
@@ -198,174 +240,180 @@ mobs:
       - { material: SPIDER_EYE, min: 1, max: 1, chance: 0.30 }
 
 # These examples use shaped recipes, ordinary materials, and item metadata.
+  # ---- Ordinary (vanilla) mobs: no entity-tag. Farm safeguards are on by default for these rules:
+  # ---- only player kills, no spawner mobs, players must deal at least half the mob's health themselves
+  # ---- (min-player-damage: 0.5, against fall/void/cramming farms), and at most 20 kills per player per hour
+  # ---- give the drops (max-per-hour: 20). Each can be changed per rule. Tagged FemMobs mobs use their own rules.
+  vanilla_drowned:
+    entity: DROWNED
+    drops:
+      - { material: NAUTILUS_SHELL, chance: 0.03 }
+  vanilla_guardian:
+    entity: GUARDIAN
+    drops:
+      - { material: PRISMARINE_SHARD, min: 1, max: 2, chance: 0.25 }
+  vanilla_zombie:
+    entity: ZOMBIE
+    drops:
+      - { material: LEATHER, chance: 0.08 }
+  vanilla_husk:
+    entity: HUSK
+    drops:
+      - { material: SAND, min: 1, max: 3, chance: 0.15 }
+  vanilla_skeleton:
+    entity: SKELETON
+    drops:
+      - { material: BONE_MEAL, min: 2, max: 2, chance: 0.10 }
+  vanilla_spider:
+    entity: SPIDER
+    drops:
+      - { material: COBWEB, chance: 0.03 }
+  vanilla_creeper:
+    entity: CREEPER
+    drops:              # about 1% for one of 10 classic discs (not Stal or Ward: the pack makes those custom discs)
+      - { material: MUSIC_DISC_13, chance: 0.001 }
+      - { material: MUSIC_DISC_CAT, chance: 0.001 }
+      - { material: MUSIC_DISC_BLOCKS, chance: 0.001 }
+      - { material: MUSIC_DISC_CHIRP, chance: 0.001 }
+      - { material: MUSIC_DISC_FAR, chance: 0.001 }
+      - { material: MUSIC_DISC_MALL, chance: 0.001 }
+      - { material: MUSIC_DISC_MELLOHI, chance: 0.001 }
+      - { material: MUSIC_DISC_STRAD, chance: 0.001 }
+      - { material: MUSIC_DISC_11, chance: 0.001 }
+      - { material: MUSIC_DISC_WAIT, chance: 0.001 }
+  vanilla_enderman:
+    entity: ENDERMAN
+    drops:
+      - { material: ENDER_EYE, chance: 0.01 }
+  vanilla_witch:
+    entity: WITCH
+    drops:              # about 5% for one of three potions
+      - { material: POTION, chance: 0.017, potion: healing }
+      - { material: POTION, chance: 0.017, potion: swiftness }
+      - { material: POTION, chance: 0.017, potion: fire_resistance }
+  vanilla_pillager:
+    entity: PILLAGER
+    drops:
+      - { material: EMERALD, min: 1, max: 2, chance: 0.10 }
+  vanilla_rabbit:
+    entity: RABBIT
+    drops:
+      - { material: RABBIT_FOOT, chance: 0.10 }
+  vanilla_phantom:
+    entity: PHANTOM
+    drops:
+      - { material: PHANTOM_MEMBRANE, chance: 0.15 }
+
 recipes:
   soulpiercer_bow:
     type: shaped
     shape:
-      - "ETS"
-      - "TBT"
-      - "STE"
+      - " E "
+      - "SBS"
+      - " E "
     ingredients:
       E: ECHO_SHARD
-      T: STRING
-      S: STICK
+      S: STRING
       B: BOW
     result:
-      material: BOW
-      amount: 1
-      name: "&5Soulpiercer Bow"
-      lore:
-        - "A bow attuned to lost souls."
-      enchants:
-        power: 2
+      item: custom:soulpiercer
 
   emberblade:
     type: shaped
     shape:
-      - "BM"
-      - "S "
+      - " R "
+      - "MSM"
     ingredients:
-      B: BLAZE_POWDER
+      R: BLAZE_ROD
       M: MAGMA_CREAM
       S: IRON_SWORD
     result:
-      material: IRON_SWORD
-      name: "&6Emberblade"
-      lore:
-        - "A blade warmed by the Nether."
-      enchants:
-        fire_aspect: 1
+      item: custom:emberblade
 
   warlords_axe:
     type: shaped
     shape:
       - "GIG"
-      - "DAD"
-      - " I "
+      - " A "
     ingredients:
       G: GOLD_INGOT
-      I: IRON_INGOT
-      D: DIAMOND
+      I: IRON_BLOCK
       A: DIAMOND_AXE
     result:
-      material: DIAMOND_AXE
-      name: "&4Warlord's Axe"
-      lore:
-        - "A finely reinforced battle axe."
-      enchants:
-        sharpness: 2
-        unbreaking: 1
+      item: custom:warlords_axe
 
   aegis_shield:
     type: shaped
     shape:
-      - "AAI"
+      - "AIA"
       - " S "
     ingredients:
       A: AMETHYST_SHARD
       I: IRON_BLOCK
       S: SHIELD
     result:
-      material: SHIELD
-      name: "&bAegis Shield"
-      lore:
-        - "Reinforced to endure repeated blows."
-      enchants:
-        unbreaking: 2
+      item: custom:aegis
 
   prospectors_pick:
     type: shaped
     shape:
-      - "GAG"
+      - "AEA"
       - " P "
     ingredients:
-      G: GOLD_INGOT
       A: AMETHYST_SHARD
+      E: EMERALD
       P: DIAMOND_PICKAXE
     result:
-      material: DIAMOND_PICKAXE
-      name: "&eProspector's Pick"
-      lore:
-        - "A precise tool for careful mining."
-      enchants:
-        efficiency: 2
+      item: custom:prospectors_pick
 
   cloudstep_boots:
     type: shaped
     shape:
-      - "FFM"
-      - " B "
+      - "F F"
+      - "MBM"
     ingredients:
       F: FEATHER
       M: PHANTOM_MEMBRANE
       B: IRON_BOOTS
     result:
-      material: IRON_BOOTS
-      name: "&fCloudstep Boots"
-      lore:
-        - "Made for a lighter landing."
-      enchants:
-        feather_falling: 2
+      item: custom:cloudstep_boots
 
   wayfarers_saddle:
     type: shaped
     shape:
-      - "LLL"
-      - "ISI"
-      - "L L"
+      - " G "
+      - "LSL"
     ingredients:
+      G: GOLDEN_CARROT
       L: LEATHER
-      I: IRON_INGOT
-      S: STRING
+      S: SADDLE
     result:
-      material: SADDLE
-      name: "&2Wayfarer's Saddle"
-      lore:
-        - "A sturdy saddle for long journeys."
-
-  heartwood_bow:
-    type: shaped
-    shape:
-      - "GTG"
-      - "TB "
-    ingredients:
-      G: GOLD_INGOT
-      T: STRING
-      B: BOW
-    result:
-      material: BOW
-      name: "&aHeartwood Bow"
-      lore:
-        - "Balanced for steady shots."
-      enchants:
-        power: 1
-        unbreaking: 1
+      item: custom:wayfarers_saddle
 
   # ---- Platinum Set (custom: items) ----
-  # ---- Netherite gear + Platinum Ingot (smithing) -> Platinum; Platinum Ingot + Netherite Ingot
-  # ---- -> Reinforced Platinum Ingot; Platinum gear + Reinforced Platinum Ingot (smithing) -> Reinforced.
   # ---- Platinum recipes: disabled for now. Remove the leading '# ' from these lines
   # ---- (keeping the indentation) and run /femitems reload to enable them.
-#   platinum_block_craft:
-#     type: shaped
-#     shape:
-#     - III
-#     - III
-#     - III
-#     ingredients:
-#       I: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_block
-#       amount: 1
-#   platinum_block_uncraft:
-#     type: shaped
-#     shape:
-#     - B
-#     ingredients:
-#       B: custom:platinum_block
-#     result:
-#       item: custom:platinum_ingot
-#       amount: 9
+  platinum_block_craft:
+    type: shaped
+    shape:
+    - III
+    - III
+    - III
+    ingredients:
+      I: custom:platinum_ingot
+    result:
+      item: custom:platinum_block
+      amount: 1
+  platinum_block_uncraft:
+    type: shaped
+    shape:
+    - B
+    ingredients:
+      B: custom:platinum_block
+    result:
+      item: custom:platinum_ingot
+      amount: 9
+  # Disabled with raw platinum. Remove the leading "# " to bring it back.
 #   platinum_raw_block_craft:
 #     type: shaped
 #     shape:
@@ -377,6 +425,7 @@ recipes:
 #     result:
 #       item: custom:platinum_raw_block
 #       amount: 1
+  # Disabled with raw platinum. Remove the leading "# " to bring it back.
 #   platinum_raw_block_uncraft:
 #     type: shaped
 #     shape:
@@ -386,26 +435,27 @@ recipes:
 #     result:
 #       item: custom:raw_platinum
 #       amount: 9
-#   platinum_ingot_from_nuggets:
-#     type: shaped
-#     shape:
-#     - NNN
-#     - NNN
-#     - NNN
-#     ingredients:
-#       N: custom:platinum_nugget
-#     result:
-#       item: custom:platinum_ingot
-#       amount: 1
-#   platinum_nuggets_from_ingot:
-#     type: shaped
-#     shape:
-#     - I
-#     ingredients:
-#       I: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_nugget
-#       amount: 9
+  platinum_ingot_from_nuggets:
+    type: shaped
+    shape:
+    - NNN
+    - NNN
+    - NNN
+    ingredients:
+      N: custom:platinum_nugget
+    result:
+      item: custom:platinum_ingot
+      amount: 1
+  platinum_nuggets_from_ingot:
+    type: shaped
+    shape:
+    - I
+    ingredients:
+      I: custom:platinum_ingot
+    result:
+      item: custom:platinum_nugget
+      amount: 9
+  # Disabled with raw platinum. Remove the leading "# " to bring it back.
 #   raw_platinum_smelt:
 #     type: smelting
 #     ingredient: custom:raw_platinum
@@ -417,311 +467,371 @@ recipes:
 #     result:
 #       item: custom:platinum_ingot
 #       amount: 1
-#   stone_platinum_ore_smelt:
-#     type: smelting
-#     ingredient: custom:stone_platinum_ore
-#     machines:
-#     - furnace
-#     - blast_furnace
-#     experience: 0.7
-#     cook-time: 200
-#     result:
-#       item: custom:platinum_ingot
-#       amount: 1
-#   deepslate_platinum_ore_smelt:
-#     type: smelting
-#     ingredient: custom:deepslate_platinum_ore
-#     machines:
-#     - furnace
-#     - blast_furnace
-#     experience: 0.7
-#     cook-time: 200
-#     result:
-#       item: custom:platinum_ingot
-#       amount: 1
+  stone_platinum_ore_smelt:
+    type: smelting
+    ingredient: custom:stone_platinum_ore
+    machines:
+    - furnace
+    - blast_furnace
+    experience: 0.7
+    cook-time: 200
+    result:
+      item: custom:platinum_ingot
+      amount: 1
+  deepslate_platinum_ore_smelt:
+    type: smelting
+    ingredient: custom:deepslate_platinum_ore
+    machines:
+    - furnace
+    - blast_furnace
+    experience: 0.7
+    cook-time: 200
+    result:
+      item: custom:platinum_ingot
+      amount: 1
   # ---- Platinum: netherite gear + a Platinum Ingot in a smithing table (no template) ----
-#   platinum_sword_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_SWORD
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_sword
-#   platinum_pickaxe_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_PICKAXE
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_pickaxe
-#   platinum_axe_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_AXE
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_axe
-#   platinum_shovel_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_SHOVEL
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_shovel
-#   platinum_hoe_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_HOE
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_hoe
-#   platinum_helmet_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_HELMET
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_helmet
-#   platinum_chestplate_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_CHESTPLATE
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_chestplate
-#   platinum_leggings_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_LEGGINGS
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_leggings
-#   platinum_boots_upgrade:
-#     type: smithing
-#     template: none
-#     base: NETHERITE_BOOTS
-#     addition: custom:platinum_ingot
-#     result:
-#       item: custom:platinum_boots
+  platinum_sword_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_SWORD
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_sword
+  platinum_pickaxe_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_PICKAXE
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_pickaxe
+  platinum_axe_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_AXE
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_axe
+  platinum_shovel_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_SHOVEL
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_shovel
+  platinum_hoe_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_HOE
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_hoe
+  platinum_helmet_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_HELMET
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_helmet
+  platinum_chestplate_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_CHESTPLATE
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_chestplate
+  platinum_leggings_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_LEGGINGS
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_leggings
+  platinum_boots_upgrade:
+    type: smithing
+    template: none
+    base: NETHERITE_BOOTS
+    addition: custom:platinum_ingot
+    result:
+      item: custom:platinum_boots
   # ---- Reinforced Platinum Ingot: 1 Platinum Ingot + 1 Netherite Ingot ----
-#   reinforced_platinum_ingot_craft:
-#     type: shapeless
-#     ingredients:
-#     - custom:platinum_ingot
-#     - NETHERITE_INGOT
-#     result:
-#       item: custom:reinforced_platinum_ingot
-#       amount: 1
+  reinforced_platinum_ingot_craft:
+    type: shapeless
+    ingredients:
+    - custom:platinum_ingot
+    - custom:platinum_ingot
+    - NETHERITE_INGOT
+    result:
+      item: custom:reinforced_platinum_ingot
+      amount: 1
   # ---- Reinforced Platinum: Platinum gear + a Reinforced Platinum Ingot in a smithing table ----
-#   reinforced_platinum_sword_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_sword
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_sword
-#   reinforced_platinum_pickaxe_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_pickaxe
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_pickaxe
-#   reinforced_platinum_axe_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_axe
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_axe
-#   reinforced_platinum_shovel_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_shovel
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_shovel
-#   reinforced_platinum_hoe_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_hoe
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_hoe
-#   reinforced_platinum_helmet_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_helmet
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_helmet
-#   reinforced_platinum_chestplate_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_chestplate
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_chestplate
-#   reinforced_platinum_leggings_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_leggings
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_leggings
-#   reinforced_platinum_boots_upgrade:
-#     type: smithing
-#     template: none
-#     base: custom:platinum_boots
-#     addition: custom:reinforced_platinum_ingot
-#     result:
-#       item: custom:reinforced_platinum_boots
-
-  # ---- Armour sets (custom: items): Tidecaller, Berserker, Bulwark. Disabled like the Platinum recipes. ----
+  reinforced_platinum_sword_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_sword
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_sword
+  reinforced_platinum_pickaxe_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_pickaxe
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_pickaxe
+  reinforced_platinum_axe_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_axe
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_axe
+  reinforced_platinum_shovel_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_shovel
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_shovel
+  reinforced_platinum_hoe_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_hoe
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_hoe
+  reinforced_platinum_helmet_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_helmet
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_helmet
+  reinforced_platinum_chestplate_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_chestplate
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_chestplate
+  reinforced_platinum_leggings_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_leggings
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_leggings
+  reinforced_platinum_boots_upgrade:
+    type: smithing
+    template: none
+    base: custom:platinum_boots
+    addition: custom:reinforced_platinum_ingot
+    result:
+      item: custom:reinforced_platinum_boots
   # ---- Tidecaller: prismarine shards + iron, a nautilus shell in the chestplate ----
-#   tidecaller_helmet_craft:
-#     type: shaped
-#     shape:
-#     - 'PIP'
-#     - 'P P'
-#     ingredients:
-#       P: PRISMARINE_SHARD
-#       I: IRON_INGOT
-#     result:
-#       item: custom:tidecaller_helmet
-#       amount: 1
-#   tidecaller_chestplate_craft:
-#     type: shaped
-#     shape:
-#     - 'P P'
-#     - 'INI'
-#     - 'PIP'
-#     ingredients:
-#       P: PRISMARINE_SHARD
-#       I: IRON_INGOT
-#       N: NAUTILUS_SHELL
-#     result:
-#       item: custom:tidecaller_chestplate
-#       amount: 1
-#   tidecaller_leggings_craft:
-#     type: shaped
-#     shape:
-#     - 'PIP'
-#     - 'P P'
-#     - 'P P'
-#     ingredients:
-#       P: PRISMARINE_SHARD
-#       I: IRON_INGOT
-#     result:
-#       item: custom:tidecaller_leggings
-#       amount: 1
-#   tidecaller_boots_craft:
-#     type: shaped
-#     shape:
-#     - 'P P'
-#     - 'I I'
-#     ingredients:
-#       P: PRISMARINE_SHARD
-#       I: IRON_INGOT
-#     result:
-#       item: custom:tidecaller_boots
-#       amount: 1
+  tidecaller_helmet_craft:
+    type: shaped
+    shape:
+    - 'PIP'
+    - 'P P'
+    ingredients:
+      P: PRISMARINE_SHARD
+      I: IRON_INGOT
+    result:
+      item: custom:tidecaller_helmet
+      amount: 1
+  tidecaller_chestplate_craft:
+    type: shaped
+    shape:
+    - 'P P'
+    - 'INI'
+    - 'PIP'
+    ingredients:
+      P: PRISMARINE_SHARD
+      I: IRON_INGOT
+      N: NAUTILUS_SHELL
+    result:
+      item: custom:tidecaller_chestplate
+      amount: 1
+  tidecaller_leggings_craft:
+    type: shaped
+    shape:
+    - 'PIP'
+    - 'P P'
+    - 'P P'
+    ingredients:
+      P: PRISMARINE_SHARD
+      I: IRON_INGOT
+    result:
+      item: custom:tidecaller_leggings
+      amount: 1
+  tidecaller_boots_craft:
+    type: shaped
+    shape:
+    - 'P P'
+    - 'I I'
+    ingredients:
+      P: PRISMARINE_SHARD
+      I: IRON_INGOT
+    result:
+      item: custom:tidecaller_boots
+      amount: 1
   # ---- Berserker: leather + iron, blaze powder in the chestplate ----
-#   berserker_helmet_craft:
-#     type: shaped
-#     shape:
-#     - 'LIL'
-#     - 'L L'
-#     ingredients:
-#       L: LEATHER
-#       I: IRON_INGOT
-#     result:
-#       item: custom:berserker_helmet
-#       amount: 1
-#   berserker_chestplate_craft:
-#     type: shaped
-#     shape:
-#     - 'L L'
-#     - 'LBL'
-#     - 'LIL'
-#     ingredients:
-#       L: LEATHER
-#       I: IRON_INGOT
-#       B: BLAZE_POWDER
-#     result:
-#       item: custom:berserker_chestplate
-#       amount: 1
-#   berserker_leggings_craft:
-#     type: shaped
-#     shape:
-#     - 'LIL'
-#     - 'L L'
-#     - 'L L'
-#     ingredients:
-#       L: LEATHER
-#       I: IRON_INGOT
-#     result:
-#       item: custom:berserker_leggings
-#       amount: 1
-#   berserker_boots_craft:
-#     type: shaped
-#     shape:
-#     - 'L L'
-#     - 'I I'
-#     ingredients:
-#       L: LEATHER
-#       I: IRON_INGOT
-#     result:
-#       item: custom:berserker_boots
-#       amount: 1
+  berserker_helmet_craft:
+    type: shaped
+    shape:
+    - 'LIL'
+    - 'L L'
+    ingredients:
+      L: LEATHER
+      I: IRON_INGOT
+    result:
+      item: custom:berserker_helmet
+      amount: 1
+  berserker_chestplate_craft:
+    type: shaped
+    shape:
+    - 'L L'
+    - 'LBL'
+    - 'LIL'
+    ingredients:
+      L: LEATHER
+      I: IRON_INGOT
+      B: BLAZE_POWDER
+    result:
+      item: custom:berserker_chestplate
+      amount: 1
+  berserker_leggings_craft:
+    type: shaped
+    shape:
+    - 'LIL'
+    - 'L L'
+    - 'L L'
+    ingredients:
+      L: LEATHER
+      I: IRON_INGOT
+    result:
+      item: custom:berserker_leggings
+      amount: 1
+  berserker_boots_craft:
+    type: shaped
+    shape:
+    - 'L L'
+    - 'I I'
+    ingredients:
+      L: LEATHER
+      I: IRON_INGOT
+    result:
+      item: custom:berserker_boots
+      amount: 1
   # ---- Bulwark: iron + obsidian, a shield in the chestplate ----
-#   bulwark_helmet_craft:
-#     type: shaped
-#     shape:
-#     - 'IOI'
-#     - 'I I'
-#     ingredients:
-#       I: IRON_INGOT
-#       O: OBSIDIAN
-#     result:
-#       item: custom:bulwark_helmet
-#       amount: 1
-#   bulwark_chestplate_craft:
-#     type: shaped
-#     shape:
-#     - 'I I'
-#     - 'ISI'
-#     - 'IOI'
-#     ingredients:
-#       I: IRON_INGOT
-#       O: OBSIDIAN
-#       S: SHIELD
-#     result:
-#       item: custom:bulwark_chestplate
-#       amount: 1
-#   bulwark_leggings_craft:
-#     type: shaped
-#     shape:
-#     - 'IOI'
-#     - 'I I'
-#     - 'I I'
-#     ingredients:
-#       I: IRON_INGOT
-#       O: OBSIDIAN
-#     result:
-#       item: custom:bulwark_leggings
-#       amount: 1
-#   bulwark_boots_craft:
-#     type: shaped
-#     shape:
-#     - 'I I'
-#     - 'O O'
-#     ingredients:
-#       I: IRON_INGOT
-#       O: OBSIDIAN
-#     result:
-#       item: custom:bulwark_boots
-#       amount: 1
+  bulwark_helmet_craft:
+    type: shaped
+    shape:
+    - 'IOI'
+    - 'I I'
+    ingredients:
+      I: IRON_INGOT
+      O: OBSIDIAN
+    result:
+      item: custom:bulwark_helmet
+      amount: 1
+  bulwark_chestplate_craft:
+    type: shaped
+    shape:
+    - 'I I'
+    - 'ISI'
+    - 'IOI'
+    ingredients:
+      I: IRON_INGOT
+      O: OBSIDIAN
+      S: SHIELD
+    result:
+      item: custom:bulwark_chestplate
+      amount: 1
+  bulwark_leggings_craft:
+    type: shaped
+    shape:
+    - 'IOI'
+    - 'I I'
+    - 'I I'
+    ingredients:
+      I: IRON_INGOT
+      O: OBSIDIAN
+    result:
+      item: custom:bulwark_leggings
+      amount: 1
+  bulwark_boots_craft:
+    type: shaped
+    shape:
+    - 'I I'
+    - 'O O'
+    ingredients:
+      I: IRON_INGOT
+      O: OBSIDIAN
+    result:
+      item: custom:bulwark_boots
+      amount: 1
+  # ---- Windrunner: iron nuggets + feathers, a rabbit's foot in the chestplate ----
+  windrunner_helmet_craft:
+    type: shaped
+    shape:
+    - 'NFN'
+    - 'N N'
+    ingredients:
+      N: IRON_NUGGET
+      F: FEATHER
+    result:
+      item: custom:windrunner_helmet
+      amount: 1
+  windrunner_chestplate_craft:
+    type: shaped
+    shape:
+    - 'N N'
+    - 'NRN'
+    - 'NFN'
+    ingredients:
+      N: IRON_NUGGET
+      F: FEATHER
+      R: RABBIT_FOOT
+    result:
+      item: custom:windrunner_chestplate
+      amount: 1
+  windrunner_leggings_craft:
+    type: shaped
+    shape:
+    - 'NFN'
+    - 'N N'
+    - 'N N'
+    ingredients:
+      N: IRON_NUGGET
+      F: FEATHER
+    result:
+      item: custom:windrunner_leggings
+      amount: 1
+  windrunner_boots_craft:
+    type: shaped
+    shape:
+    - 'N N'
+    - 'F F'
+    ingredients:
+      N: IRON_NUGGET
+      F: FEATHER
+    result:
+      item: custom:windrunner_boots
+      amount: 1
+
+# Vanilla items taken out of vanilla loot: a creeper killed by a skeleton, structure chests, and brushing
+# suspicious sand or gravel. Drops from the mobs: rules above are not affected. These four are the discs the
+# jukebox's resource pack turns into custom discs (jukebox/resource-pack-discs.yml).
+blocked-loot: [MUSIC_DISC_PIGSTEP, MUSIC_DISC_WARD, MUSIC_DISC_STAL, MUSIC_DISC_RELIC]
+
+# Extra effects from custom weapons (on-hit, e.g. poison from the Poison Dagger) and armour sets (when-hit,
+# e.g. an attacker getting slowed, set on fire or shocked).
+item-effects:
+  # false = those effects only land on mobs; a player only sees the particles and hears the sound, so PvP
+  #         stays vanilla. Heal on hit and heal on kill still heal the wearer either way.
+  # true  = players get them too.
+  affect-players: false
 
 # Custom items (ItemsAdder-style) live in plugins/FemItems/contents/<namespace>/ — see the README.
 # Recipes, smelting and mob drops can use them with "item: <namespace>:<id>" (results/drops) or

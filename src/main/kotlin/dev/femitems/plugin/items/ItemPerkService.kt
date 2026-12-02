@@ -28,7 +28,8 @@ import java.util.concurrent.ThreadLocalRandom
 /**
  * What custom items do besides their right-click ability:
  * - **Refresh:** copies players already have pick up items.yml changes (stats, name, lore, ability) on join,
- *   after a reload, when held, picked up, or when an inventory is closed.
+ *   after a reload, when held, picked up, or when an inventory is closed; worn armour, the off hand, the ender
+ *   chest and shulker boxes/bundles in them included. Copies stored in containers update when those are opened.
  * - **Soulbound** (`soulbound: true`): kept on death instead of dropped.
  * - **On-hit** (`on-hit:`): a light particle/sound touch, with an occasional small extra, on fully charged hits.
  *
@@ -68,9 +69,21 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         items.refreshAll(player.inventory)
     }
 
+    /**
+     * Copies stored in a chest, barrel, shulker box, hopper, minecart, donkey and so on update when the container is
+     * opened. Menus (FemItems' own included) have no block or entity holder and are left alone.
+     */
+    @EventHandler(ignoreCancelled = true)
+    fun onOpen(event: org.bukkit.event.inventory.InventoryOpenEvent) {
+        val holder = event.inventory.getHolder(false)
+        val stored = holder is org.bukkit.block.Container || holder is org.bukkit.block.DoubleChest ||
+            (holder is org.bukkit.entity.Entity && holder !is Player)
+        if (stored) items.refreshAll(event.inventory)
+    }
+
     @EventHandler(ignoreCancelled = true)
     fun onPickup(event: EntityPickupItemEvent) {
-        val fresh = items.refreshed(event.item.itemStack) ?: return
+        val fresh = items.refreshedDeep(event.item.itemStack) ?: return
         event.item.itemStack = fresh
     }
 
@@ -102,6 +115,10 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
     /** Players currently tracked for full swings (for `/femitems stats`; must drop back as players leave). */
     fun trackedSwings(): Int = fullSwings.size
 
+    /** `item-effects.affect-players` from config.yml, swapped on reload. */
+    @Volatile
+    var effectsAffectPlayers: Boolean = false
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onHit(event: EntityDamageByEntityEvent) {
         if (event.cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return // not sweeps, thorns, projectiles
@@ -119,11 +136,13 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         }
         effect.sound?.let { target.world.playSound(at, it, SoundCategory.PLAYERS, 0.6f, 1.2f) }
         if (effect.chancePercent < 100.0 && ThreadLocalRandom.current().nextDouble(100.0) >= effect.chancePercent) return
-        effect.effect?.let { key ->
+        // item-effects.affect-players: false keeps potion effects and fire off players; the attacker's heal still applies.
+        val affectsTarget = effectLands(target is Player, effectsAffectPlayers)
+        effect.effect?.takeIf { affectsTarget }?.let { key ->
             val type = RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT).get(key) ?: return@let
             target.addPotionEffect(PotionEffect(type, (effect.durationSeconds * 20).toInt().coerceAtLeast(1), effect.level - 1))
         }
-        if (effect.fireSeconds > 0) target.fireTicks = maxOf(target.fireTicks, (effect.fireSeconds * 20).toInt())
+        if (affectsTarget && effect.fireSeconds > 0) target.fireTicks = maxOf(target.fireTicks, (effect.fireSeconds * 20).toInt())
         if (effect.heal > 0 && !player.isDead) {
             val max = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
             player.health = (player.health + effect.heal).coerceAtMost(max)
@@ -134,3 +153,9 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         const val FULL_SWING = 0.9f
     }
 }
+
+/**
+ * `item-effects.affect-players`: whether a weapon `on-hit` or set `when-hit` effect (potion effect, fire, shock
+ * damage) may land on the entity. Mobs always; players only when the setting is on, so PvP stays vanilla.
+ */
+internal fun effectLands(isPlayer: Boolean, affectPlayers: Boolean): Boolean = affectPlayers || !isPlayer

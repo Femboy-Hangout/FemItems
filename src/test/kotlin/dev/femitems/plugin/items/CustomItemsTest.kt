@@ -188,7 +188,6 @@ class CustomItemsTest {
         }
         assertContains(error("ns", "items:\n  a:\n    material: PAPER\n    texture: item/missing\n"), "textures/item/missing.png not found")
         assertContains(error("ns", "items:\n  a:\n    material: NOT_REAL\n    texture: t\n", "t"), "unknown item material 'NOT_REAL'")
-        assertContains(error("ns", "items:\n  a:\n    material: PAPER\n", "t"), "texture is required")
         assertContains(error("ns", "items:\n  a:\n    material: PAPER\n    texture: t\n    attributes: { speediness: 1 }\n", "t"), "unknown attribute")
         assertContains(error("ns", "items:\n  a:\n    material: PAPER\n    texture: t\n    enchants: { nope: 1 }\n", "t"), "unknown enchantment")
         assertContains(error("ns", "items:\n  a:\n    material: DIAMOND_HELMET\n    texture: t\n    equipment: ghost\n", "t"), "equipment 'ns:ghost' is not defined")
@@ -594,6 +593,92 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `the browser lists sets under Armor Sets with their bonus in plain words`() {
+        val categories = listOf(
+            ItemCategory("Weapons", listOf("ns:sword")),
+            ItemCategory("Tidecaller", listOf("ns:tide_helmet", "ns:tide_boots")),
+            ItemCategory("Reinforced", listOf("ns:r_helmet", "ns:r_ingot")),
+        )
+        val setPieces = setOf("ns:tide_helmet", "ns:tide_boots", "ns:r_helmet")
+        assertEquals(
+            listOf("Weapons", "Reinforced"),
+            ItemCategories.withoutSetOnly(categories, setPieces).map(ItemCategory::name),
+            "a category of only set pieces moves under Armor Sets; one with other items stays",
+        )
+
+        val set = SetBonusDefinition(
+            "ns", "bulwark", "Bulwark", listOf("ns:a", "ns:b"),
+            effects = listOf(SetEffect(NamespacedKey.minecraft("water_breathing"), 1), SetEffect(NamespacedKey.minecraft("speed"), 2)),
+            attributes = listOf(
+                AttributeSpec(NamespacedKey.minecraft("armor"), 4.0),
+                AttributeSpec(NamespacedKey.minecraft("max_health"), -4.0),
+                AttributeSpec(NamespacedKey.minecraft("max_health"), 2.0),
+                AttributeSpec(NamespacedKey.minecraft("movement_speed"), -0.1, ModifierOperation.MULTIPLY_BASE),
+                AttributeSpec(NamespacedKey.minecraft("knockback_resistance"), 0.25),
+            ),
+        )
+        assertEquals(
+            listOf("Water Breathing", "Speed II", "+4 Armor", "-2 hearts", "+1 heart", "-10% Movement Speed", "+25% Knockback Resistance"),
+            ItemCategories.describeBonus(set),
+        )
+    }
+
+    @Test
+    fun `a set lives in its own category when that category has other items, else under Armor Sets`() {
+        fun set(key: String, vararg pieces: String) = SetBonusDefinition("ns", key, null, pieces.toList(), emptyList(), listOf(AttributeSpec(NamespacedKey.minecraft("max_health"), 2.0)))
+        val categories = listOf(
+            ItemCategory("Platinum", listOf("ns:p_ingot", "ns:p_helmet", "ns:p_boots", "ns:p_sword")),
+            ItemCategory("Tidecaller", listOf("ns:t_helmet", "ns:t_boots")),
+        )
+        val homes = ItemCategories.setHomes(categories, listOf(set("platinum", "ns:p_helmet", "ns:p_boots"), set("tidecaller", "ns:t_helmet", "ns:t_boots")))
+        assertEquals(mapOf("ns:platinum" to "Platinum", "ns:tidecaller" to null), homes)
+
+        // One set icon takes the first row (items start on a fresh row): 36 + 45 + 19.
+        val ids = (1..100).map { "ns:i$it" }
+        assertEquals(3, ItemCategories.categoryPageCount(1, ids.size))
+        assertEquals(1, ItemCategories.categoryPageCount(0, 45))
+        assertEquals(1, ItemCategories.categoryPageCount(1, 36))
+        assertEquals(2, ItemCategories.categoryPageCount(1, 37))
+        assertEquals(1, ItemCategories.categoryPageCount(0, 0))
+    }
+
+    @Test
+    fun `category pages show set icons first, then the items from the next row`() {
+        val Set = ItemCategories.Cell::SetIcon
+        val Item = ItemCategories.Cell::Item
+        // Six boss sets and two loose items: the sets fill slots 0-5, the items start on row 2 (slot 9).
+        assertEquals(
+            (0..5).associateWith { Set(it) } + mapOf(9 to Item(0), 10 to Item(1)),
+            ItemCategories.categoryLayout(6, 2, 0),
+        )
+        // No sets: items from slot 0.
+        assertEquals(mapOf(0 to Item(0), 1 to Item(1)), ItemCategories.categoryLayout(0, 2, 0))
+        // Paging: 10 sets take two rows (18 slots), so 30 items fill to slot 47: page 1 has the last 3.
+        assertEquals(2, ItemCategories.categoryPageCount(10, 30))
+        assertEquals(mapOf(0 to Item(27), 1 to Item(28), 2 to Item(29)), ItemCategories.categoryLayout(10, 30, 1))
+        assertEquals(mapOf(0 to Set(0)), ItemCategories.categoryLayout(1, 0, 5), "a page past the end shows the last one")
+        // The main menu's border: inner slots of a 4-row menu are rows 1-2, columns 1-7.
+        assertEquals((10..16).toList() + (19..25).toList(), ItemCategories.innerSlots(36))
+    }
+
+    @Test
+    fun `Weapons and Tools stay on the menu when empty, and a set row shows its weapon`() {
+        val categories = listOf(ItemCategory("Armor", listOf("ns:helm")), ItemCategory("Boss Loot", listOf("ns:axe", "ns:a", "ns:b")), ItemCategory("Other", listOf("ns:gem")))
+        assertEquals(listOf("Weapons", "Tools", "Armor", "Boss Loot", "Other"), ItemCategories.withFixedEntries(categories).map(ItemCategory::name))
+        assertEquals(emptyList(), ItemCategories.withFixedEntries(categories).first().ids)
+        val present = listOf(ItemCategory("Weapons", listOf("ns:sword")), ItemCategory("Tools", listOf("ns:pick")), ItemCategory("Gems", listOf("ns:ruby")))
+        assertEquals(present, ItemCategories.withFixedEntries(present), "nothing missing: unchanged")
+
+        val set = SetBonusDefinition(
+            "ns", "jarl", null, listOf("ns:a", "ns:b"), emptyList(), listOf(AttributeSpec(NamespacedKey.minecraft("armor"), 1.0)),
+            weapon = WeaponBonus(listOf("ns:axe", "ns:elsewhere"), listOf(AttributeSpec(NamespacedKey.minecraft("attack_damage"), 1.0))),
+        )
+        assertEquals(listOf("ns:axe"), ItemCategories.rowWeapons(set, categories[1]), "only weapons in the same tab join the row")
+        assertEquals(emptyList(), ItemCategories.rowWeapons(set, null))
+        assertEquals(mapOf("ns:jarl" to "Boss Loot"), ItemCategories.setHomes(categories, listOf(set)))
+    }
+
+    @Test
     fun `browser pages hold 45 items`() {
         val ids = (1..100).map { "ns:item$it" }
         assertEquals(3, ItemCategories.pageCount(ids.size))
@@ -951,7 +1036,7 @@ class CustomItemsTest {
         assertContains(error("plate:\n  pieces: [plate_helmet, plate_ghost]\n  effects: { regeneration: 1 }"), "unknown item 'ns:plate_ghost'")
         assertContains(error("plate:\n  pieces: [plate_helmet, plate_sword]\n  effects: { regeneration: 1 }"), "'ns:plate_sword' is not armour")
         assertContains(error("plate:\n  pieces: [plate_helmet]\n  effects: { regeneration: 1 }"), "needs at least 2 items")
-        assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]"), "needs effects and/or attributes")
+        assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]"), "needs effects, attributes, immune-to")
         assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]\n  effects: { regeneration: 11 }"), "must be 1 to 10")
         assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]\n  effects: { regeneration: 1.5 }"), "must be a whole number")
         assertContains(error("plate:\n  pieces: [plate_helmet, plate_boots]\n  bonus: { regeneration: 1 }"), "sets.plate.bonus: unknown option")
@@ -975,6 +1060,131 @@ class CustomItemsTest {
             "t",
         )
         assertContains(assertFailsWith<ContentPackException> { loader(root).load() }.message!!, "are both worn on head")
+    }
+
+    @Test
+    fun `boss set options are read - immunities, when-hit, heal-on-kill and a weapon bonus`(@TempDir root: Path) {
+        pack(
+            root, "ns",
+            setItems + "\n" + """
+            sets:
+              plate:
+                pieces: [plate_helmet, plate_chestplate, plate_leggings, plate_boots]
+                immune-to: [poison, minecraft:wither, freezing]
+                when-hit: { chance: 20, effect: slowness, level: 2, duration: 2, fire: 3, damage: 1.5, lightning: true, particle: snowflake, particles: 10, sound: item.firecharge.use }
+                heal-on-kill: 2
+                with-weapon:
+                  item: plate_sword
+                  attributes: { attack_damage: 1, attack_speed: { amount: 0.1, operation: multiply_total } }
+              only_immune:
+                pieces: [plate_helmet, plate_boots]
+                immune-to: freezing
+            """.trimIndent(),
+            "t",
+        )
+        val sets = loader(root).load().single().sets.associateBy(SetBonusDefinition::key)
+        val set = sets.getValue("plate")
+        assertEquals(listOf(NamespacedKey.minecraft("poison"), NamespacedKey.minecraft("wither")), set.immuneTo)
+        assertTrue(set.freezeImmune)
+        assertEquals(
+            WhenHitEffect(
+                particle = "SNOWFLAKE", particleCount = 10, sound = "item.firecharge.use", chancePercent = 20.0,
+                effect = NamespacedKey.minecraft("slowness"), level = 2, durationSeconds = 2.0, fireSeconds = 3.0, damage = 1.5, lightning = true,
+            ),
+            set.whenHit,
+        )
+        assertEquals(2.0, set.healOnKill)
+        assertEquals(
+            WeaponBonus(
+                listOf("ns:plate_sword"),
+                listOf(AttributeSpec(NamespacedKey.minecraft("attack_damage"), 1.0), AttributeSpec(NamespacedKey.minecraft("attack_speed"), 0.1, ModifierOperation.MULTIPLY_TOTAL)),
+            ),
+            set.weapon,
+        )
+        // A set may give nothing but an immunity; a single name works as well as a list.
+        val onlyImmune = sets.getValue("only_immune")
+        assertTrue(onlyImmune.freezeImmune && onlyImmune.immuneTo.isEmpty() && onlyImmune.effects.isEmpty())
+    }
+
+    @Test
+    fun `boss set option mistakes are reported`(@TempDir root: Path) {
+        var n = 0
+        fun error(setYaml: String): String {
+            val folder = root.resolve("case${n++}")
+            pack(folder, "ns", setItems + "\nsets:\n" + setYaml.trimIndent().prependIndent("  "), "t")
+            return assertFailsWith<ContentPackException> { loader(folder).load() }.message!!
+        }
+        val pieces = "plate:\n  pieces: [plate_helmet, plate_boots]\n"
+        assertContains(error(pieces + "  effects: { poison: 1 }\n  immune-to: [poison]"), "'poison' is also one of the set's own effects")
+        assertContains(error(pieces + "  heal-on-kill: 20"), "heal-on-kill must be 0.5 to 10")
+        assertContains(error(pieces + "  heal-on-kill: lots"), "heal-on-kill must be a number")
+        assertContains(error(pieces + "  when-hit: { chance: 20, explode: true }"), "when-hit.explode: unknown option")
+        assertContains(error(pieces + "  when-hit: { damage: 9 }"), "when-hit.damage must be 0 to 4")
+        assertContains(error(pieces + "  when-hit: { lightning: maybe }"), "when-hit.lightning must be true or false")
+        assertContains(error(pieces + "  with-weapon: { item: plate_ghost, attributes: { attack_damage: 1 } }"), "with-weapon.item: unknown item 'ns:plate_ghost'")
+        assertContains(error(pieces + "  with-weapon: { item: plate_sword }"), "with-weapon.attributes is required")
+        assertContains(error(pieces + "  with-weapon: { attributes: { attack_damage: 1 } }"), "with-weapon.item is required")
+        assertContains(error(pieces + "  with-weapon: { item: plate_sword, attributes: { attack_damage: { amount: 1, slot: mainhand } } }"), "a set bonus has no slot")
+        val effects = root.resolve("effects")
+        pack(effects, "ns", setItems + "\nsets:\n" + (pieces + "  immune-to: [glitter]").prependIndent("  "), "t")
+        val strict = ContentPackLoader(effects, { true }, { true }, effectExists = { it.key == "poison" })
+        assertContains(assertFailsWith<ContentPackException> { strict.load() }.message!!, "immune-to: unknown effect 'glitter'")
+    }
+
+    @Test
+    fun `the browser describes boss set bonuses in plain words`() {
+        val set = SetBonusDefinition(
+            "ns", "jarl", null, listOf("ns:a", "ns:b"), emptyList(),
+            listOf(AttributeSpec(NamespacedKey.minecraft("knockback_resistance"), 0.3)),
+            immuneTo = listOf(NamespacedKey.minecraft("poison")),
+            freezeImmune = true,
+            whenHit = WhenHitEffect(chancePercent = 20.0, effect = NamespacedKey.minecraft("slowness"), durationSeconds = 2.0, fireSeconds = 3.0),
+            healOnKill = 2.0,
+            weapon = WeaponBonus(listOf("custom:frost_axe"), listOf(AttributeSpec(NamespacedKey.minecraft("attack_damage"), 1.0))),
+        )
+        assertEquals(
+            listOf(
+                "+30% Knockback Resistance", "Immune to Poison, Freezing", "Attackers get 20%: Slowness for 2s, 3s of fire",
+                "Heal 1 heart per kill", "With Frost Axe: +1 Attack Damage",
+            ),
+            ItemCategories.describeBonus(set),
+        )
+        // A particle-only when-hit adds no line.
+        assertEquals(emptyList(), ItemCategories.describeBonus(set.copy(attributes = emptyList(), immuneTo = emptyList(), freezeImmune = false, whenHit = WhenHitEffect(particle = "FLAME"), healOnKill = 0.0, weapon = null)))
+    }
+
+    @Test
+    fun `replaces looks are read and need lore`(@TempDir root: Path) {
+        pack(
+            root, "ns",
+            """
+            items:
+              bow:
+                material: BOW
+                replaces:
+                  - { name: "&5Soulpiercer Bow", lore: ["A bow attuned to lost souls."] }
+                  - { name: "<gradient:#2bd4c4:#7a5cff>Soulpiercer</gradient>", lore: "<gray>Old look</gray>" }
+            """,
+        )
+        val item = loader(root).load().single().items.single()
+        assertEquals(
+            listOf(ReplacedLook("&5Soulpiercer Bow", listOf("A bow attuned to lost souls.")), ReplacedLook("<gradient:#2bd4c4:#7a5cff>Soulpiercer</gradient>", listOf("<gray>Old look</gray>"))),
+            item.replaces,
+        )
+        // Matching ignores colours: both looks come down to their plain words.
+        assertEquals(listOf("Soulpiercer Bow", "A bow attuned to lost souls."), CustomItemService.plainLook(item.replaces[0]))
+        assertEquals(listOf("Soulpiercer", "Old look"), CustomItemService.plainLook(item.replaces[1]))
+
+        var n = 0
+        fun error(replaces: String): String {
+            val folder = root.resolve("case${n++}")
+            pack(folder, "ns", "items:\n  bow:\n    material: BOW\n    replaces: $replaces\n")
+            return assertFailsWith<ContentPackException> { loader(folder).load() }.message!!
+        }
+        assertContains(error("[{ name: \"Soulpiercer\" }]"), "replaces[0].lore is required")
+        assertContains(error("[{ lore: [x] }]"), "replaces[0].name is required")
+        assertContains(error("[{ name: a, lore: [b], color: red }]"), "replaces[0].color: unknown option")
+        assertContains(error("Soulpiercer"), "replaces must be a list")
     }
 
     @Test
@@ -1047,5 +1257,179 @@ class CustomItemsTest {
         assertContains(error("            caption: Clank\n"), "caption needs a sound")
         assertContains(error("            sound: \"Not A Sound!\"\n"), "sound must be one of")
         assertContains(error("            sounds: iron\n"), "unknown option")
+    }
+
+    // ------------------------------------------------------------------ repair-with
+
+    private fun platinumWithRepair(contents: Path, helmetExtra: String) = pack(
+        contents, "blossom_studios", platinumYaml.replace("            max-durability: 468\n", "            max-durability: 468\n$helmetExtra"),
+        "item/platinum_ingot", "item/platinum_sword", "item/platinum_helmet", "armor/platinum_layer_1", "armor/platinum_layer_2",
+    )
+
+    @Test
+    fun `repair-with takes a custom item or a vanilla material`(@TempDir contents: Path) {
+        platinumWithRepair(contents, "            repair-with: blossom_studios:platinum_ingot\n")
+        assertEquals("blossom_studios:platinum_ingot", loader(contents).load().single().items.single { it.key == "platinum_helmet" }.repairWith)
+        platinumWithRepair(contents, "            repair-with: platinum_ingot\n") // same pack, no namespace
+        assertEquals("blossom_studios:platinum_ingot", loader(contents).load().single().items.single { it.key == "platinum_helmet" }.repairWith)
+
+        platinumWithRepair(contents, "            repair-with: IRON_INGOT\n")
+        val items = loader(contents).load().single().items
+        assertEquals("minecraft:iron_ingot", items.single { it.key == "platinum_helmet" }.repairWith)
+        assertEquals(null, items.single { it.key == "platinum_sword" }.repairWith)
+    }
+
+    @Test
+    fun `bad repair-with values are errors`(@TempDir contents: Path) {
+        fun error(extra: String): String {
+            platinumWithRepair(contents, extra)
+            return assertFailsWith<ContentPackException> { loader(contents).load() }.message!!
+        }
+        assertContains(error("            repair-with: blossom_studios:missing_ingot\n"), "repair-with: unknown custom item 'blossom_studios:missing_ingot'")
+        // A bare name that is no material means an item from the same pack.
+        assertContains(error("            repair-with: not_a_material\n"), "repair-with: unknown custom item 'blossom_studios:not_a_material'")
+        assertContains(error("            repair-with: minecraft:not_a_material\n"), "repair-with: unknown item 'minecraft:not_a_material'")
+        assertContains(error("            repair: iron_ingot\n"), "did you mean repair-with?")
+    }
+
+    // ------------------------------------------------------------------ vanilla look: no texture, trim, color, glow
+
+    private val trimPatterns = setOf("tide", "rib", "ward", "flow")
+    private val trimMaterials = setOf("lapis", "quartz", "gold")
+
+    private fun looksLoader(contents: Path) = ContentPackLoader(
+        contents,
+        enchantmentExists = { true },
+        attributeExists = { true },
+        trimPatternExists = { it.namespace == "minecraft" && it.key in trimPatterns },
+        trimMaterialExists = { it.namespace == "minecraft" && it.key in trimMaterials },
+    )
+
+    @Test
+    fun `an item without a texture keeps the vanilla look and can have a trim, dye and glow`(@TempDir contents: Path) {
+        pack(
+            contents, "sets",
+            """
+            items:
+              tide_helmet:
+                material: IRON_HELMET
+                trim: { pattern: tide, material: lapis }
+                glow: true
+                prior-work: 2
+              rage_boots:
+                material: LEATHER_BOOTS
+                color: "#7a1212"
+                trim: { pattern: minecraft:rib, material: quartz }
+            """,
+        )
+        val packs = looksLoader(contents).load()
+        val helmet = packs.single().items.single { it.key == "tide_helmet" }
+        assertEquals(null, helmet.texture)
+        assertEquals(TrimSpec(NamespacedKey.minecraft("tide"), NamespacedKey.minecraft("lapis")), helmet.trim)
+        assertTrue(helmet.glow)
+        assertEquals(2, helmet.priorWork)
+        assertEquals(0, packs.single().items.single { it.key == "rage_boots" }.priorWork)
+        val boots = packs.single().items.single { it.key == "rage_boots" }
+        assertEquals(0x7a1212, boots.dyeColor)
+        assertEquals(NamespacedKey.minecraft("rib"), boots.trim?.pattern)
+        // No icon of its own: nothing for these items in the resource pack.
+        assertTrue(ResourcePackBuilder.entries(packs).keys.none { it.contains("tide_helmet") || it.contains("rage_boots") })
+    }
+
+    @Test
+    fun `bad trim, color and glow values are errors`(@TempDir contents: Path) {
+        fun error(item: String): String {
+            pack(contents, "sets", "items:\n  a:\n$item")
+            return assertFailsWith<ContentPackException> { looksLoader(contents).load() }.message!!
+        }
+        assertContains(error("    material: IRON_HELMET\n    trim: { pattern: snout, material: lapis }\n"), "unknown trim pattern 'minecraft:snout'")
+        assertContains(error("    material: IRON_HELMET\n    trim: { pattern: tide, material: emerald }\n"), "unknown trim material 'minecraft:emerald'")
+        assertContains(error("    material: IRON_HELMET\n    trim: { pattern: tide }\n"), "trim.material is required")
+        assertContains(error("    material: IRON_SWORD\n    trim: { pattern: tide, material: lapis }\n"), "only armour can have a trim")
+        assertContains(error("    material: IRON_HELMET\n    color: \"#ff0000\"\n"), "only leather armour can be dyed")
+        assertContains(error("    material: LEATHER_HELMET\n    color: red\n"), "must be a hex colour")
+        assertContains(error("    material: IRON_HELMET\n    glow: yes please\n"), "glow must be true or false")
+        assertContains(error("    material: IRON_HELMET\n    glint: true\n"), "did you mean glow?")
+        assertContains(error("    material: IRON_HELMET\n    prior-work: 9\n"), "prior-work must be 0 to 5")
+        assertContains(error("    material: IRON_HELMET\n    repair-cost: 3\n"), "did you mean prior-work?")
+    }
+
+    // ------------------------------------------------------------------ model-file (Blockbench)
+
+    /** A Blockbench-style export: two texture slots (one with a Windows-ish path and capitals), elements, display. */
+    private val blockbenchModel = """
+        {
+          "credit": "Made with Blockbench",
+          "texture_size": [32, 32],
+          "textures": {
+            "0": "item/Staff Head",
+            "particle": "staff_handle",
+            "1": "#0",
+            "2": "minecraft:block/stone",
+            "3": "block/oak_planks"
+          },
+          "elements": [{ "from": [7, 0, 7], "to": [9, 16, 9], "faces": { "north": { "uv": [0, 0, 2, 16], "texture": "#0" } } }],
+          "display": { "firstperson_righthand": { "rotation": [0, 45, 0], "scale": [0.8, 0.8, 0.8] } }
+        }
+    """.trimIndent()
+
+    private fun staffPack(contents: Path, itemExtra: String = "    model-file: models/weapons/staff.json\n", model: String = blockbenchModel): Path {
+        val folder = pack(contents, "shop", "items:\n  magic_staff:\n    name: Magic Staff\n    material: STICK\n$itemExtra")
+        write(folder, "models/weapons/staff.json", model)
+        write(folder, "models/weapons/Staff Head.png", "png:head")
+        write(folder, "models/weapons/Staff Head.png.mcmeta", """{"animation":{}}""")
+        write(folder, "textures/staff_handle.png", "png:handle")
+        return folder
+    }
+
+    @Test
+    fun `model-file puts the Blockbench model in the pack with its textures copied and re-pointed`(@TempDir contents: Path) {
+        staffPack(contents)
+        val packs = loader(contents).load()
+        val staff = packs.single().items.single()
+        assertEquals("weapons/staff", staff.modelFile)
+        assertNull(staff.texture)
+        assertTrue(staff.hasOwnModel, "a model-file item gets its own item_model")
+        val files = ResourcePackBuilder.entries(packs)
+        assertEquals(
+            """{"model":{"type":"minecraft:model","model":"shop:item/magic_staff"}}""",
+            String(files.getValue("assets/shop/items/magic_staff.json"), StandardCharsets.UTF_8),
+        )
+        val model = com.google.gson.JsonParser.parseString(String(files.getValue("assets/shop/models/item/magic_staff.json"), StandardCharsets.UTF_8)).asJsonObject
+        val textures = model.getAsJsonObject("textures")
+        assertEquals("shop:item/models/magic_staff/staff_head", textures["0"].asString)
+        assertEquals("shop:item/models/magic_staff/staff_handle", textures["particle"].asString)
+        assertEquals("#0", textures["1"].asString, "slot references stay")
+        assertEquals("minecraft:block/stone", textures["2"].asString, "vanilla textures stay")
+        assertEquals("block/oak_planks", textures["3"].asString, "vanilla paths stay")
+        assertEquals(0.8, model.getAsJsonObject("display").getAsJsonObject("firstperson_righthand").getAsJsonArray("scale")[0].asDouble)
+        assertEquals(1, model.getAsJsonArray("elements").size())
+        assertEquals("png:head", String(files.getValue("assets/shop/textures/item/models/magic_staff/staff_head.png"), StandardCharsets.UTF_8))
+        assertTrue("assets/shop/textures/item/models/magic_staff/staff_head.png.mcmeta" in files, "the animation file comes along")
+        assertEquals("png:handle", String(files.getValue("assets/shop/textures/item/models/magic_staff/staff_handle.png"), StandardCharsets.UTF_8))
+        // Nothing is generated from a flat texture for it.
+        assertTrue(files.keys.none { it.startsWith("assets/shop/textures/item/magic_staff") }, files.keys.toString())
+    }
+
+    @Test
+    fun `model-file problems are reported clearly`(@TempDir root: Path) {
+        var n = 0
+        fun error(itemExtra: String, model: String = blockbenchModel, setup: (Path) -> Unit = {}): String {
+            val contents = root.resolve("case${n++}")
+            setup(staffPack(contents, itemExtra, model))
+            return assertFailsWith<ContentPackException> { loader(contents).load() }.message.orEmpty()
+        }
+        assertContains(error("    model-file: weapons/staff\n    texture: item/staff\n"), "either texture")
+        assertContains(error("    model-file: weapons/staff\n    model: handheld\n"), "model has no effect with model-file")
+        assertContains(error("    model-file: weapons/missing\n"), "models/weapons/missing.json not found")
+        assertContains(error("    model-file: staff.bbmodel\n"), "Export Java Block/Item Model")
+        assertContains(error("    model-file: ../escape\n"), "invalid model path")
+        assertContains(error("    model-file: weapons/staff\n", model = "{ not json"), "not valid JSON")
+        assertContains(error("    model-file: weapons/staff\n", model = """{"meta":{"format_version":"4.10"}}"""), "Export Java Block/Item Model")
+        assertContains(
+            error("    model-file: weapons/staff\n", model = """{"textures":{"0":"lost_texture"},"elements":[]}"""),
+            "uses texture \"lost_texture\", but lost_texture.png is not next to the model",
+        )
+        assertContains(error("    blockbench: weapons/staff\n"), "did you mean model-file?")
     }
 }

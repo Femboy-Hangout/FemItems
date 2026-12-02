@@ -22,8 +22,6 @@ import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.TextDecoration
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.Keyed
@@ -32,6 +30,8 @@ import org.bukkit.NamespacedKey
 import org.bukkit.command.CommandSender
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
+import org.bukkit.event.EventPriority
+import org.bukkit.persistence.PersistentDataType
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.EntityDeathEvent
@@ -65,7 +65,17 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     @Volatile
     private var mobRules: List<MobRule> = emptyList()
 
+    /** `blocked-loot`: an immutable snapshot, swapped on reload. */
+    @Volatile
+    private var blockedLoot: Set<Material> = emptySet()
+
     private val debugMobDeaths = AtomicBoolean(false)
+
+    /** Damage players dealt to a mob, for the `min-player-damage` farm safeguard. */
+    private val playerDamageKey = NamespacedKey(this, "player_damage")
+
+    /** `max-per-hour` per player and drop rule. */
+    private val dropLimiter = HourlyLimiter()
 
     private val reloadInProgress = AtomicBoolean(false)
 
@@ -84,17 +94,25 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     /** Armour set bonuses (`sets:` in items.yml). */
     private val setBonuses = dev.femitems.plugin.items.SetBonusService(this, customItems)
 
+    /** Anvil repairs: `repair-with` items, and no repairing with a different item of the same material. */
+    private val anvilRepairs = dev.femitems.plugin.items.AnvilRepairService(this, customItems)
+
     /** NBS music & Custom Jukebox feature (formerly the standalone FemJukebox plugin). */
     private var jukebox: JukeboxFeature? = null
 
+    /** Hides the harmless "unrecognized recipe" console lines for FemItems recipes (see [RecipeLogFilter]). */
+    private var recipeLogFilter: RecipeLogFilter? = null
+
     override fun onEnable() {
         saveDefaultConfig()
+        recipeLogFilter = RecipeLogFilter.install(name.lowercase())
         server.pluginManager.registerEvents(this, this)
         server.pluginManager.registerEvents(customItems, this)
         server.pluginManager.registerEvents(itemBrowser, this)
         server.pluginManager.registerEvents(abilities, this)
         server.pluginManager.registerEvents(perks, this)
         server.pluginManager.registerEvents(setBonuses, this)
+        server.pluginManager.registerEvents(anvilRepairs, this)
 
         val platform = if (isFolia()) "Folia" else "Paper"
         logger.info("Initializing FemItems ${pluginMeta.version} on $platform.")
@@ -111,6 +129,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         abilities.shutdown()
         setBonuses.shutdown()
         removeRegisteredRecipes()
+        RecipeLogFilter.uninstall(recipeLogFilter)
+        recipeLogFilter = null
     }
 
     private fun enableJukebox() {
@@ -188,7 +208,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             .then(
                 Commands.literal("stats").executes { context ->
                     val sizes = (jukebox?.music?.stateSizes() ?: emptyMap()) +
-                        mapOf("ability_players" to abilities.trackedPlayers(), "swing_players" to perks.trackedSwings(), "set_bonus_players" to setBonuses.trackedPlayers(), "custom_items" to customItems.current.count, "recipes" to registeredRecipeKeys.size)
+                        mapOf("ability_players" to abilities.trackedPlayers(), "swing_players" to perks.trackedSwings(), "set_bonus_players" to setBonuses.trackedPlayers(), "set_extras" to setBonuses.trackedExtras(), "custom_items" to customItems.current.count, "recipes" to registeredRecipeKeys.size)
                     context.source.sender.sendMessage(Messages.stats(sizes))
                     Command.SINGLE_SUCCESS
                 },
@@ -271,6 +291,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val items: LoadedItems,
         /** Drops/recipes left out because they name a custom item that isn't loaded. */
         val skipped: List<String> = emptyList(),
+        val blockedLoot: Set<Material> = emptySet(),
+        val effectsAffectPlayers: Boolean = false,
     )
 
     private class RecipeSwap(val registered: Set<NamespacedKey>, val added: Set<NamespacedKey>)
@@ -368,7 +390,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             val recipes = parsed.recipes.flatMap { definition -> toBukkitRecipes(definition, items) }
             // A drop or recipe naming a missing custom item is left out; everything else still loads.
             for (entry in parsed.skipped) logger.warning("config.yml: $entry. Everything else in config.yml still loads.")
-            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped))
+            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers))
         } catch (exception: ContentPackException) {
             val line = ConfigParser.findErrorLine(exception, exception.file).takeIf { it > 0 }
             val detail = ConfigParser.conciseError(exception)
@@ -388,6 +410,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     private fun applyContent(content: LoadedContent) {
         customItems.apply(content.items)
         mobRules = content.mobRules
+        blockedLoot = content.blockedLoot
+        perks.effectsAffectPlayers = content.effectsAffectPlayers
+        setBonuses.effectsAffectPlayers = content.effectsAffectPlayers
         val swap = replaceRegisteredRecipes(content.recipes)
         discoverRecipesForOnlinePlayers(swap.added)
         logger.info("Loaded ${content.mobRules.size} mob rules and ${content.definitionCount} recipes.")
@@ -498,10 +523,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         return item
     }
 
-    private fun parseLegacyComponent(text: String): Component =
-        LegacyComponentSerializer.legacyAmpersand()
-            .deserialize(text)
-            .decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE)
+    /** Recipe results and drops: `&` codes, or MiniMessage when the text has a tag (like custom items), never italic. */
+    private fun parseLegacyComponent(text: String): Component = CustomItemService.legacy(text)
 
     /**
      * Swaps in [recipes] while touching the server's recipe manager as little as possible.
@@ -589,14 +612,35 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val rules = mobRules
         val customNamePlain = entity.customName()?.let { PlainTextComponentSerializer.plainText().serialize(it) }
 
+        // Tagged (custom mob) rules win; rules without a tag only cover ordinary mobs that no tagged rule matched.
+        val matching = rules.filter { rule -> ConfigParser.matchesRule(rule, entity.type, customNamePlain, entity.scoreboardTags) }
+        val chosen = matching.filter { it.entityTag != null }.ifEmpty { matching }
+        val killer = entity.killer
+        val allowed = chosen.filter { rule -> farmCheck(rule, entity, killer) == null }
+
         if (debugMobDeaths.get() && entity !is Player) {
-            val matches = rules
-                .filter { rule -> ConfigParser.matchesRule(rule, entity.type, customNamePlain, entity.scoreboardTags) }
-                .map(MobRule::id)
-            logger.info("Mob death debug: entity=${entity.type}, customName=$customNamePlain, matchingRules=$matches")
+            val blocked = (chosen - allowed.toSet()).map { "${it.id} (${farmCheck(it, entity, killer)})" }
+            logger.info("Mob death debug: entity=${entity.type}, customName=$customNamePlain, matchingRules=${chosen.map(MobRule::id)}" +
+                if (blocked.isEmpty()) "" else ", skipped=$blocked")
         }
 
-        val drops = ConfigParser.rollDrops(rules, entity.type, customNamePlain, scoreboardTags = entity.scoreboardTags)
+        // blocked-loot: vanilla's only mob source of music discs is a creeper killed by a skeleton. Only creepers
+        // are filtered, so an item a mob picked up (a player's own disc) is never deleted. Runs before this
+        // plugin's own drops are added, so a configured drop of a blocked item still drops.
+        val blocked = blockedLoot
+        if (blocked.isNotEmpty() && entity.type == org.bukkit.entity.EntityType.CREEPER) {
+            event.drops.removeIf { it.type in blocked }
+        }
+
+        val drops = allowed.flatMap { rule ->
+            val rolled = ConfigParser.rollDrops(listOf(rule), entity.type, customNamePlain, scoreboardTags = entity.scoreboardTags)
+            // The hourly limit counts kills that actually gave this rule's drops.
+            if (rolled.isNotEmpty() && rule.maxPerHour != null && killer != null && !dropLimiter.tryTake(killer.uniqueId, rule.id, rule.maxPerHour)) {
+                emptyList()
+            } else {
+                rolled
+            }
+        }
         for (drop in drops) {
             val template = if (drop.customItem != null) {
                 val item = customItems.create(drop.customItem) ?: continue
@@ -606,12 +650,62 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             } else if (drop.randomEnchantment) {
                 createRandomEnchantedBook(drop.name)
             } else {
-                createItemStack(ItemDefinition(material = drop.material, amount = 1, name = drop.name, enchants = drop.enchants))
+                createItemStack(ItemDefinition(material = drop.material, amount = 1, name = drop.name, enchants = drop.enchants)).also { item ->
+                    drop.potion?.let { potion ->
+                        item.editMeta(org.bukkit.inventory.meta.PotionMeta::class.java) { it.basePotionType = org.bukkit.potion.PotionType.valueOf(potion) }
+                    }
+                }
             }
             for (stackSize in ConfigParser.splitIntoStacks(drop.amount, template.maxStackSize)) {
                 event.drops.add(template.clone().apply { amount = stackSize })
             }
         }
+    }
+
+    /** blocked-loot in structure chests (and chest minecarts), filled when first opened. */
+    @EventHandler(ignoreCancelled = true)
+    fun onLootGenerate(event: org.bukkit.event.world.LootGenerateEvent) {
+        val blocked = blockedLoot
+        if (blocked.isEmpty() || event.loot.none { it.type in blocked }) return
+        event.setLoot(event.loot.filterNot { it.type in blocked })
+    }
+
+    /** blocked-loot from brushing suspicious sand or gravel (Paper fires BlockDropItemEvent for it). */
+    @EventHandler(ignoreCancelled = true)
+    fun onBrushDrop(event: org.bukkit.event.block.BlockDropItemEvent) {
+        val blocked = blockedLoot
+        if (blocked.isEmpty()) return
+        if (event.blockState.type != Material.SUSPICIOUS_SAND && event.blockState.type != Material.SUSPICIOUS_GRAVEL) return
+        event.items.removeIf { it.itemStack.type in blocked }
+    }
+
+    /** Why [rule] gives nothing for this death (a farm safeguard), or null when it applies. */
+    private fun farmCheck(rule: MobRule, entity: org.bukkit.entity.LivingEntity, killer: Player?): String? {
+        if (rule.playerKillOnly && killer == null) return "not killed by a player"
+        if (rule.ignoreSpawners && entity.entitySpawnReason in SPAWNER_REASONS) return "from a spawner"
+        if (rule.minPlayerDamage > 0.0) {
+            val maxHealth = entity.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH)?.value ?: return null
+            val dealt = entity.persistentDataContainer.get(playerDamageKey, PersistentDataType.DOUBLE) ?: 0.0
+            if (dealt < rule.minPlayerDamage * maxHealth) return "players dealt ${"%.1f".format(dealt)} of ${"%.1f".format(maxHealth)} health"
+        }
+        return null
+    }
+
+    /**
+     * Damage players dealt to a mob (melee or their projectiles), kept on the mob for [farmCheck]. Runs on the mob's
+     * own thread (Folia: its region), as does its death.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onPlayerDamagesMob(event: org.bukkit.event.entity.EntityDamageByEntityEvent) {
+        val mob = event.entity as? org.bukkit.entity.LivingEntity ?: return
+        if (mob is Player) return
+        val attacker = event.damager
+        val byPlayer = attacker is Player || (attacker as? org.bukkit.entity.Projectile)?.shooter is Player
+        if (!byPlayer) return
+        val dealt = minOf(event.finalDamage, mob.health)
+        if (dealt <= 0.0) return
+        val data = mob.persistentDataContainer
+        data.set(playerDamageKey, PersistentDataType.DOUBLE, (data.get(playerDamageKey, PersistentDataType.DOUBLE) ?: 0.0) + dealt)
     }
 
     /** `announce: true` items: tells the whole server who got it, and plays a sound for the killer. */
@@ -680,6 +774,12 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     }
 
     companion object {
+        /** Spawns that farm-safe drop rules ignore by default (`ignore-spawners`). */
+        private val SPAWNER_REASONS = setOf(
+            org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.SPAWNER,
+            org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.TRIAL_SPAWNER,
+        )
+
         fun isFolia(): Boolean =
             ServerBuildInfo.buildInfo().isBrandCompatible(Key.key("papermc", "folia"))
     }

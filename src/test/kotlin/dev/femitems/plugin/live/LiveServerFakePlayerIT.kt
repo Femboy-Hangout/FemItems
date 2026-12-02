@@ -84,8 +84,8 @@ class LiveServerFakePlayerIT {
                 "[$platform] Expected startup banner for $pluginVersion on $expectedPlatformLabel",
             )
             assertTrue(
-                startupLog.contains("Loaded 16 mob rules and 8 recipes."),
-                "[$platform] Expected default 16 mob rules and 8 recipes on startup",
+                startupLog.contains("Loaded 28 mob rules and 0 recipes."),
+                "[$platform] Expected the default 28 mob rules (its recipes all need the custom: pack) on startup",
             )
             assertTrue(
                 startupLog.contains("Jukebox ready: loaded 4 song(s)."),
@@ -111,13 +111,8 @@ class LiveServerFakePlayerIT {
                         server.awaitLog(Regex("""Applied effect Resistance to $name"""), fromOffset = logBeforeEffect)
                     }
 
-                    // Verify default recipes were automatically unlocked in joining player's recipe book
-                    val logBeforeJoinUnlockCheck = server.readLog().length
-                    server.sendConsoleCommand("recipe take FakeGuest femitems:soulpiercer_bow")
-                    server.awaitLog(
-                        Regex("""Took 1 recipe\(s\) from FakeGuest"""),
-                        fromOffset = logBeforeJoinUnlockCheck,
-                    )
+                    // The default config's recipes all need the custom: pack, so none load here; unlocking recipes on
+                    // join is checked in the soak test, with the custom items suite's recipes loaded.
 
                     val logBeforeOp = server.readLog().length
                     server.sendConsoleCommand("op FakeOp")
@@ -130,7 +125,7 @@ class LiveServerFakePlayerIT {
                         "[FemItems] v$pluginVersion on $expectedPlatformLabel",
                         sinceIndex = opChatBeforeInfo,
                     )
-                    opPlayer.awaitChatContaining("16 mob rules · 8 recipes · debug off", sinceIndex = opChatBeforeInfo)
+                    opPlayer.awaitChatContaining("28 mob rules · 0 recipes · debug off", sinceIndex = opChatBeforeInfo)
 
                     // Only the plain commands exist: /femi still works, the femitems: namespaced copies are gone.
                     val opChatBeforeAlias = opPlayer.chatCount()
@@ -210,16 +205,24 @@ class LiveServerFakePlayerIT {
                         sinceIndex = opChatBeforeReload,
                     )
                     server.awaitLog(Regex("""Loaded 1 mob rules and 3 recipes\."""), fromOffset = logBeforeReload)
-                    // That config has no resource-pack section: the console names it once. The default mobs and
-                    // recipes it left out are the server's own lists and are never reported.
+                    // That config has no resource-pack section, blocked-loot list or item-effects section: the console names each once.
+                    // The default mobs and recipes it left out are the server's own lists and are never reported.
                     val reloadLog = server.readLog().substring(logBeforeReload)
                     assertTrue(
                         reloadLog.contains("[config.yml] 'resource-pack' (the whole section) is missing"),
                         "[$platform] Expected the missing resource-pack section to be reported on reload:\n$reloadLog",
                     )
                     assertTrue(
-                        reloadLog.contains("[config.yml] 1 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
-                        "[$platform] Expected exactly one missing setting (own lists skipped):\n$reloadLog",
+                        reloadLog.contains("[config.yml] 'blocked-loot' is missing"),
+                        "[$platform] Expected the missing blocked-loot list to be reported on reload:\n$reloadLog",
+                    )
+                    assertTrue(
+                        reloadLog.contains("[config.yml] 'item-effects' (the whole section) is missing"),
+                        "[$platform] Expected the missing item-effects section to be reported on reload:\n$reloadLog",
+                    )
+                    assertTrue(
+                        reloadLog.contains("[config.yml] 3 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
+                        "[$platform] Expected exactly three missing settings (own lists skipped):\n$reloadLog",
                     )
 
                     // Every recipe-manager change makes the server re-send advancements, tags and the full recipe
@@ -497,7 +500,12 @@ class LiveServerFakePlayerIT {
         val mark = player.chatCount()
         player.sendCommand("execute if entity @e[$volume]")
         val reply = player.awaitChatContaining("commands.execute.conditional", sinceIndex = mark)
-        assertTrue(reply.contains(".fail"), "Expected no entity in [$volume] (got $reply)")
+        if (!reply.contains(".fail")) {
+            // Name what is in the way (the server log shows "[<name>] in the way").
+            player.sendCommand("execute as @e[$volume] run say in the way")
+            Thread.sleep(500)
+        }
+        assertTrue(reply.contains(".fail"), "Expected no entity in [$volume] (got $reply; see '[...] in the way' in the server log)")
     }
 
     private fun runJukeboxSuite(server: LiveServerHarness, op: FakePlayerClient, guest: FakePlayerClient) {
@@ -656,6 +664,7 @@ class LiveServerFakePlayerIT {
         // J9. Place a Custom Jukebox from the real item (BlockPlaceEvent tags the block).
         op.sendCommand("setblock 2 -60 2 minecraft:air") // stale block from an earlier run
         op.sendCommand("kill @e[type=minecraft:item]")
+        op.sendCommand("kill @e[type=!minecraft:player,x=1,y=-61,z=1,dx=2,dy=2,dz=2]") // anything else in the way (an orb, an arrow)
         server.sendConsoleCommand("clear FakeOp")
         Thread.sleep(500)
         // The give lands in the first free slot (hotbar 0 on an empty inventory); hold that slot like a player would.
@@ -671,7 +680,14 @@ class LiveServerFakePlayerIT {
         assertNoEntityIn(op, "x=2,y=-60,z=2,dx=0,dy=0,dz=0") // an entity in the space blocks placement
         assertBlock(op, "2 -61 2", "minecraft:air", expected = false) // solid ground (grass turns to dirt under blocks)
         if (!conditional(op, "execute if items entity @s weapon.mainhand minecraft:jukebox")) {
-            // Say where it went instead of a bare failure (this step was flaky on Paper).
+            // A stray pickup can take hotbar 0 first (flaky on Paper): hold the slot the jukebox went to, like a player.
+            (0..8).firstOrNull { conditional(op, "execute if items entity @s hotbar.$it minecraft:jukebox") }?.let { slot ->
+                op.selectHotbarSlot(slot)
+                Thread.sleep(300)
+            }
+        }
+        if (!conditional(op, "execute if items entity @s weapon.mainhand minecraft:jukebox")) {
+            // Say where it went instead of a bare failure.
             val hotbar = (0..8).filter { conditional(op, "execute if items entity @s hotbar.$it minecraft:jukebox") }
             val inInventory = conditional(op, "execute if items entity @s inventory.* minecraft:jukebox")
             val occupied = (0..8).filter { conditional(op, "execute if items entity @s hotbar.$it *") }
@@ -1127,12 +1143,32 @@ class LiveServerFakePlayerIT {
                 update.containerId == screen.id && update.slot == slot && pattern.containsMatchIn(update.item?.dataComponentsPatch?.toString().orEmpty())
             }
         val ruby = Regex("""livetest:ruby(?![_a-z])""")
-        browserSlot(home, 0, Regex("livetest:ruby_sword"), slotsBeforeBrowse)
-        browserSlot(home, 1, Regex("livetest:ruby_helmet"), slotsBeforeBrowse)
-        browserSlot(home, 2, ruby, slotsBeforeBrowse) // the Gems icon is its first item
+        // Inside a one-slot gray border: entries start at slot 10.
+        val swordIcon = browserSlot(home, 10, Regex("livetest:ruby_sword"), slotsBeforeBrowse)
+        // Menu icons show only the picture, the category name and the item count: the vanilla attribute and
+        // enchantment lines of the item they are copied from are hidden.
+        val iconHidden = swordIcon.item!!.dataComponentsPatch!!.get(DataComponentTypes.TOOLTIP_DISPLAY)?.hiddenComponents().orEmpty()
+        assertTrue(
+            DataComponentTypes.ATTRIBUTE_MODIFIERS in iconHidden && DataComponentTypes.ENCHANTMENTS in iconHidden,
+            "[$platform] The Weapons icon still shows vanilla tooltip lines: ${swordIcon.item}",
+        )
+        assertTrue(
+            Regex("""[0-9]+ items?""").containsMatchIn(swordIcon.item.toString()),
+            "[$platform] The Weapons icon lost its item count: ${swordIcon.item}",
+        )
+        browserSlot(home, 11, Regex("Tools"), slotsBeforeBrowse) // no tools in the pack, but Tools always has an entry
+        browserSlot(home, 12, Regex("livetest:ruby_helmet"), slotsBeforeBrowse)
+        browserSlot(home, 13, ruby, slotsBeforeBrowse) // the Gems icon is its first item
+        // The empty Tools tab opens (nothing in it) and leads back.
+        browseScreens = op.openedScreenCount()
+        op.clickContainerSlot(home, 11)
+        val tools = op.awaitScreenTitleContaining("Custom items • Tools", sinceIndex = browseScreens)
+        browseScreens = op.openedScreenCount()
+        op.clickContainerSlot(tools, 45) // back
+        val homeAgain = op.awaitScreenTitleContaining("Custom items", sinceIndex = browseScreens)
         browseScreens = op.openedScreenCount()
         val slotsBeforeGems = op.slotUpdateCount()
-        op.clickContainerSlot(home, 2)
+        op.clickContainerSlot(homeAgain, 13)
         val gems = op.awaitScreenTitleContaining("Custom items • Gems", sinceIndex = browseScreens)
         browserSlot(gems, 0, ruby, slotsBeforeGems)
         browserSlot(gems, 1, Regex("livetest:raw_ruby"), slotsBeforeGems)
@@ -1235,8 +1271,19 @@ class LiveServerFakePlayerIT {
         op.sendCommand("kill @e[type=minecraft:pig,distance=..20]")
         swordAbility("{ type: aura, effect: poison, level: 2, duration: 5, radius: 5, cooldown: 60 }")
         var chatMark = op.chatCount()
-        op.useHeldItem()
-        op.awaitChatContaining("Nothing in range.", sinceIndex = chatMark)
+        // A right-click sent while the reload's item refresh lands can go unseen (flaky on Paper): try again.
+        run {
+            repeat(3) { attempt ->
+                op.useHeldItem()
+                try {
+                    op.awaitChatContaining("Nothing in range.", sinceIndex = chatMark, timeout = Duration.ofSeconds(4))
+                    return@run
+                } catch (missed: AssertionError) {
+                    if (attempt == 2) throw missed
+                    Thread.sleep(500)
+                }
+            }
+        }
         // Aura (poison): the pig loses health over time; the user is not poisoned.
         var target = summonPig()
         // No cooldown from here on. A cooldown started by the failed use above would still block this one.
@@ -1302,6 +1349,15 @@ class LiveServerFakePlayerIT {
                     "    on-hit: { particle: flame, sound: block.amethyst_block.chime, effect: slowness, duration: 2 }\n")
                 .replace("    texture: item/raw_ruby\n", "    texture: item/raw_ruby\n    announce: true\n"),
         )
+        // Out-of-date copies stored away (only the item id, no version, like copies made before an items.yml
+        // change): one inside a shulker box in the inventory (updated by the reload) and one in a chest (updated
+        // when the chest is opened). Neither has to be taken out. (Folia has no /item or /data, so they are made
+        // with /give and /setblock and checked through what FakeOp's client receives.)
+        val staleHelmetNbt = """id:"minecraft:diamond_helmet",count:1,components:{"minecraft:custom_data":{PublicBukkitValues:{"femitems:item":"livetest:ruby_helmet"}}}"""
+        server.sendConsoleCommand("""give FakeOp minecraft:shulker_box[minecraft:container=[{slot:0,item:{$staleHelmetNbt}}]]""")
+        op.sendCommand("setblock 3 -60 -2 minecraft:air")
+        op.sendCommand("""setblock 3 -60 -2 minecraft:chest{Items:[{Slot:0b,$staleHelmetNbt}]}""")
+        Thread.sleep(700)
         mark = op.chatCount()
         val slotsBeforeRefresh = op.slotUpdateCount()
         op.sendCommand("femitems reload")
@@ -1311,6 +1367,22 @@ class LiveServerFakePlayerIT {
             components.contains("livetest:ruby_sword") && Regex("(?<!stored_)enchantments").containsMatchIn(components)
         }
         op.awaitOwnAttribute("minecraft:attack_speed", 2.5) // the new stat reached the copy in hand
+        op.awaitSlotUpdate("the shulker box's helmet refreshed to the Ruby Helmet", sinceIndex = slotsBeforeRefresh) { update ->
+            val components = update.item?.dataComponentsPatch?.toString().orEmpty()
+            update.containerId == 0 && components.contains("container") && components.contains("Ruby Helmet")
+        }
+        val refreshScreens = op.openedScreenCount()
+        val slotsBeforeChest = op.slotUpdateCount()
+        op.useItemOnBlock(3, -60, -2)
+        val refreshChest = op.awaitScreenTitleContaining("", sinceIndex = refreshScreens)
+        op.awaitSlotUpdate("the chest's helmet refreshed to the Ruby Helmet when opened", sinceIndex = slotsBeforeChest) { update ->
+            update.containerId == refreshChest.id && update.slot == 0 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("Ruby Helmet")
+        }
+        op.closeContainer(refreshChest)
+        op.sendCommand("setblock 3 -60 -2 minecraft:air")
+        op.sendCommand("kill @e[type=minecraft:item,distance=..10]")
+        server.sendConsoleCommand("clear FakeOp minecraft:shulker_box")
+        Thread.sleep(500)
 
         // C14. On-hit: a fully charged hit plays the sound (and slows); a spam-click right after it adds nothing.
         val hitPig = summonPig()
@@ -1401,22 +1473,56 @@ class LiveServerFakePlayerIT {
                 texture: item/ruby_helmet
                 equipment: ruby
                 hide-attributes: true
+                category: Forged   # only set pieces: the set is listed under Armor Sets
               masterwork_helmet:
                 name: "&dMasterwork Helmet"
                 material: NETHERITE_HELMET
                 texture: item/ruby_helmet
                 equipment: ruby
+              tide_helmet:
+                name: "&bTide Helmet"
+                material: IRON_HELMET
+                trim: { pattern: tide, material: lapis }
+                glow: true
+                prior-work: 2
+              ruby_dagger:
+                name: "&cRuby Dagger"
+                material: DIAMOND_SWORD
+                texture: item/ruby_sword
+                repair-with: ruby   # only rubies repair it (not diamonds)
+                category: Hunter Gear   # the Hunter set's weapon: shown at the end of the set's row (C21b)
               forged_boots:
                 name: "&6Forged Boots"
                 material: NETHERITE_BOOTS
                 texture: item/ruby_helmet
                 equipment: ruby
+                category: Forged
+              hunter_helmet:   # a boss-style set (C24), in a tab with its weapon (like Boss Loot)
+                name: "&2Hunter Helmet"
+                material: DIAMOND_HELMET
+                category: Hunter Gear
+              hunter_boots:
+                name: "&2Hunter Boots"
+                material: DIAMOND_BOOTS
+                category: Hunter Gear
+              relic_bow:
+                name: "&5Relic Bow"
+                material: BOW
+                replaces:   # old plain copies (C24)
+                  - { name: "&5Old Relic", lore: ["Found in a ruin."] }
             sets:
               forged:
                 name: "&6Forged"
                 pieces: [forged_helmet, forged_boots]
                 effects: { regeneration: 1 }
                 attributes: { max_health: 6 }
+              hunter:
+                name: "&2Hunter"
+                pieces: [hunter_helmet, hunter_boots]
+                immune-to: [poison, freezing]
+                when-hit: { effect: slowness, level: 2, duration: 5 }
+                heal-on-kill: 4
+                with-weapon: { item: ruby_dagger, attributes: { attack_damage: 3 } }
             """.trimIndent() + "\n",
             StandardCharsets.UTF_8,
         )
@@ -1435,7 +1541,7 @@ class LiveServerFakePlayerIT {
         )
         mark = op.chatCount()
         op.sendCommand("femitems reload")
-        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 4 recipes, 7 custom items)", sinceIndex = mark)
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 4 recipes, 12 custom items)", sinceIndex = mark)
         server.sendConsoleCommand("clear FakeOp")
         op.sendCommand("tp @s 0.5 -60 0.5 0 0")
         op.sendCommand("setblock 3 -60 -2 minecraft:smithing_table")
@@ -1524,13 +1630,22 @@ class LiveServerFakePlayerIT {
         op.clickContainerSlot(smithy, 34) // netherite ingot back to hotbar 3
         // Custom base: the enchanted Forged Helmet + a diamond becomes the Masterwork Helmet, still enchanted;
         // a plain netherite helmet + a diamond gives nothing.
+        // Ask the server where an item is (the earlier put-back clicks can leave gaps, and a full hotbar sends a give
+        // to the main inventory): its smithing screen slot (hotbar 0-8 = 31-39, main inventory 9-35 = 4-30).
+        fun smithyHotbarSlot(item: String): Int {
+            repeat(20) {
+                (0..35).firstOrNull { conditional(op, "execute if items entity @s container.$it $item") }?.let { return if (it < 9) 31 + it else it - 5 }
+                Thread.sleep(250)
+            }
+            throw AssertionError("[$platform] $item never reached FakeOp's inventory")
+        }
+        server.sendConsoleCommand("give FakeOp minecraft:diamond 2")
+        val diamondsSlot = smithyHotbarSlot("minecraft:diamond")
+        val forgedSlot = smithyHotbarSlot("minecraft:netherite_helmet[minecraft:custom_data]")
         slotMark = op.slotUpdateCount()
-        server.sendConsoleCommand("give FakeOp minecraft:diamond 2") // hotbar 5
-        awaitInSlot("diamonds", 36, slotMark)
-        slotMark = op.slotUpdateCount()
-        op.clickContainerSlot(smithy, 33) // hotbar 2: the enchanted Forged Helmet
+        op.clickContainerSlot(smithy, forgedSlot) // the enchanted Forged Helmet
         op.clickContainerSlot(smithy, 1)
-        op.clickContainerSlot(smithy, 36) // hotbar 5: the diamonds
+        op.clickContainerSlot(smithy, diamondsSlot)
         op.clickContainerSlot(smithy, 2)
         val masterwork = op.awaitSlotUpdate("Masterwork Helmet in the smithing result slot", sinceIndex = slotMark, predicate = containing(smithy, 3, "livetest:masterwork_helmet"))
         assertTrue(
@@ -1538,12 +1653,11 @@ class LiveServerFakePlayerIT {
             "[$platform] The custom-base smithing upgrade lost the helmet's enchantment: ${masterwork.item}",
         )
         op.clickContainerSlot(smithy, 1)
-        op.clickContainerSlot(smithy, 33) // Forged Helmet back to hotbar 2; the diamonds stay in the addition slot
+        op.clickContainerSlot(smithy, forgedSlot) // Forged Helmet back; the diamonds stay in the addition slot
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_helmet")
+        val plainHelmetSlot = smithyHotbarSlot("minecraft:netherite_helmet[!minecraft:custom_data]")
         slotMark = op.slotUpdateCount()
-        server.sendConsoleCommand("give FakeOp minecraft:netherite_helmet") // hotbar 5, free again
-        op.awaitSlotUpdate("plain netherite helmet in hotbar 5", sinceIndex = slotMark) { it.containerId == smithy.id && it.slot == 36 && it.item != null }
-        slotMark = op.slotUpdateCount()
-        op.clickContainerSlot(smithy, 36)
+        op.clickContainerSlot(smithy, plainHelmetSlot)
         op.clickContainerSlot(smithy, 1)
         op.awaitSlotUpdate("plain netherite helmet in the base slot", sinceIndex = slotMark) { it.containerId == smithy.id && it.slot == 1 && it.item != null }
         assertNoSmithingResult("A plain netherite helmet in the custom-base recipe", slotMark)
@@ -1591,9 +1705,469 @@ class LiveServerFakePlayerIT {
         op.awaitOwnAttribute("minecraft:max_health", 20.0)
         op.awaitEffectRemoved("Regeneration removed with the set", sinceIndex = removedMark) { it.uppercase().contains("REGENERATION") }
 
+        // C20. repair-with: the Ruby Dagger (a diamond sword underneath, `repair-with: ruby`) is repaired by rubies in
+        //      an anvil, not by diamonds, and not by combining it with a plain diamond sword.
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        var invMark = op.slotUpdateCount()
+        op.sendCommand("femitems give FakeOp livetest:ruby_dagger") // hotbar 0
+        op.awaitSlotUpdate("Ruby Dagger in hotbar 0", sinceIndex = invMark) { it.containerId == 0 && it.slot == 36 && it.item != null }
+        op.selectHotbarSlot(0)
+        val daggerPig = summonPig()
+        op.sendCommand("tp @s 0.5 -60 0.5 0 0") // facing the pig, in reach
+        Thread.sleep(500)
+        invMark = op.slotUpdateCount()
+        repeat(3) { // each hit wears the dagger down by 1
+            op.attack(daggerPig)
+            Thread.sleep(700)
+        }
+        op.awaitSlotUpdate("worn Ruby Dagger in hotbar 0", sinceIndex = invMark) { update ->
+            update.containerId == 0 && update.slot == 36 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("minecraft:damage")
+        }
+        // One at a time, so each lands in the next free hotbar slot (1, 2, 3).
+        for ((slot, give) in listOf(37 to "femitems give FakeOp livetest:ruby 2", 38 to "give FakeOp minecraft:diamond", 39 to "give FakeOp minecraft:diamond_sword")) {
+            invMark = op.slotUpdateCount()
+            op.sendCommand(give)
+            op.awaitSlotUpdate("'$give' in inventory slot $slot", sinceIndex = invMark) { it.containerId == 0 && it.slot == slot && it.item != null }
+        }
+        op.sendCommand("setblock 3 -60 -2 minecraft:anvil")
+        Thread.sleep(500)
+        screens = op.openedScreenCount()
+        op.useItemOnBlock(3, -60, -2)
+        val anvil = op.awaitScreenTitleContaining("repair", sinceIndex = screens)
+        // Anvil screen: 0 left, 1 right, 2 result, 30-38 hotbar.
+        // The fake client never sends the anvil's name box, which vanilla reads as "remove the custom name": the left
+        // item alone already shows a rename result. So check where the result slot ends up, not every update.
+        fun assertNoAnvilResult(what: String, since: Int) {
+            Thread.sleep(1500)
+            val last = op.slotUpdatesSince(since).lastOrNull { it.containerId == anvil.id && it.slot == 2 }
+            assertTrue(last == null || last.item == null, "[$platform] $what gave an anvil result: $last")
+        }
+        op.clickContainerSlot(anvil, 30) // the worn Ruby Dagger
+        op.clickContainerSlot(anvil, 0)
+        op.typeAnvilName("Ruby Dagger") // what a real client puts in the name box: no rename
+        Thread.sleep(300)
+        var anvilMark = op.slotUpdateCount()
+        op.clickContainerSlot(anvil, 32) // a diamond: the sword's material repair item, but not its repair-with
+        op.clickContainerSlot(anvil, 1)
+        assertNoAnvilResult("Repairing the Ruby Dagger with a diamond", anvilMark)
+        op.clickContainerSlot(anvil, 1)
+        op.clickContainerSlot(anvil, 32)
+        anvilMark = op.slotUpdateCount()
+        op.clickContainerSlot(anvil, 33) // a plain diamond sword
+        op.clickContainerSlot(anvil, 1)
+        assertNoAnvilResult("Combining the Ruby Dagger with a plain diamond sword", anvilMark)
+        op.clickContainerSlot(anvil, 1)
+        op.clickContainerSlot(anvil, 33)
+        anvilMark = op.slotUpdateCount()
+        op.clickContainerSlot(anvil, 31) // the rubies
+        op.clickContainerSlot(anvil, 1)
+        val repaired = op.awaitSlotUpdate("repaired Ruby Dagger in the anvil result", sinceIndex = anvilMark) { update ->
+            update.containerId == anvil.id && update.slot == 2 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("livetest:ruby_dagger")
+        }
+        assertTrue(
+            !repaired.item!!.dataComponentsPatch.toString().contains("minecraft:damage"),
+            "[$platform] One ruby should fully repair the lightly worn dagger: ${repaired.item}",
+        )
+        op.closeContainer(anvil)
+
+        // C21. An item without a texture keeps the vanilla iron helmet icon (no item_model of its own) and comes
+        //      with its fixed trim and the enchantment glow.
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        invMark = op.slotUpdateCount()
+        op.sendCommand("femitems give FakeOp livetest:tide_helmet")
+        val tide = op.awaitSlotUpdate("Tide Helmet in the inventory", sinceIndex = invMark) { update ->
+            update.containerId == 0 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("livetest:tide_helmet")
+        }
+        val tidePatch = tide.item!!.dataComponentsPatch.toString()
+        assertTrue("minecraft:trim" in tidePatch, "[$platform] The Tide Helmet has no trim: $tidePatch")
+        assertTrue("minecraft:enchantment_glint_override" in tidePatch, "[$platform] The Tide Helmet has no glow: $tidePatch")
+        assertTrue("minecraft:item_model" !in tidePatch, "[$platform] The Tide Helmet should keep the vanilla icon: $tidePatch")
+        // C21b. /femitems gui: the main menu has a gray pane border; sets with no category of their own are under one
+        //       "Armor Sets" entry, one icon each. A set's icon opens its page: the armour in a column (helmet 11,
+        //       chestplate 20, leggings 29, boots 38), its weapon beside the chestplate (21), the bonus (24) and a
+        //       "Take the whole set" button (33).
+        var setScreens = op.openedScreenCount()
+        var setSlots = op.slotUpdateCount()
+        op.sendCommand("femitems gui")
+        val setHome = op.awaitScreenTitleContaining("Custom items", sinceIndex = setScreens)
+        val setsEntry = op.awaitSlotUpdate("the Armor Sets entry", sinceIndex = setSlots) { update ->
+            update.containerId == setHome.id && update.item?.dataComponentsPatch?.toString().orEmpty().contains("Armor Sets")
+        }
+        op.awaitSlotUpdate("a gray pane in the border", sinceIndex = setSlots) { update ->
+            update.containerId == setHome.id && update.slot == 0 && update.item != null
+        }
+        setScreens = op.openedScreenCount()
+        setSlots = op.slotUpdateCount()
+        op.clickContainerSlot(setHome, setsEntry.slot)
+        val setsMenu = op.awaitScreenTitleContaining("Armor Sets", sinceIndex = setScreens)
+        op.awaitSlotUpdate("the Forged set icon", sinceIndex = setSlots) { update ->
+            update.containerId == setsMenu.id && update.slot == 0 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("Full set bonus")
+        }
+        fun openSetPage(menu: OpenedScreen, slot: Int, title: String): Pair<OpenedScreen, Int> {
+            val screensMark = op.openedScreenCount()
+            val slotsMark = op.slotUpdateCount()
+            op.clickContainerSlot(menu, slot)
+            return op.awaitScreenTitleContaining(title, sinceIndex = screensMark) to slotsMark
+        }
+        fun pageSlot(page: OpenedScreen, since: Int, slot: Int, text: String) = op.awaitSlotUpdate("set page slot $slot with $text", sinceIndex = since) { update ->
+            update.containerId == page.id && update.slot == slot && update.item?.dataComponentsPatch?.toString().orEmpty().contains(text)
+        }
+        val (forgedPage, forgedMark) = openSetPage(setsMenu, 0, "Forged")
+        pageSlot(forgedPage, forgedMark, 11, "livetest:forged_helmet")
+        pageSlot(forgedPage, forgedMark, 38, "livetest:forged_boots")
+        pageSlot(forgedPage, forgedMark, 24, "Full set bonus")
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        mark = op.chatCount()
+        op.clickContainerSlot(forgedPage, 33) // Take the whole set
+        op.awaitChatContaining("[FemItems] Gave 1x livetest:forged_helmet to FakeOp.", sinceIndex = mark)
+        op.awaitChatContaining("[FemItems] Gave 1x livetest:forged_boots to FakeOp.", sinceIndex = mark)
+        // Back leads to the Armor Sets page it came from.
+        setScreens = op.openedScreenCount()
+        op.clickContainerSlot(forgedPage, 45)
+        val setsAgain = op.awaitScreenTitleContaining("Armor Sets", sinceIndex = setScreens)
+        // A set in a tab with its weapon (like Boss Loot): one set icon, nothing else listed (the weapon is on
+        // the set's page, beside the chestplate).
+        setScreens = op.openedScreenCount()
+        setSlots = op.slotUpdateCount()
+        op.clickContainerSlot(setsAgain, 45) // back to the categories
+        val setHomeAgain = op.awaitScreenTitleContaining("Custom items", sinceIndex = setScreens)
+        val hunterEntry = op.awaitSlotUpdate("the Hunter Gear entry", sinceIndex = setSlots) { update ->
+            update.containerId == setHomeAgain.id && update.item?.dataComponentsPatch?.toString().orEmpty().contains("Hunter Gear")
+        }
+        setScreens = op.openedScreenCount()
+        setSlots = op.slotUpdateCount()
+        op.clickContainerSlot(setHomeAgain, hunterEntry.slot)
+        val hunterTab = op.awaitScreenTitleContaining("Hunter Gear", sinceIndex = setScreens)
+        op.awaitSlotUpdate("the Hunter set icon", sinceIndex = setSlots) { update ->
+            update.containerId == hunterTab.id && update.slot == 0 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("Full set bonus")
+        }
+        Thread.sleep(500)
+        assertTrue(
+            op.slotUpdatesSince(setSlots).none { it.containerId == hunterTab.id && it.slot in 1..44 && it.item != null },
+            "[$platform] The Hunter Gear tab listed the set's pieces or weapon again next to its icon",
+        )
+        val (hunterPage, hunterMark) = openSetPage(hunterTab, 0, "Hunter")
+        pageSlot(hunterPage, hunterMark, 11, "livetest:hunter_helmet")
+        pageSlot(hunterPage, hunterMark, 38, "livetest:hunter_boots")
+        pageSlot(hunterPage, hunterMark, 21, "livetest:ruby_dagger")
+        op.closeContainer(hunterPage)
+
+        // prior-work: 2 = as if anvilled twice: repair cost 3.
+        assertTrue(Regex("""repair_cost\), value=3\b""").containsMatchIn(tidePatch), "[$platform] prior-work: 2 should give repair cost 3: $tidePatch")
+
+        // C22. Drops for ordinary mobs (a rule without entity-tag) and their farm safeguards: a plain pig gives a
+        //      diamond only when a player really fought it, and at most once an hour (max-per-hour: 1).
+        val configBeforeVanillaDrops = Files.readString(configFile)
+        assertTrue("mobs:\n" in configBeforeVanillaDrops, "[$platform] The test config has no mobs section")
+        Files.writeString(
+            configFile,
+            configBeforeVanillaDrops.replaceFirst(
+                "mobs:\n",
+                "mobs:\n  plain_pig:\n    entity: PIG\n    max-per-hour: 1\n    drops:\n      - { material: DIAMOND, chance: 1.0 }\n",
+            ),
+        )
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded. (2 mob rules,", sinceIndex = mark)
+        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
+        fun spawnPlainPig(): Int {
+            op.sendCommand("kill @e[type=minecraft:pig,distance=..20]")
+            val spawnMark = op.spawnedEntityCount()
+            op.sendCommand("summon minecraft:pig 0.5 -60 2.0 {NoAI:1b,Silent:1b}")
+            return op.awaitSpawnedEntity("PIG", sinceIndex = spawnMark).id.also { Thread.sleep(500) }
+        }
+        fun diamondDropped(): Boolean {
+            Thread.sleep(700)
+            op.sendCommand("tp @e[type=minecraft:item,distance=..10] @s") // drops scatter; bring them in
+            Thread.sleep(1200)
+            return conditional(op, "execute if items entity @s container.* minecraft:diamond")
+        }
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        // a) Killed by a command, not a player: nothing.
+        spawnPlainPig()
+        op.sendCommand("kill @e[type=minecraft:pig,distance=..10]")
+        assertTrue(!diamondDropped(), "[$platform] A pig killed by a command gave the bonus drop")
+        // b) Hurt almost to death by something else (like a farm's fall), finished by the player: nothing.
+        server.sendConsoleCommand("clear FakeOp") // the first pig's porkchops would take hotbar 0
+        Thread.sleep(500)
+        invMark = op.slotUpdateCount()
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_sword") // hotbar 0
+        op.awaitSlotUpdate("netherite sword in hotbar 0", sinceIndex = invMark) { it.containerId == 0 && it.slot == 36 && it.item != null }
+        op.selectHotbarSlot(0)
+        Thread.sleep(700)
+        var plainPig = spawnPlainPig()
+        op.sendCommand("damage @e[type=minecraft:pig,limit=1,sort=nearest] 9 minecraft:generic")
+        Thread.sleep(700)
+        op.attack(plainPig)
+        assertTrue(!diamondDropped(), "[$platform] A pig the player only finished off gave the bonus drop")
+        // c) A real fight (the player deals all the damage): the diamond drops.
+        plainPig = spawnPlainPig()
+        op.attack(plainPig)
+        Thread.sleep(800)
+        op.attack(plainPig)
+        assertTrue(diamondDropped(), "[$platform] A pig the player fought did not give the bonus drop")
+        // d) max-per-hour: 1, so the next real fight gives no bonus drop. The limit only holds back the rule's own
+        //    drops: the pig's vanilla drops (porkchops, with Looting III on the sword) still drop.
+        server.sendConsoleCommand("clear FakeOp minecraft:diamond")
+        server.sendConsoleCommand("clear FakeOp minecraft:porkchop")
+        server.sendConsoleCommand("clear FakeOp minecraft:cooked_porkchop")
+        server.sendConsoleCommand("clear FakeOp minecraft:netherite_sword")
+        Thread.sleep(300)
+        invMark = op.slotUpdateCount()
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_sword[minecraft:enchantments={looting:3}]") // hotbar 0 again
+        op.awaitSlotUpdate("Looting sword in hotbar 0", sinceIndex = invMark) { it.containerId == 0 && it.slot == 36 && it.item != null }
+        op.selectHotbarSlot(1)
+        op.selectHotbarSlot(0)
+        Thread.sleep(700)
+        plainPig = spawnPlainPig()
+        op.attack(plainPig)
+        Thread.sleep(800)
+        op.attack(plainPig)
+        assertTrue(!diamondDropped(), "[$platform] max-per-hour: 1 still gave a second bonus drop within the hour")
+        assertTrue(
+            conditional(op, "execute if items entity @s container.* minecraft:porkchop"),
+            "[$platform] The hourly limit also held back the pig's vanilla (Looting) drops",
+        )
+
+        // C23. A FemItems recipe that wants a plain item doesn't take a custom item made of it: paper -> nether star
+        //      works with paper, not with a ruby (paper underneath).
+        Files.writeString(
+            configFile,
+            configBeforeVanillaDrops.replaceFirst(
+                "recipes:\n",
+                "recipes:\n  paper_star:\n    type: shapeless\n    ingredients: [PAPER]\n    result: { material: NETHER_STAR }\n",
+            ),
+        )
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        for ((slot, give) in listOf(36 to "femitems give FakeOp livetest:ruby", 37 to "give FakeOp minecraft:paper")) {
+            invMark = op.slotUpdateCount()
+            op.sendCommand(give)
+            op.awaitSlotUpdate("'$give' in inventory slot $slot", sinceIndex = invMark) { it.containerId == 0 && it.slot == slot && it.item != null }
+        }
+        op.sendCommand("setblock 1 -60 -2 minecraft:crafting_table")
+        Thread.sleep(500)
+        screens = op.openedScreenCount()
+        op.useItemOnBlock(1, -60, -2)
+        val craftTable = op.awaitScreenTitleContaining("crafting", sinceIndex = screens)
+        // Crafting table: 0 result, 1-9 grid, 37-45 hotbar.
+        var craftMark = op.slotUpdateCount()
+        op.clickContainerSlot(craftTable, 37) // the ruby
+        op.clickContainerSlot(craftTable, 1)
+        Thread.sleep(1500)
+        val rubyResult = op.slotUpdatesSince(craftMark).lastOrNull { it.containerId == craftTable.id && it.slot == 0 }
+        assertTrue(rubyResult?.item == null, "[$platform] A ruby crafted the paper recipe: $rubyResult")
+        op.clickContainerSlot(craftTable, 1)
+        op.clickContainerSlot(craftTable, 37) // ruby back
+        craftMark = op.slotUpdateCount()
+        op.clickContainerSlot(craftTable, 38) // plain paper
+        op.clickContainerSlot(craftTable, 1)
+        op.awaitSlotUpdate("nether star from plain paper", sinceIndex = craftMark) { update ->
+            update.containerId == craftTable.id && update.slot == 0 && update.item != null
+        }
+        op.closeContainer(craftTable)
+        Files.writeString(configFile, configBeforeVanillaDrops)
+
+        // C24. Boss-style set extras (the Hunter test set): with both pieces on, Poison and freeze damage don't land,
+        //      a player hitting the wearer gets Slowness II, a kill heals 2 hearts in one go, and holding the Ruby
+        //      Dagger adds 3 attack damage. Plus `replaces:`: an old plain bow with the right name and lore becomes
+        //      the custom Relic Bow; one with only the name (an anvil rename) stays plain.
+        mark = op.chatCount()
+        op.sendCommand("femitems reload") // back to the config without the paper recipe
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+        server.sendConsoleCommand("clear FakeOp")
+        server.sendConsoleCommand("effect clear FakeOp") // the start's Resistance would hide the damage checks
+        server.sendConsoleCommand("gamemode survival FakeOp")
+        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
+        Thread.sleep(700)
+        fun health(): Float = op.lastHealth() ?: 20f
+        // Without the set, freeze damage hurts.
+        var hMark = op.healthCount()
+        var before = health()
+        server.sendConsoleCommand("damage FakeOp 2 minecraft:freeze")
+        op.awaitHealth("freeze damage without the set", sinceIndex = hMark) { it <= before - 1.9f }
+        mark = op.chatCount()
+        wear("hunter_helmet")
+        wear("hunter_boots")
+        op.awaitChatContaining("Set bonus active: Hunter", sinceIndex = mark)
+        // immune-to: poison never lands, freeze damage does nothing.
+        val poisonMark = op.effectCount()
+        server.sendConsoleCommand("effect give FakeOp minecraft:poison 10 0")
+        hMark = op.healthCount()
+        before = health()
+        server.sendConsoleCommand("damage FakeOp 2 minecraft:freeze")
+        Thread.sleep(1500)
+        assertTrue(op.effectsSince(poisonMark).none { it.uppercase().contains("POISON") }, "[$platform] Poison landed despite immune-to: ${op.effectsSince(poisonMark)}")
+        assertTrue(op.healthSince(hMark).none { it < before - 0.5f }, "[$platform] Freeze damage landed despite immune-to: freezing: ${op.healthSince(hMark)}")
+        // with-weapon: +3 attack damage only while the Ruby Dagger is held (a diamond sword: 1 + 6). The client is never
+        // sent attack_damage, so it is measured like a player would: hit a 100 HP pig and see how much it loses.
+        fun hitDamage(): Float {
+            op.sendCommand("kill @e[type=minecraft:pig,distance=..10]")
+            val spawnMark = op.spawnedEntityCount()
+            op.sendCommand("""summon minecraft:pig 0.5 -60 2.5 {NoAI:1b,Silent:1b,Health:100f,attributes:[{id:"minecraft:max_health",base:100}]}""")
+            val target = op.awaitSpawnedEntity("PIG", sinceIndex = spawnMark)
+            Thread.sleep(1500) // a full attack charge
+            val hitMark = op.entityHealthCount()
+            op.attack(target.id)
+            return 100f - op.awaitEntityHealth(target.id, sinceIndex = hitMark) { it < 100f }.health
+        }
+        giveCustom("ruby_dagger") // hotbar 0 (both pieces are worn)
+        op.selectHotbarSlot(0)
+        assertEquals(10f, hitDamage(), "[$platform] The Ruby Dagger with the Hunter set should hit for 7 + 3")
+        op.selectHotbarSlot(1)
+        assertEquals(1f, hitDamage(), "[$platform] The weapon bonus stayed after switching to an empty hand")
+        op.selectHotbarSlot(0)
+        assertEquals(10f, hitDamage(), "[$platform] The weapon bonus did not come back with the dagger in hand")
+        op.sendCommand("kill @e[type=minecraft:pig,distance=..10]")
+        // when-hit with item-effects.affect-players off (the default): FakeGuest's punch lands, but no Slowness.
+        op.sendCommand("tp FakeGuest 0.5 -60 2.0 180 0")
+        Thread.sleep(1000)
+        var guestEffects = guest.effectCount()
+        hMark = op.healthCount()
+        before = health()
+        guest.attack(op.entityId())
+        op.awaitHealth("FakeGuest's punch", sinceIndex = hMark) { it < before }
+        Thread.sleep(1500)
+        assertTrue(
+            guest.effectsSince(guestEffects).none { it.uppercase().contains("SLOWNESS") },
+            "[$platform] when-hit slowed a player although item-effects.affect-players is off: ${guest.effectsSince(guestEffects)}",
+        )
+        // With affect-players: true, FakeGuest punches FakeOp and gets Slowness II back.
+        Files.writeString(configFile, configBeforeVanillaDrops + "\nitem-effects:\n  affect-players: true\n")
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+        Thread.sleep(700)
+        guestEffects = guest.effectCount()
+        guest.attack(op.entityId())
+        guest.awaitEffect("Slowness II from hitting the Hunter set", sinceIndex = guestEffects) { it.uppercase().contains("SLOWNESS") && it.endsWith(":1") }
+        Files.writeString(configFile, configBeforeVanillaDrops)
+        op.sendCommand("tp FakeGuest -6.5 -60 0.5")
+        // heal-on-kill: 4 health back in one go (natural regeneration only ever adds a little at a time).
+        hMark = op.healthCount()
+        server.sendConsoleCommand("damage FakeOp 10 minecraft:out_of_world")
+        op.awaitHealth("health after 10 damage", sinceIndex = hMark) { it <= 11f }
+        op.sendCommand("kill @e[type=minecraft:pig,distance=..20]")
+        val pigMark = op.spawnedEntityCount()
+        op.sendCommand("summon minecraft:pig 0.5 -60 2.0 {NoAI:1b,Silent:1b,Health:1f}")
+        val weakPig = op.awaitSpawnedEntity("PIG", sinceIndex = pigMark).id
+        Thread.sleep(700)
+        hMark = op.healthCount()
+        op.attack(weakPig)
+        val healDeadline = System.currentTimeMillis() + 3000
+        fun biggestGain(): Float = op.healthSince(hMark - 1).zipWithNext { a, b -> b - a }.maxOrNull() ?: 0f
+        while (biggestGain() < 3.9f && System.currentTimeMillis() < healDeadline) Thread.sleep(100)
+        assertTrue(biggestGain() >= 3.9f, "[$platform] heal-on-kill: 4 did not heal 4 at once: ${op.healthSince(hMark - 1)}")
+        // replaces: hotbar 1 gets the old look, hotbar 2 a name-only copy; holding each one refreshes it.
+        op.sendCommand("kill @e[type=minecraft:item,distance=..10]")
+        server.sendConsoleCommand("clear FakeOp minecraft:porkchop") // the pig's drop would take hotbar 1
+        Thread.sleep(700)
+        for ((slot, components) in listOf(
+            37 to """custom_name={text:"Old Relic",color:"dark_purple"},lore=["Found in a ruin."]""",
+            38 to """custom_name={text:"Old Relic",color:"dark_purple"}""",
+        )) {
+            invMark = op.slotUpdateCount()
+            server.sendConsoleCommand("give FakeOp minecraft:bow[$components]")
+            op.awaitSlotUpdate("old bow in slot $slot", sinceIndex = invMark) { it.containerId == 0 && it.slot == slot && it.item != null }
+        }
+        invMark = op.slotUpdateCount()
+        op.selectHotbarSlot(1)
+        op.awaitSlotUpdate("the old bow turned into the Relic Bow", sinceIndex = invMark) { update ->
+            update.containerId == 0 && update.slot == 37 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("livetest:relic_bow")
+        }
+        op.selectHotbarSlot(2)
+        Thread.sleep(1000)
+        assertTrue(
+            !conditional(op, "execute if items entity @s hotbar.2 minecraft:bow[minecraft:custom_data]"),
+            "[$platform] A bow with only the old name (no lore) was turned into the custom item",
+        )
+        // Taking a piece off ends the extras: the dagger is back to a plain diamond sword's damage.
+        mark = op.chatCount()
+        server.sendConsoleCommand("clear FakeOp minecraft:diamond_boots")
+        op.awaitChatContaining("Set bonus lost: Hunter", sinceIndex = mark)
+        op.selectHotbarSlot(0)
+        assertEquals(7f, hitDamage(), "[$platform] The weapon bonus stayed after the set came off")
+
         server.sendConsoleCommand("clear FakeOp")
         Files.delete(setsFile)
+
+        // C25. blocked-loot: vanilla items are taken out of structure-chest loot (filled when a player opens the
+        //      chest) and out of creeper drops. The bonus chest always has an axe and a pickaxe; axes are blocked.
+        Files.writeString(configFile, configBeforeSmithing + "\nblocked-loot: [STONE_AXE, WOODEN_AXE, GUNPOWDER]\n")
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+        op.sendCommand("setblock 3 -60 -2 minecraft:air")
+        op.sendCommand("""setblock 3 -60 -2 minecraft:chest{LootTable:"minecraft:chests/spawn_bonus_chest"}""")
+        Thread.sleep(500)
+        val lootScreens = op.openedScreenCount()
+        op.useItemOnBlock(3, -60, -2)
+        val lootChest = op.awaitScreenTitleContaining("", sinceIndex = lootScreens)
+        Thread.sleep(500)
+        assertTrue(
+            conditional(op, "execute if items block 3 -60 -2 container.* minecraft:stone_pickaxe") ||
+                conditional(op, "execute if items block 3 -60 -2 container.* minecraft:wooden_pickaxe"),
+            "[$platform] The bonus chest's loot was not generated (no pickaxe)",
+        )
+        for (axe in listOf("stone_axe", "wooden_axe")) {
+            assertFalse(conditional(op, "execute if items block 3 -60 -2 container.* minecraft:$axe"), "[$platform] blocked-loot let a $axe into chest loot")
+        }
+        op.closeContainer(lootChest)
+        op.sendCommand("setblock 3 -60 -2 minecraft:air")
+        op.sendCommand("kill @e[type=minecraft:item,distance=..10]")
+        repeat(6) { op.sendCommand("summon minecraft:creeper ~ ~ ~3 {NoAI:1b,Silent:1b}") }
+        Thread.sleep(500)
+        op.sendCommand("kill @e[type=minecraft:creeper]")
+        Thread.sleep(1500)
+        assertFalse(
+            conditional(op, """execute if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:gunpowder"}}]"""),
+            "[$platform] blocked-loot let a creeper drop gunpowder",
+        )
+        op.sendCommand("kill @e[type=minecraft:item,distance=..10]")
+
+        // C26. model-file: a Blockbench "Java Block/Item" export in models/ becomes the item's model. The built pack
+        //      carries the model with its texture copied and re-pointed, and the item gets its own item_model.
         Files.writeString(configFile, configBeforeSmithing)
+        val modelsFile = pack.resolve("models.yml")
+        Files.writeString(modelsFile, "items:\n  ruby_staff:\n    name: \"&cRuby Staff\"\n    material: STICK\n    model-file: staffs/ruby_staff\n")
+        Files.createDirectories(pack.resolve("models/staffs"))
+        Files.writeString(
+            pack.resolve("models/staffs/ruby_staff.json"),
+            """{"credit":"Made with Blockbench","textures":{"0":"Ruby Staff Tex","particle":"Ruby Staff Tex"},""" +
+                """"elements":[{"from":[7,0,7],"to":[9,16,9],"faces":{"north":{"uv":[0,0,2,16],"texture":"#0"}}}],""" +
+                """"display":{"head":{"scale":[1.5,1.5,1.5]}}}""",
+        )
+        writePng(pack.resolve("models/staffs/Ruby Staff Tex.png"), 16, 16, 0xC0102A)
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+        val staffPackFiles = java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(Files.readAllBytes(builtPack))).use { zip ->
+            generateSequence { zip.nextEntry }.associate { it.name to String(zip.readAllBytes(), StandardCharsets.UTF_8) }
+        }
+        assertTrue("assets/livetest/textures/item/models/ruby_staff/ruby_staff_tex.png" in staffPackFiles, "[$platform] The model's texture is not in the pack: ${staffPackFiles.keys}")
+        val staffModel = staffPackFiles["assets/livetest/models/item/ruby_staff.json"].orEmpty()
+        assertTrue(
+            staffModel.contains("\"livetest:item/models/ruby_staff/ruby_staff_tex\"") && staffModel.contains("\"elements\"") && staffModel.contains("\"display\""),
+            "[$platform] The Blockbench model was not put in the pack as expected: $staffModel",
+        )
+        assertTrue("assets/livetest/items/ruby_staff.json" in staffPackFiles, "[$platform] The staff has no item model definition")
+        mark = op.chatCount()
+        op.sendCommand("femitems give FakeOp livetest:ruby_staff")
+        Thread.sleep(700)
+        assertTrue(
+            conditional(op, """execute if items entity @s container.* minecraft:stick[minecraft:item_model="livetest:ruby_staff"]"""),
+            "[$platform] The Ruby Staff did not get its own item_model",
+        )
+        server.sendConsoleCommand("clear FakeOp minecraft:stick")
+        Files.delete(modelsFile)
+
         mark = op.chatCount()
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
@@ -1618,6 +2192,12 @@ class LiveServerFakePlayerIT {
             FakePlayerClient(username = "Soak$round", port = server.port).use { visitor ->
                 visitor.connectAndAwaitSpawn()
                 server.sendConsoleCommand("effect give Soak$round minecraft:resistance infinite 4 true")
+                if (round == 0) {
+                    // Loaded recipes are unlocked in a joining player's recipe book.
+                    val logBeforeUnlockCheck = server.readLog().length
+                    server.sendConsoleCommand("recipe take Soak0 femitems:ruby_sword")
+                    server.awaitLog(Regex("""Took 1 recipe\(s\) from Soak0"""), fromOffset = logBeforeUnlockCheck)
+                }
                 val chat = visitor.chatCount()
                 val sounds = visitor.soundCount()
                 visitor.sendCommand("femjukebox play livelong")

@@ -51,54 +51,57 @@ class ConfigParserTest {
 
     @Test
     fun `bundled default config parses cleanly`() {
-        val stream = checkNotNull(javaClass.classLoader.getResourceAsStream("config.yml")) {
+        val text = checkNotNull(javaClass.classLoader.getResourceAsStream("config.yml")) {
             "Bundled config.yml should be present on test classpath"
-        }
-        val yaml = InputStreamReader(stream, StandardCharsets.UTF_8).use { reader ->
-            YamlConfiguration.loadConfiguration(reader)
-        }
+        }.use { String(it.readAllBytes(), StandardCharsets.UTF_8) }
+        val yaml = YamlConfiguration().apply { loadFromString(text) }
+        // The default is the live server's config: it names the custom: content pack's items.
+        val activeLines = text.lines().filterNot { it.trimStart().startsWith("#") }.joinToString("\n")
+        val customIds = Regex("""custom:[a-z0-9_]+""").findAll(activeLines).map { it.value }.toSet()
+        assertTrue(customIds.isNotEmpty())
 
-        val parsed = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator)
-
-        assertEquals(16, parsed.mobRules.size)
-        assertEquals(8, parsed.recipes.size)
-        // Boss weapon drops need the custom: content pack, so a fresh install must not reference it.
-        assertTrue(parsed.mobRules.flatMap { it.drops }.none { it.customItem != null }, "default config references custom items")
+        // With the content pack installed, everything loads.
+        val full = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator, customItems = customIds.associateWith { Material.DIAMOND_SWORD })
+        assertEquals(emptyList(), full.skipped)
+        assertEquals(28, full.mobRules.size)
         assertEquals(
-            listOf(
-                "soulpiercer_bow",
-                "emberblade",
-                "warlords_axe",
-                "aegis_shield",
-                "prospectors_pick",
-                "cloudstep_boots",
-                "wayfarers_saddle",
-                "heartwood_bow",
-            ),
-            parsed.recipes.map(RecipeDefinition::id),
+            listOf("soulpiercer_bow", "emberblade", "warlords_axe", "aegis_shield", "prospectors_pick", "cloudstep_boots", "wayfarers_saddle"),
+            full.recipes.map(RecipeDefinition::id).take(7),
         )
+        assertEquals(setOf(Material.MUSIC_DISC_PIGSTEP, Material.MUSIC_DISC_WARD, Material.MUSIC_DISC_STAL, Material.MUSIC_DISC_RELIC), full.blockedLoot)
+        assertFalse(full.effectsAffectPlayers, "The default config keeps item effects off players")
+        val warden = full.mobRules.first { it.id == "molten_warden" }
+        assertEquals(0.06, warden.drops.first { it.customItem == "custom:magmaforged_helmet" }.chance)
+        assertEquals(0.12, warden.drops.first { it.customItem == "custom:molten_mace" }.chance)
+        // Platinum takes about as long as boss loot: 3-6 nuggets at 25% (4-7 from the Champion and Hollow Reaper), never a whole ingot.
+        val nuggets = warden.drops.first { it.customItem == "custom:platinum_nugget" }
+        assertEquals(Triple(0.25, 3, 6), Triple(nuggets.chance, nuggets.min, nuggets.max))
+        val reaperNuggets = full.mobRules.first { it.id == "hollow_reaper" }.drops.first { it.customItem == "custom:platinum_nugget" }
+        assertEquals(4 to 7, reaperNuggets.min to reaperNuggets.max)
+        assertTrue(full.mobRules.flatMap { it.drops }.none { it.customItem == "custom:platinum_ingot" })
+        val creeper = full.mobRules.first { it.id == "vanilla_creeper" }
+        assertEquals(EntityType.CREEPER, creeper.type)
+        assertTrue(creeper.drops.none { it.material == Material.MUSIC_DISC_STAL || it.material == Material.MUSIC_DISC_WARD })
 
-        val archer = parsed.mobRules.first { it.id == "archer" }
+        // A fresh install without the pack: the custom: drops and recipes are skipped, the rest still loads.
+        val fresh = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator)
+        assertEquals(28, fresh.mobRules.size)
+        assertTrue(fresh.skipped.isNotEmpty())
+        assertTrue(fresh.mobRules.flatMap { it.drops }.none { it.customItem != null })
+
+        val archer = full.mobRules.first { it.id == "archer" }
         assertEquals(EntityType.SKELETON, archer.type)
         assertEquals("Archer", archer.nameContains)
         assertEquals(8, archer.drops.size)
 
-        val champion = parsed.mobRules.first { it.id == "champion" }
+        val champion = full.mobRules.first { it.id == "champion" }
         assertNull(champion.type)
         assertEquals("Champion", champion.nameContains)
         val trophy = champion.drops.first { it.material == Material.ECHO_SHARD }
         assertEquals("&6&lChampion's Trophy", trophy.name)
 
-        val soulpiercer = parsed.recipes.first { it.id == "soulpiercer_bow" } as ShapedRecipeDefinition
-        assertEquals(Material.BOW, soulpiercer.result.material)
-        assertEquals("&5Soulpiercer Bow", soulpiercer.result.name)
-        assertEquals(listOf("A bow attuned to lost souls."), soulpiercer.result.lore)
-        assertFalse(soulpiercer.result.unbreakable)
-        assertEquals(mapOf(NamespacedKey.minecraft("power") to 2), soulpiercer.result.enchants)
-
-        val saddle = parsed.recipes.first { it.id == "wayfarers_saddle" } as ShapedRecipeDefinition
-        assertEquals(Material.SADDLE, saddle.result.material)
-        assertTrue(saddle.result.enchants.isEmpty())
+        val soulpiercer = full.recipes.first { it.id == "soulpiercer_bow" } as ShapedRecipeDefinition
+        assertEquals("custom:soulpiercer", soulpiercer.result.customItem)
     }
 
     @Test
@@ -264,7 +267,88 @@ class ConfigParserTest {
         val ex = assertThrows<IllegalArgumentException> {
             ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator)
         }
-        assertTrue(ex.message.orEmpty().contains("entity-tag is required"))
+        assertTrue(ex.message.orEmpty().contains("a rule without entity-tag needs a specific entity type"))
+    }
+
+    @Test
+    fun `a rule without entity-tag covers ordinary mobs with farm safeguards on by default`() {
+        val yaml = YamlConfiguration().apply {
+            loadFromString(
+                """
+                mobs:
+                  drowned:
+                    entity: DROWNED
+                    drops:
+                      - { material: NAUTILUS_SHELL, chance: 0.03 }
+                  rabbit:
+                    entity: RABBIT
+                    player-kill-only: false
+                    ignore-spawners: false
+                    min-player-damage: 0
+                    max-per-hour: 5
+                    drops:
+                      - { material: RABBIT_FOOT, chance: 0.10 }
+                  witch:
+                    entity: WITCH
+                    drops:
+                      - { material: POTION, chance: 0.02, potion: swiftness }
+                  tagged:
+                    entity: ZOMBIE
+                    entity-tag: forsaken.grunt
+                    drops:
+                      - { material: IRON_INGOT, chance: 1.0 }
+                """.trimIndent(),
+            )
+        }
+        val rules = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator).mobRules.associateBy(MobRule::id)
+
+        val drowned = rules.getValue("drowned")
+        assertEquals(null, drowned.entityTag)
+        assertEquals(true, drowned.playerKillOnly)
+        assertEquals(true, drowned.ignoreSpawners)
+        assertEquals(0.5, drowned.minPlayerDamage)
+        assertEquals(20, drowned.maxPerHour)
+        // An untagged rule matches any mob of its type, tagged or not.
+        assertTrue(ConfigParser.matchesRule(drowned, EntityType.DROWNED, null, emptySet()))
+
+        val rabbit = rules.getValue("rabbit")
+        assertEquals(listOf(false, false), listOf(rabbit.playerKillOnly, rabbit.ignoreSpawners))
+        assertEquals(0.0, rabbit.minPlayerDamage)
+        assertEquals(5, rabbit.maxPerHour)
+
+        assertEquals("SWIFTNESS", rules.getValue("witch").drops.single().potion)
+
+        // Tagged rules keep their old behaviour: no safeguards unless asked for.
+        val tagged = rules.getValue("tagged")
+        assertEquals(listOf(false, false), listOf(tagged.playerKillOnly, tagged.ignoreSpawners))
+        assertEquals(0.0, tagged.minPlayerDamage)
+        assertEquals(null, tagged.maxPerHour)
+    }
+
+    @Test
+    fun `bad farm safeguard and potion values are errors`() {
+        fun error(rule: String): String {
+            val yaml = YamlConfiguration().apply { loadFromString("mobs:\n  r:\n    entity: ZOMBIE\n$rule") }
+            return assertThrows<IllegalArgumentException> { ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator) }.message.orEmpty()
+        }
+        assertTrue(error("    min-player-damage: 2\n    drops: []\n").contains("min-player-damage must be 0 to 1"))
+        assertTrue(error("    max-per-hour: 0\n    drops: []\n").contains("max-per-hour must be at least 1"))
+        assertTrue(error("    player-kill-only: maybe\n    drops: []\n").contains("player-kill-only must be true or false"))
+        assertTrue(error("    drops:\n      - { material: DIAMOND, potion: swiftness }\n").contains("potion needs a POTION"))
+        assertTrue(error("    drops:\n      - { material: POTION, potion: superspeed }\n").contains("unknown potion 'SUPERSPEED'"))
+    }
+
+    @Test
+    fun `the hourly limiter allows max per player and rule, then frees up after an hour`() {
+        var time = 0L
+        val limiter = HourlyLimiter { time }
+        val player = java.util.UUID.randomUUID()
+        repeat(3) { assertTrue(limiter.tryTake(player, "enderman", 3)) }
+        assertTrue(!limiter.tryTake(player, "enderman", 3))
+        assertTrue(limiter.tryTake(player, "zombie", 3), "other rules count separately")
+        assertTrue(limiter.tryTake(java.util.UUID.randomUUID(), "enderman", 3), "other players count separately")
+        time += 60L * 60 * 1000
+        assertTrue(limiter.tryTake(player, "enderman", 3), "an hour later the old kills no longer count")
     }
 
     @Test
@@ -579,5 +663,31 @@ class ConfigParserTest {
         assertEquals(listOf(16), ConfigParser.splitIntoStacks(16, 16))
         assertEquals(emptyList(), ConfigParser.splitIntoStacks(0, 64))
         assertEquals(listOf(1, 1), ConfigParser.splitIntoStacks(2, 0))
+    }
+
+    @Test
+    fun `blocked-loot lists vanilla items and rejects unknown names`() {
+        val config = YamlConfiguration().apply { loadFromString("blocked-loot: [MUSIC_DISC_STAL, minecraft:music_disc_ward]\n") }
+        assertEquals(setOf(Material.MUSIC_DISC_STAL, Material.MUSIC_DISC_WARD), ConfigParser.parse(config).blockedLoot)
+        assertEquals(emptySet(), ConfigParser.parse(YamlConfiguration()).blockedLoot)
+        val bad = YamlConfiguration().apply { loadFromString("blocked-loot: [MUSIC_DISC_NOPE]\n") }
+        assertContains(assertFailsWith<IllegalArgumentException> { ConfigParser.parse(bad) }.message.orEmpty(), "MUSIC_DISC_NOPE")
+        val notList = YamlConfiguration().apply { loadFromString("blocked-loot: MUSIC_DISC_STAL\n") }
+        assertFailsWith<IllegalArgumentException> { ConfigParser.parse(notList) }
+    }
+
+    @Test
+    fun `item-effects affect-players defaults to off and must be true or false`() {
+        assertFalse(ConfigParser.parse(YamlConfiguration()).effectsAffectPlayers)
+        val on = YamlConfiguration().apply { loadFromString("item-effects:\n  affect-players: true\n") }
+        assertTrue(ConfigParser.parse(on).effectsAffectPlayers)
+        val off = YamlConfiguration().apply { loadFromString("item-effects:\n  affect-players: false\n") }
+        assertFalse(ConfigParser.parse(off).effectsAffectPlayers)
+        val bad = YamlConfiguration().apply { loadFromString("item-effects:\n  affect-players: sometimes\n") }
+        assertContains(assertFailsWith<IllegalArgumentException> { ConfigParser.parse(bad) }.message.orEmpty(), "true or false")
+        // Mobs always get hit effects; players only with the setting on.
+        assertTrue(dev.femitems.plugin.items.effectLands(isPlayer = false, affectPlayers = false))
+        assertFalse(dev.femitems.plugin.items.effectLands(isPlayer = true, affectPlayers = false))
+        assertTrue(dev.femitems.plugin.items.effectLands(isPlayer = true, affectPlayers = true))
     }
 }
