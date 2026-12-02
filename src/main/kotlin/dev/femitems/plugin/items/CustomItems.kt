@@ -154,8 +154,11 @@ data class CustomItemDefinition(
     val material: Material,
     val name: String?,
     val lore: List<String>,
-    /** Texture path inside the pack's `textures/` folder, without `.png` (e.g. `item/platinum_sword`). */
-    val texture: String,
+    /**
+     * Texture path inside the pack's `textures/` folder, without `.png` (e.g. `item/platinum_sword`); null = no
+     * icon of its own, the item keeps its material's vanilla look (which also shows [trim] and [dyeColor]).
+     */
+    val texture: String?,
     /** Parent model: `minecraft:item/handheld` for tools/weapons, `minecraft:item/generated` otherwise. */
     val modelParent: String,
     val maxDurability: Int?,
@@ -182,12 +185,69 @@ data class CustomItemDefinition(
     val armorSlot: ArmorSlot?,
     /** Sound played when it is put on, from its [equipment]'s `sound`/`caption`; null = the material's own. */
     val equipSound: String? = null,
+    /**
+     * `repair-with`: the only item that repairs it in an anvil, a custom item id or `minecraft:<item>`; null = the
+     * material's own repair item (netherite gear: netherite ingots).
+     */
+    val repairWith: String? = null,
+    /** A fixed armour trim (`trim: { pattern: tide, material: lapis }`); it can't be changed at a smithing table. */
+    val trim: TrimSpec? = null,
+    /** Dye colour (RGB) for leather armour, `color: "#7a1212"`. */
+    val dyeColor: Int? = null,
+    /** `glow: true`: the enchantment shimmer without any enchantment. */
+    val glow: Boolean = false,
+    /**
+     * `prior-work: 2`: it comes as if it had been through an anvil this many times, so adding enchantments or
+     * repairing it later costs more levels (anvil prior-work penalty = 2^n - 1).
+     */
+    val priorWork: Int = 0,
+    /** Older plain items that turn into this one (see [ReplacedLook]). */
+    val replaces: List<ReplacedLook> = emptyList(),
+    /**
+     * `model-file:` a Blockbench "Java Block/Item" model inside the pack's `models/` folder, without `.json`
+     * (e.g. `molten_mace`); used instead of a flat [texture] (see [BlockbenchModel]). Null = none.
+     */
+    val modelFile: String? = null,
 ) {
     val id: String get() = "$namespace:$key"
+
+    /** True when the resource pack has a model of its own for this item (so it gets an `item_model`). */
+    val hasOwnModel: Boolean get() = texture != null || modelFile != null
 }
+
+/** An armour trim: [pattern] (e.g. `minecraft:tide`) in [material] (e.g. `minecraft:lapis`). */
+data class TrimSpec(val pattern: NamespacedKey, val material: NamespacedKey)
+
+/**
+ * `replaces:` on an item: a plain (non-custom) item of the same material whose name and lore read exactly like
+ * this (colours ignored) is turned into the custom item, e.g. copies crafted before a recipe result became a
+ * custom item. Lore is required: players can rename items in an anvil but can't write lore.
+ */
+data class ReplacedLook(val name: String, val lore: List<String>)
 
 /** A potion effect a set bonus gives while worn; [level] 1 = level I. */
 data class SetEffect(val effect: NamespacedKey, val level: Int)
+
+/**
+ * `when-hit:` on a set: when a mob or player hits the wearer in melee, [particle] and [sound] always, and with
+ * [chancePercent] a small extra on the attacker: a potion [effect], [fireSeconds] of fire, [damage] (like thorns),
+ * or a harmless [lightning] flash.
+ */
+data class WhenHitEffect(
+    val particle: String? = null,
+    val particleCount: Int = 8,
+    val sound: String? = null,
+    val chancePercent: Double = 100.0,
+    val effect: NamespacedKey? = null,
+    val level: Int = 1,
+    val durationSeconds: Double = 1.0,
+    val fireSeconds: Double = 0.0,
+    val damage: Double = 0.0,
+    val lightning: Boolean = false,
+)
+
+/** `with-weapon:` on a set: extra [attributes] while the full set is worn and one of [items] is held. */
+data class WeaponBonus(val items: List<String>, val attributes: List<AttributeSpec>)
 
 /**
  * An armour set (`sets:` in a content pack): wearing every one of [pieces] (full item ids) gives [effects]
@@ -201,6 +261,14 @@ data class SetBonusDefinition(
     val pieces: List<String>,
     val effects: List<SetEffect>,
     val attributes: List<AttributeSpec>,
+    /** `immune-to:` effects that can't be put on the wearer (and are removed when the set goes on). */
+    val immuneTo: List<NamespacedKey> = emptyList(),
+    /** `immune-to: [freezing]`: powder snow and frost attacks don't freeze the wearer. */
+    val freezeImmune: Boolean = false,
+    val whenHit: WhenHitEffect? = null,
+    /** Health (2 = one heart) given back for every kill. */
+    val healOnKill: Double = 0.0,
+    val weapon: WeaponBonus? = null,
 ) {
     val id: String get() = "$namespace:$key"
 }
@@ -234,6 +302,9 @@ data class ContentPack(
     val sets: List<SetBonusDefinition> = emptyList(),
 ) {
     fun texturePath(texture: String): Path = folder.resolve("textures").resolve("$texture.png")
+
+    /** A `model-file:` model (see [CustomItemDefinition.modelFile]). */
+    fun modelPath(model: String): Path = folder.resolve("models").resolve("$model.json")
 }
 
 /** Thrown for a content-pack problem, naming the file so it can be reported with a line number. */
@@ -250,6 +321,8 @@ class ContentPackLoader(
     private val effectExists: (NamespacedKey) -> Boolean = { true },
     /** A particle name that can be spawned without extra data. */
     private val particleExists: (String) -> Boolean = { true },
+    private val trimPatternExists: (NamespacedKey) -> Boolean = { true },
+    private val trimMaterialExists: (NamespacedKey) -> Boolean = { true },
 ) {
     fun load(): List<ContentPack> {
         if (!Files.isDirectory(contentsFolder)) return emptyList()
@@ -258,10 +331,27 @@ class ContentPackLoader(
         }
         val packs = folders.map(::loadPack)
         validateSets(packs)
+        validateRepairItems(packs)
         // Equip sounds come from the equipment entry, which may live in another pack.
         val sounds = packs.flatMap(ContentPack::equipment).mapNotNull { e -> e.equipSound?.let { e.id to it } }.toMap()
         return packs.map { pack ->
             pack.copy(items = pack.items.map { item -> item.equipment?.let(sounds::get)?.let { item.copy(equipSound = it) } ?: item })
+        }
+    }
+
+    /** A custom `repair-with` item may come from any pack, so it is checked once every pack is loaded. */
+    private fun validateRepairItems(packs: List<ContentPack>) {
+        val ids = packs.flatMap(ContentPack::items).map(CustomItemDefinition::id).toSet()
+        for (pack in packs) {
+            for (item in pack.items) {
+                val repairWith = item.repairWith ?: continue
+                if (!repairWith.startsWith("minecraft:") && repairWith !in ids) {
+                    throw ContentPackException(
+                        pack.folder.resolve("items.yml").toFile(),
+                        "contents/${pack.namespace} items.${item.key}.repair-with: unknown custom item '$repairWith'",
+                    )
+                }
+            }
         }
     }
 
@@ -279,6 +369,9 @@ class ContentPackLoader(
                     slots.put(slot, piece)?.let { other ->
                         throw ContentPackException(file, "$where.pieces: '$other' and '$piece' are both worn on ${slot.configName}, so the set could never be complete")
                     }
+                }
+                for (weapon in set.weapon?.items.orEmpty()) {
+                    if (weapon !in items) throw ContentPackException(file, "$where.with-weapon.item: unknown item '$weapon'")
                 }
             }
         }
@@ -358,8 +451,22 @@ class ContentPackLoader(
         val materialName = section.getString("material").orEmpty()
         val material = Material.matchMaterial(materialName)?.takeIf { !it.name.endsWith("AIR") }
             ?: throw ContentPackException(file, "$where.material: unknown item material '$materialName'")
+        // No texture: the item keeps its material's vanilla icon (and model), e.g. trimmed or dyed armour.
         val texture = section.getString("texture")?.let { checkedTexture(it, "$where.texture", file) }
-            ?: throw ContentPackException(file, "$where.texture is required")
+        // model-file: a Blockbench model replaces the flat icon (and its parent model) completely.
+        val modelFile = section.getString("model-file")?.takeIf(String::isNotBlank)?.let { raw ->
+            try {
+                modelFilePath(raw)
+            } catch (e: IllegalArgumentException) {
+                throw ContentPackException(file, "$where.model-file: ${e.message}")
+            }
+        }
+        if (modelFile != null && texture != null) {
+            throw ContentPackException(file, "$where: use either texture (a flat icon) or model-file (a Blockbench model), not both")
+        }
+        if (modelFile != null && section.contains("model")) {
+            throw ContentPackException(file, "$where: model has no effect with model-file (the Blockbench model is the whole model); remove it")
+        }
         val modelParent = when (val model = section.getString("model")?.trim()?.lowercase(Locale.ROOT)) {
             null, "" -> if (isHandheld(material)) HANDHELD else GENERATED
             "handheld" -> HANDHELD
@@ -411,6 +518,19 @@ class ContentPackLoader(
         if (equipment != null && armorSlot == null) {
             throw ContentPackException(file, "$where: equipment needs an armour material or slot: head|chest|legs|feet")
         }
+        val repairWith = section.getString("repair-with")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.let { raw ->
+            // namespace:id = a custom item; a bare name = a vanilla material, else an item from this pack.
+            // Custom items are checked once every pack is loaded.
+            when {
+                raw.startsWith("minecraft:") -> Material.matchMaterial(raw)?.takeIf { !it.name.endsWith("AIR") }
+                    ?.let { "minecraft:${it.name.lowercase(Locale.ROOT)}" }
+                    ?: throw ContentPackException(file, "$where.repair-with: unknown item '$raw'")
+                ':' in raw -> raw
+                else -> Material.matchMaterial(raw)?.takeIf { !it.name.endsWith("AIR") }
+                    ?.let { "minecraft:${it.name.lowercase(Locale.ROOT)}" }
+                    ?: "$namespace:$raw"
+            }
+        }
         return CustomItemDefinition(
             namespace = namespace,
             key = key,
@@ -433,6 +553,22 @@ class ContentPackLoader(
             soulbound = flag(section, "soulbound", where, file),
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),
+            repairWith = repairWith,
+            trim = section.get("trim")?.let { readTrim(section.getConfigurationSection("trim"), armorSlot, "$where.trim", file) },
+            dyeColor = section.get("color")?.let { raw ->
+                if (!material.name.startsWith("LEATHER_") && material != Material.WOLF_ARMOR) {
+                    throw ContentPackException(file, "$where.color: only leather armour can be dyed")
+                }
+                val hex = raw.toString().trim().removePrefix("#")
+                hex.takeIf { HEX_COLOR.matches(it) }?.toInt(16)
+                    ?: throw ContentPackException(file, "$where.color must be a hex colour like \"#7a1212\"")
+            },
+            glow = flag(section, "glow", where, file),
+            priorWork = optionalInt(section, "prior-work", where, file)?.also {
+                if (it !in 0..5) throw ContentPackException(file, "$where.prior-work must be 0 to 5 (anvil uses)")
+            } ?: 0,
+            replaces = readReplaces(section, where, file),
+            modelFile = modelFile,
             equipment = equipment,
             armorSlot = armorSlot,
         )
@@ -470,8 +606,119 @@ class ContentPackLoader(
                 attributes += spec
             }
         }
-        if (effects.isEmpty() && attributes.isEmpty()) throw ContentPackException(file, "$where needs effects and/or attributes")
-        return SetBonusDefinition(namespace, key, section.getString("name"), pieces, effects, attributes)
+        val immuneTo = ArrayList<NamespacedKey>()
+        var freezeImmune = false
+        section.get("immune-to")?.let { raw ->
+            val names = (raw as? List<*>)?.map { it.toString() } ?: listOf(raw.toString())
+            for (name in names) {
+                if (name.trim().lowercase(Locale.ROOT) in FREEZING_NAMES) {
+                    freezeImmune = true
+                    continue
+                }
+                val effectKey = minecraftKey(name) ?: throw ContentPackException(file, "$where.immune-to: invalid key '$name'")
+                if (!effectExists(effectKey)) throw ContentPackException(file, "$where.immune-to: unknown effect '$name' (or freezing)")
+                if (effects.any { it.effect == effectKey }) throw ContentPackException(file, "$where.immune-to: '$name' is also one of the set's own effects")
+                if (effectKey !in immuneTo) immuneTo += effectKey
+            }
+        }
+        val whenHit = section.get("when-hit")?.let { readWhenHit(section.getConfigurationSection("when-hit"), "$where.when-hit", file) }
+        val healOnKill = section.get("heal-on-kill")?.let { raw ->
+            val amount = number(raw) ?: throw ContentPackException(file, "$where.heal-on-kill must be a number (health, 2 = one heart)")
+            if (amount !in 0.5..10.0) throw ContentPackException(file, "$where.heal-on-kill must be 0.5 to 10 (health, 2 = one heart)")
+            amount
+        } ?: 0.0
+        val weapon = section.get("with-weapon")?.let { readWeaponBonus(section.getConfigurationSection("with-weapon"), namespace, "$where.with-weapon", file) }
+        if (effects.isEmpty() && attributes.isEmpty() && immuneTo.isEmpty() && !freezeImmune && whenHit == null && healOnKill == 0.0 && weapon == null) {
+            throw ContentPackException(file, "$where needs effects, attributes, immune-to, when-hit, heal-on-kill or with-weapon")
+        }
+        return SetBonusDefinition(
+            namespace, key, section.getString("name"), pieces, effects, attributes,
+            immuneTo = immuneTo, freezeImmune = freezeImmune, whenHit = whenHit, healOnKill = healOnKill, weapon = weapon,
+        )
+    }
+
+    /** `with-weapon: { item: custom:frost_axe, attributes: { attack_damage: 1 } }` (`item` may be a list). */
+    private fun readWeaponBonus(section: ConfigurationSection?, namespace: String, where: String, file: File): WeaponBonus {
+        if (section == null) throw ContentPackException(file, "$where must be a section, e.g. { item: custom:frost_axe, attributes: { attack_damage: 1 } }")
+        for (option in section.getKeys(false)) {
+            if (option != "item" && option != "attributes") throw ContentPackException(file, "$where.$option: unknown option (options: item, attributes)")
+        }
+        val raw = section.get("item") ?: throw ContentPackException(file, "$where.item is required (a custom item id)")
+        val items = ((raw as? List<*>)?.map { it.toString() } ?: listOf(raw.toString())).map { name ->
+            val id = name.trim().lowercase(Locale.ROOT)
+            if (':' in id) id else "$namespace:$id"
+        }.distinct()
+        if (items.isEmpty()) throw ContentPackException(file, "$where.item is required (a custom item id)")
+        val attributes = ArrayList<AttributeSpec>()
+        section.getConfigurationSection("attributes")?.let { attrSection ->
+            for (name in attrSection.getKeys(false)) {
+                val attributeKey = minecraftKey(name) ?: throw ContentPackException(file, "$where.attributes.$name: invalid key")
+                if (!attributeExists(attributeKey)) throw ContentPackException(file, "$where.attributes.$name: unknown attribute")
+                val spec = readAttribute(attrSection, name, attributeKey, "$where.attributes.$name", file)
+                if (spec.slot != null) throw ContentPackException(file, "$where.attributes.$name.slot: a set bonus has no slot; leave it out")
+                attributes += spec
+            }
+        }
+        if (attributes.isEmpty()) throw ContentPackException(file, "$where.attributes is required, e.g. { attack_damage: 1 }")
+        return WeaponBonus(items, attributes)
+    }
+
+    private fun readWhenHit(section: ConfigurationSection?, where: String, file: File): WhenHitEffect {
+        if (section == null) throw ContentPackException(file, "$where must be a section (options: ${WHEN_HIT_OPTIONS.joinToString(", ")})")
+        for (option in section.getKeys(false)) {
+            if (option !in WHEN_HIT_OPTIONS) throw ContentPackException(file, "$where.$option: unknown option (options: ${WHEN_HIT_OPTIONS.joinToString(", ")})")
+        }
+        fun ranged(path: String, default: Double, range: ClosedFloatingPointRange<Double>): Double {
+            val value = section.get(path) ?: return default
+            val number = number(value) ?: throw ContentPackException(file, "$where.$path must be a number")
+            if (number !in range) throw ContentPackException(file, "$where.$path must be ${fmt(range.start)} to ${fmt(range.endInclusive)}")
+            return number
+        }
+        val particle = section.getString("particle")?.trim()?.uppercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
+            if (!particleExists(it)) throw ContentPackException(file, "$where.particle: unknown particle '$it' (or one that needs extra data, like DUST)")
+        }
+        val sound = section.getString("sound")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
+            if (NamespacedKey.fromString(it) == null) throw ContentPackException(file, "$where.sound: invalid sound '$it'")
+        }
+        val effect = section.getString("effect")?.let { name ->
+            val key = minecraftKey(name) ?: throw ContentPackException(file, "$where.effect: invalid key '$name'")
+            if (!effectExists(key)) throw ContentPackException(file, "$where.effect: unknown effect '$name'")
+            key
+        }
+        return WhenHitEffect(
+            particle = particle,
+            particleCount = ranged("particles", 8.0, 1.0..50.0).toInt(),
+            sound = sound,
+            chancePercent = ranged("chance", 100.0, 0.0..100.0),
+            effect = effect,
+            level = ranged("level", 1.0, 1.0..3.0).toInt(),
+            durationSeconds = ranged("duration", 1.0, 0.05..10.0),
+            fireSeconds = ranged("fire", 0.0, 0.0..8.0),
+            damage = ranged("damage", 0.0, 0.0..4.0),
+            lightning = flag(section, "lightning", where, file),
+        )
+    }
+
+    /** `replaces: [{ name: "Soulpiercer Bow", lore: ["A bow attuned to lost souls."] }]`. */
+    private fun readReplaces(section: ConfigurationSection, where: String, file: File): List<ReplacedLook> {
+        val raw = section.get("replaces") ?: return emptyList()
+        val entries = raw as? List<*> ?: throw ContentPackException(file, "$where.replaces must be a list of { name, lore }")
+        return entries.mapIndexed { index, entry ->
+            val map = entry as? Map<*, *> ?: throw ContentPackException(file, "$where.replaces[$index] must be { name: ..., lore: [...] }")
+            for (option in map.keys) {
+                if (option != "name" && option != "lore") throw ContentPackException(file, "$where.replaces[$index].$option: unknown option (options: name, lore)")
+            }
+            val name = map["name"]?.toString()?.takeIf(String::isNotBlank)
+                ?: throw ContentPackException(file, "$where.replaces[$index].name is required")
+            val lore = when (val l = map["lore"]) {
+                is List<*> -> l.map { it.toString() }
+                null -> emptyList()
+                else -> listOf(l.toString())
+            }
+            // Without lore an anvil rename would be enough to forge the custom item.
+            if (lore.isEmpty()) throw ContentPackException(file, "$where.replaces[$index].lore is required (anyone can rename an item, but not write lore)")
+            ReplacedLook(name, lore)
+        }
     }
 
     private fun readAbility(section: ConfigurationSection?, where: String, file: File): ItemAbility {
@@ -544,6 +791,25 @@ class ContentPackLoader(
         }
     }
 
+    /** `trim: { pattern: tide, material: lapis }`, for armour only. */
+    private fun readTrim(section: ConfigurationSection?, armorSlot: ArmorSlot?, where: String, file: File): TrimSpec {
+        if (section == null) throw ContentPackException(file, "$where must be a section, e.g. { pattern: tide, material: lapis }")
+        if (armorSlot == null) throw ContentPackException(file, "$where: only armour can have a trim")
+        for (option in section.getKeys(false)) {
+            if (option != "pattern" && option != "material") throw ContentPackException(file, "$where.$option: unknown option (options: pattern, material)")
+        }
+        fun key(option: String): NamespacedKey {
+            val raw = section.getString(option)?.trim()?.takeIf(String::isNotEmpty)
+                ?: throw ContentPackException(file, "$where.$option is required")
+            return minecraftKey(raw) ?: throw ContentPackException(file, "$where.$option: invalid key '$raw'")
+        }
+        val pattern = key("pattern")
+        if (!trimPatternExists(pattern)) throw ContentPackException(file, "$where.pattern: unknown trim pattern '$pattern'")
+        val material = key("material")
+        if (!trimMaterialExists(material)) throw ContentPackException(file, "$where.material: unknown trim material '$material'")
+        return TrimSpec(pattern, material)
+    }
+
     private fun flag(section: ConfigurationSection, path: String, where: String, file: File): Boolean {
         val value = section.get(path) ?: return false
         return value as? Boolean ?: throw ContentPackException(file, "$where.$path must be true or false")
@@ -588,8 +854,19 @@ class ContentPackLoader(
         val file = pack.folder.resolve("items.yml").toFile()
         val equipmentIds = pack.equipment.map(EquipmentDefinition::id).toSet()
         for (item in pack.items) {
-            if (!Files.isRegularFile(pack.texturePath(item.texture))) {
+            if (item.texture != null && !Files.isRegularFile(pack.texturePath(item.texture))) {
                 throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: texture file textures/${item.texture}.png not found")
+            }
+            if (item.modelFile != null) {
+                if (!Files.isRegularFile(pack.modelPath(item.modelFile))) {
+                    throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: model file models/${item.modelFile}.json not found")
+                }
+                // Reads the model and finds its textures now, so a broken export fails the load, not the pack build.
+                try {
+                    BlockbenchModel.convert(pack, item)
+                } catch (e: IllegalArgumentException) {
+                    throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: ${e.message}")
+                }
             }
             val equipment = item.equipment
             if (equipment != null && equipment.startsWith("${pack.namespace}:") && equipment !in equipmentIds) {
@@ -649,8 +926,11 @@ class ContentPackLoader(
         /** Every option an item section may have; anything else is a typo and is reported. */
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
-            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "announce", "hide-attributes",
+            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "announce", "hide-attributes", "repair-with",
+            "trim", "color", "glow", "prior-work", "replaces", "model-file",
         ) + ItemStat.entries.map(ItemStat::configName)
+        private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
+        private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")
         private val ABILITY_OPTIONS = listOf("type", "cooldown", "cooldown-message")
         private val ON_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "heal")
         private val OPTION_HINTS = mapOf(
@@ -662,7 +942,12 @@ class ContentPackLoader(
             "stack-size" to "max-stack-size", "max_stack_size" to "max-stack-size",
             "enchantments" to "enchants", "attribute" to "attributes", "display-name" to "name",
             "onhit" to "on-hit", "on_hit" to "on-hit", "soul-bound" to "soulbound", "soulbind" to "soulbound",
+            "repair" to "repair-with", "repair_with" to "repair-with", "repair-item" to "repair-with",
+            "prior_work" to "prior-work", "repair-cost" to "prior-work", "anvil-uses" to "prior-work",
+            "colour" to "color", "dye" to "color", "glint" to "glow", "enchant-glow" to "glow", "armor-trim" to "trim",
             "hide_attributes" to "hide-attributes", "hide-stats" to "hide-attributes", "hide-tooltip" to "hide-attributes",
+            "model_file" to "model-file", "modelfile" to "model-file", "blockbench" to "model-file", "bbmodel" to "model-file",
+            "3d-model" to "model-file", "model-json" to "model-file",
         )
         private val ATTRIBUTE_OPTIONS = setOf("amount", "operation", "slot")
         private val EQUIPMENT_OPTIONS = listOf("layer-1", "layer-2", "sound", "caption")
@@ -673,9 +958,10 @@ class ContentPackLoader(
             "elytra" to "elytra", "copper" to "copper", "generic" to "generic",
         )
         private val SOUND_KEY = Regex("([a-z0-9_.-]+:)?[a-z0-9_./-]+")
-        private val SET_OPTIONS = listOf("name", "pieces", "effects", "attributes")
+        private val HEX_COLOR = Regex("[0-9a-fA-F]{6}")
+        private val SET_OPTIONS = listOf("name", "pieces", "effects", "attributes", "immune-to", "when-hit", "heal-on-kill", "with-weapon")
         /** Vanilla equipment slot group names (`EquipmentSlotGroup.getByName`). */
-        val SLOT_GROUPS = listOf("mainhand", "offhand", "hand", "head", "chest", "legs", "feet", "armor", "body", "any")
+        val SLOT_GROUPS = listOf("mainhand", "offhand", "hand", "head", "chest", "legs", "feet", "armor", "body", "saddle", "any")
         private val HANDHELD_SUFFIXES = listOf("_SWORD", "_AXE", "_PICKAXE", "_SHOVEL", "_HOE", "_SPEAR")
 
         fun isHandheld(material: Material): Boolean =
@@ -688,6 +974,17 @@ class ContentPackLoader(
             require(TEXTURE.matches(path) && path.split('/').none { it == ".." || it.isEmpty() }) {
                 "invalid texture path '$raw'"
             }
+            return path
+        }
+
+        /** Normalises `models/mace.json` / `weapons\mace` to `mace` / `weapons/mace` (inside `models/`). */
+        fun modelFilePath(raw: String): String {
+            var path = raw.trim().replace('\\', '/').trim('/')
+            if (path.lowercase(Locale.ROOT).endsWith(".bbmodel")) {
+                throw IllegalArgumentException("'$raw' is a Blockbench project; export it with File > Export > Export Java Block/Item Model and use that .json")
+            }
+            path = path.removeSuffix(".json").removeSuffix(".JSON").removePrefix("models/")
+            require(path.isNotEmpty() && path.split('/').none { it == ".." || it.isEmpty() }) { "invalid model path '$raw'" }
             return path
         }
 

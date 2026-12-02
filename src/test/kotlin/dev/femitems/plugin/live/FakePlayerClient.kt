@@ -313,8 +313,9 @@ class FakePlayerClient(
                     is ClientboundContainerSetContentPacket -> {
                         containerStateIds[packet.containerId] = packet.stateId
                         // A full resync (e.g. after a click the server corrected) carries every slot at once.
+                        // Empty slots count too: "this slot is now empty" is how a resync clears a stale result.
                         packet.items.forEachIndexed { index, item ->
-                            if (item != null && item.amount > 0) slotUpdates.add(SlotUpdate(packet.containerId, index, item))
+                            slotUpdates.add(SlotUpdate(packet.containerId, index, item?.takeIf { it.amount > 0 }))
                         }
                         for (item in packet.items) {
                             if (item != null && item.amount > 0) {
@@ -460,6 +461,14 @@ class FakePlayerClient(
     }
 
     /**
+     * Types [name] into an open anvil's name box. A real client fills it with the item's current name as soon as an
+     * item goes in; without it vanilla reads the box as empty and offers to remove the custom name.
+     */
+    fun typeAnvilName(name: String) {
+        send(org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.inventory.ServerboundRenameItemPacket(name))
+    }
+
+    /**
      * Mines the block at [x], [y], [z] as a player would: start digging, hold for [hold], finish.
      * Survival needs enough time (or Haste) for the block's hardness; creative breaks instantly.
      */
@@ -511,6 +520,12 @@ class FakePlayerClient(
         awaitEvent(ownHealth, description, sinceIndex, timeout, predicate)
 
     fun effectCount(): Int = ownEffects.count()
+
+    /** Effects given to this player since [index], as `TYPE:amplifier`. */
+    fun effectsSince(index: Int): List<String> = ownEffects.snapshotSince(index)
+
+    /** This player's own network entity id (what other players attack). */
+    fun entityId(): Int = ownEntityId.get()
 
     fun awaitEffect(description: String, sinceIndex: Int = 0, timeout: Duration = Duration.ofSeconds(15), predicate: (String) -> Boolean): String =
         awaitEvent(ownEffects, description, sinceIndex, timeout, predicate)

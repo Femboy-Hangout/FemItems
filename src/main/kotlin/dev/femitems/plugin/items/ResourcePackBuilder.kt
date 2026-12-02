@@ -22,6 +22,8 @@ class BuiltResourcePack(val bytes: ByteArray) {
  * - `assets/<ns>/items/<id>.json`      item model definition (what the `item_model` component points at)
  * - `assets/<ns>/models/item/<id>.json` flat 2D model using the item's texture
  * - `assets/<ns>/textures/item/...`    item textures (kept under `item/` so they land in the item atlas)
+ * - for `model-file:` items, the Blockbench model itself as `models/item/<id>.json`, and its textures under
+ *   `textures/item/models/<id>/` (see [BlockbenchModel])
  * - `assets/<ns>/equipment/<name>.json` + `textures/entity/equipment/humanoid[_leggings]/<name>.png`
  *   for worn armour.
  *
@@ -44,6 +46,16 @@ object ResourcePackBuilder {
         for (pack in packs) {
             val ns = pack.namespace
             for (item in pack.items) {
+                if (item.modelFile != null) {
+                    // A Blockbench model: used as the item's model, with its textures copied next to it.
+                    val model = BlockbenchModel.convert(pack, item)
+                    files["assets/$ns/items/${item.key}.json"] =
+                        json("""{"model":{"type":"minecraft:model","model":${quote("$ns:item/${item.key}")}}}""")
+                    files["assets/$ns/models/item/${item.key}.json"] = model.json
+                    files.putAll(model.files)
+                    continue
+                }
+                if (item.texture == null) continue // keeps its vanilla icon
                 val textureRef = "$ns:${itemTexturePath(item.texture)}"
                 files["assets/$ns/items/${item.key}.json"] =
                     json("""{"model":{"type":"minecraft:model","model":${quote("$ns:item/${item.key}")}}}""")

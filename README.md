@@ -132,15 +132,42 @@ items:
 
 It also chooses the slot: `mainhand`, `offhand`, `hand`, `head`, `chest`, `legs`, `feet`, `armor`, `body` or `any`. Changing stats or attributes doesn't touch the resource pack, so there's nothing to re-upload. Run `/femitems reload`; items people already have update too (see below).
 
-Other item options: `unbreakable: true`, `max-stack-size: 1-99` (not with durability), `slot: head|chest|legs|feet` for wearables that are not armour, and `category: <name>` to group the item in `/femitems gui`. Without `category`, items are sorted into Weapons, Tools, Armor or Other by their material. A misspelt option (for example `damage:` instead of `attack-damage:`) is reported on reload with a suggestion, rather than silently ignored.
+Other item options: `unbreakable: true`, `max-stack-size: 1-99` (not with durability), `slot: head|chest|legs|feet` for wearables that are not armour, and `category: <name>` to group the item in `/femitems gui`. Without `category`, items are sorted into Weapons, Tools, Armor or Other by their material. Weapons and Tools always have a menu entry, even when every item has a category of its own. The main menu has a gray glass border. Inside a category, each armour set is one glowing icon (named after the set, with its bonus) listed before the other items, which start on the next row. The set lives in the category that holds its pieces and something else, such as a `Boss Loot` category with the boss armour sets and their weapons. Sets with a category to themselves are listed under one Armor Sets entry. Clicking a set opens its own page, laid out like someone wearing it: helmet, chestplate, leggings and boots in a column, the set's `with-weapon` item beside the chestplate (when it's in the same category; it isn't listed again in the category), the bonus on the right and, for `femitems.give` holders, a Take the whole set button. A misspelt option (for example `damage:` instead of `attack-damage:`) is reported on reload with a suggestion, rather than silently ignored.
 
 **Names and lore** take `&` colour codes or [MiniMessage](https://docs.advntr.dev/minimessage/format.html) (`'<gradient:#c77dff:#48cae4><bold>Cosmic Sword</bold></gradient>'`); a line with a MiniMessage tag is read as MiniMessage.
 
-**Items people already have stay up to date.** After you change an item in `items.yml`, copies players already own get the new stats, name, lore and ability on join, after `/femitems reload`, when held, picked up, or when they close a chest. Each copy keeps its own enchantments, wear, anvil cost, armour trim, anvil rename, and other plugins' data.
+**Items people already have stay up to date.** After you change an item in `items.yml`, copies players already own get the new stats, name, lore and ability on join, after `/femitems reload`, when held, picked up, or when they close a chest. That includes worn armour, the off hand, the ender chest, and shulker boxes and bundles in them. Copies stored in a chest, barrel, shulker box, minecart or other container update when it's opened. Nobody has to swap or re-craft anything. Each copy keeps its own enchantments, wear, anvil cost, armour trim, anvil rename, and other plugins' data.
 
 **Soulbound and announcements.** `soulbound: true` keeps the item on death instead of dropping it. `announce: true` tells the whole server when a mob drops it (text: `rare-drop` in `messages.yml`; hover the item name to see it), and plays a toast sound for the killer.
 
 **Hiding the attribute lines.** `hide-attributes: true` hides Minecraft's own "When on Body / When in Main Hand" lines (armour, max health in half-hearts, step height...) for an item whose lore already explains its stats in plain words, so the tooltip doesn't say the same thing twice in different units. The stats still apply.
+
+**Repair item.** `repair-with: custom:platinum_ingot` (a custom item; a bare name like `platinum_ingot` means one from the same pack) or a material such as `iron_ingot` makes that the only item that repairs it in an anvil. It works like a vanilla repair: each one restores a quarter of the durability and costs a level, and only as many as needed are used up. The material's own repair item no longer works, so Platinum gear (netherite underneath) can't be repaired with netherite ingots. A custom item also can't be repaired by combining it with a different item of the same material (a Reinforced helmet with a plain netherite helmet); two copies of the same custom item still combine.
+
+**3D models from Blockbench.** Instead of a flat `texture:`, an item can use a 3D model made in [Blockbench](https://www.blockbench.net/). Export it with *File > Export > Export Java Block/Item Model* (the `.json`, not the `.bbmodel` project file), put the `.json` and its texture PNGs in the content pack's `models/` folder (subfolders are fine), and point the item at it:
+
+```yaml
+items:
+  molten_staff:
+    name: "Molten Staff"
+    material: STICK
+    model-file: staffs/molten_staff    # contents/<namespace>/models/staffs/molten_staff.json
+```
+
+FemItems puts the model in the resource pack as that item's model and copies its textures next to it. It doesn't matter where Blockbench thought the PNGs were saved: each texture is looked up by name next to the model, in `models/` and in `textures/`, and the model is pointed at the copy. Animated textures bring their `.png.mcmeta` along. Everything else in the export is kept, including the display settings for how it's held, shown in the inventory and worn on the head. Vanilla textures (`block/stone`, `minecraft:block/stone`) can be used too. `model-file` replaces `texture` and `model` (use one or the other). A missing model, a texture it can't find, or a `.bbmodel` project instead of an export is reported on load.
+
+Worn armour can't be 3D: Minecraft only draws flat armour layers on the body. A hat or mask can be, though: an item that isn't armour (like `STICK` or `PAPER`) with `slot: head` is drawn on the head using the model's `head` display settings.
+
+**Vanilla look, trims, dye and glow.** Leave out `texture:` and the item keeps its material's vanilla icon and model (nothing is added to the resource pack). Armour can then show a fixed trim, `trim: { pattern: tide, material: lapis }`, on the icon and when worn. The trim can't be changed at a smithing table. Leather armour can be dyed with `color: "#7a1212"`, and `glow: true` gives the enchantment shimmer without an enchantment.
+
+**Replacing old plain copies.** `replaces:` turns plain (non-custom) items of the same material into this custom item, for example Crafted Gear crafted before its recipe result became a custom item. They match when their name and lore read exactly like one of the listed looks (colours don't matter). Lore is required, so an anvil rename alone can't forge one. The new copy keeps its amount, wear, anvil cost and the higher level of each enchantment. It happens at the same moments as the update of out-of-date items (join, reload, holding it, picking it up, closing an inventory):
+
+```yaml
+    replaces:
+      - { name: "&5Soulpiercer Bow", lore: ["A bow attuned to lost souls."] }
+```
+
+**Prior work.** `prior-work: 2` makes the item come as if it had been through an anvil twice (repair cost 3), so adding enchantments or repairing it later costs more levels. Useful for crafted gear that already comes enchanted, so it doesn't become a cheap shortcut to maxed gear. 0 to 5.
 
 **Armour set bonuses.** A `sets:` section (in any content pack yml) gives a bonus while a player wears every piece of a set. It turns on and off by itself as pieces go on and come off, and the player sees `set-bonus-on` / `set-bonus-off` from `messages.yml` in the action bar:
 
@@ -156,6 +183,30 @@ sets:
 ```
 
 Pieces must be armour, one per slot (at least 2), from this pack (`helmet_id`) or another (`namespace:id`). Effects are infinite and hidden (no particles); milk or a totem can't remove them while the set is worn, and a stronger potion of the same type is never taken away. A player can have one set bonus at a time; the first matching set wins. The number of players with an active bonus shows in `/femitems stats`.
+
+A set can also give these (any mix; the boss armour sets use them):
+
+```yaml
+    immune-to: [poison, freezing]   # these effects never land (and are removed when the set goes on);
+                                    # freezing = powder snow and frost attacks can't freeze or hurt the wearer
+    when-hit:                       # when a mob or player hits the wearer in melee, to the attacker:
+      chance: 20                    #   how often the extra below happens (percent, default 100)
+      effect: slowness              #   a potion effect (level max 3, duration max 10 s)
+      level: 1
+      duration: 2
+      fire: 3                       #   seconds of fire (max 8)
+      damage: 2                     #   thorns-like damage (max 4)
+      lightning: false              #   a harmless lightning flash (loud: heard far away)
+      particle: snowflake           #   particle and sound always play
+      particles: 10
+      sound: item.firecharge.use
+    heal-on-kill: 2                 # health back for every kill (2 = one heart, max 10)
+    with-weapon:                    # extra attributes while the full set is worn and this item is held
+      item: custom:frost_axe        #   one id or a list
+      attributes: { attack_damage: 1 }
+```
+
+The `/femitems gui` set row describes all of these in plain words. Players with a weapon bonus or freezing immunity are counted as `set_extras` in `/femitems stats`.
 
 **On-hit effects.** `on-hit:` adds a light touch to every fully charged melee hit (spam-clicking adds nothing): `particle` (any particle without extra data), `particles` (count), `sound`, and with `chance` (percent) a small extra: `effect` on the target (`level` max 5, `duration` max 10 s), `fire` seconds, or `heal` for the attacker (max 4). The limits keep it a style touch rather than a big boost.
 
@@ -322,7 +373,31 @@ Place a Custom Jukebox item, then right-click it while holding a mapped disc (or
 
 ## Mob drop configuration
 
-Each `mobs` entry has an `entity` (Bukkit entity type, or `ANY`), a required `entity-tag` scoreboard tag, optional `name-contains` (case-insensitive substring of the mob's custom name), and a list of `drops`. Every rule requires its unique tag, so renaming an ordinary mob cannot trigger custom drops. Add the same tag to each special mob with the summon command's `Tags` field. For example, a champion uses `entity: ANY`, `entity-tag: "forsaken.champion"`, and `name-contains: "Champion"`, while its summon NBT includes `Tags:["forsaken.champion"]`. Drops are added to vanilla drops. Each drop supports `material`, `min`, `max`, `chance` (0.0 through 1.0), and optional `name` (with `&` color codes). Numbers may be quoted (`chance: "0.05"`); non-numeric values are reported as config errors. Counts above an item's max stack size (for example 100 arrows) drop as several valid stacks.
+Each `mobs` entry has an `entity` (Bukkit entity type, or `ANY`), an `entity-tag` scoreboard tag, optional `name-contains` (case-insensitive substring of the mob's custom name), and a list of `drops`. A rule with a tag only matches mobs carrying that tag, so renaming an ordinary mob cannot trigger custom drops. Add the same tag to each special mob with the summon command's `Tags` field. For example, a champion uses `entity: ANY`, `entity-tag: "forsaken.champion"`, and `name-contains: "Champion"`, while its summon NBT includes `Tags:["forsaken.champion"]`. Drops are added to vanilla drops. Each drop supports `material`, `min`, `max`, `chance` (0.0 through 1.0), and optional `name` (with `&` color codes). Numbers may be quoted (`chance: "0.05"`); non-numeric values are reported as config errors. Counts above an item's max stack size (for example 100 arrows) drop as several valid stacks.
+
+**Drops for ordinary mobs.** Leave out `entity-tag` (and name a specific `entity`, not `ANY`) for extra drops from ordinary mobs, such as a nautilus shell from drowned. Such a rule only applies when no tagged rule matched the mob, so FemMobs mobs keep their own drops. Farm safeguards are on by default for these rules, and each can be set per rule:
+
+- `player-kill-only: true`: only mobs a player killed.
+- `ignore-spawners: true`: not mobs from spawners or trial spawners.
+- `min-player-damage: 0.5`: players must have dealt at least half the mob's max health themselves (melee or their projectiles). Fall, void and cramming farms that leave the player only the last hit get nothing.
+- `max-per-hour: 20`: at most 20 kills per player per hour give this rule's drops.
+
+These safeguards only gate the rule's extra drops: the mob's vanilla drops (Looting's extra included) and XP are never touched.
+
+Tagged rules can use the same options; they are off for them unless set. Potions and tipped arrows take `potion: swiftness` (a potion type). `/femitems debug` names the safeguard that stopped a drop.
+
+**Taking items out of vanilla loot.** The top-level `blocked-loot` list removes vanilla items from vanilla loot: a creeper killed by a skeleton, structure chests (and chest minecarts) when first opened, and brushing suspicious sand or gravel. Drops from `mobs` rules are not affected, and other mobs' drops are left alone, so an item a mob picked up is never deleted. For example, to keep the discs the jukebox's resource pack turns into custom discs out of loot:
+
+```yaml
+blocked-loot: [MUSIC_DISC_PIGSTEP, MUSIC_DISC_WARD, MUSIC_DISC_STAL, MUSIC_DISC_RELIC]
+```
+
+**Item effects in PvP.** `item-effects.affect-players` (default `false`) decides whether the extra effects from custom weapons (`on-hit`: a potion effect or fire on the target) and armour sets (`when-hit`: a potion effect, fire or shock damage on the attacker) also land on players. When it's off, a player only sees the particles and hears the sound, so PvP stays vanilla; mobs always get the effects. Heal on hit and `heal-on-kill` heal the wearer either way.
+
+```yaml
+item-effects:
+  affect-players: false
+```
 
 Drops can also carry fixed enchantments with `enchants`, in the same format recipe results use. Levels above the vanilla maximum are allowed. On an `ENCHANTED_BOOK` they're stored in the book, and on a custom `item` they're added to its own enchantments:
 
@@ -339,7 +414,7 @@ mobs:
 
 Unknown enchantments and levels below 1 are reported on reload. `enchants` and `random-enchantment` (one random enchantment on a book) can't be combined on the same drop.
 
-The default config has 16 mob rules: the five loot tables from the supplied archive, plus the FemMobs bosses (Molten Warden, Cosmic Wraith, Hollow Reaper, Frost Jarl, Storm Ronin, Venom Stalker, Champion) and their minions. The bosses' custom weapon drops are commented out there, because they need the `custom:` content pack: with it installed, remove the `# ` in front of each `- { item: custom:...` line. A drop or recipe that names a custom item that isn't loaded (its content pack is missing, or the item was removed or commented out) is skipped: the console names it, the reloading admin is told how many were skipped (hover for the list), and everything else in `config.yml` still loads. The Platinum Set recipes are included but commented out the same way. The supplied archive's five loot tables are the first five. The assumed entity mappings are Skeleton/Archer and Zombie/Grunt; Champion, Dreadbound, and Ravager use `ANY` plus their custom-name substring because their base entity types were not specified. Change these matches to fit the arena's actual mobs. The archive did not specify those mappings.
+The default config is the Femboy Hangout server's own (since 2.25.0): 28 mob rules (the five loot tables from the supplied archive, the FemMobs bosses (Molten Warden, Cosmic Wraith, Hollow Reaper, Frost Jarl, Storm Ronin, Venom Stalker, Champion) and their minions, and extra drops for ordinary mobs), the Crafted Gear, Platinum and armour-set recipes, and `blocked-loot`. Its boss weapons (12%), boss armour (6% per piece) and platinum drops and all of its recipes use the `custom:` content pack, so a fresh install without that pack loads the mob rules' other drops and no recipes. A drop or recipe that names a custom item that isn't loaded (its content pack is missing, or the item was removed or commented out) is skipped: the console names it, the reloading admin is told how many were skipped (hover for the list), and everything else in `config.yml` still loads. The supplied archive's five loot tables are the first five. The assumed entity mappings are Skeleton/Archer and Zombie/Grunt; Champion, Dreadbound, and Ravager use `ANY` plus their custom-name substring because their base entity types were not specified. Change these matches to fit the arena's actual mobs. The archive did not specify those mappings.
 
 If a drop does not fire, use `/femitems debug` to toggle mob-death diagnostics, kill one affected mob, then check the server console for its actual entity type, custom name, and matching rule IDs. Run `/femitems debug` again to turn diagnostics off. Check that the summon command includes the rule's configured scoreboard tag. Reload config with `/femitems reload`.
 
@@ -414,4 +489,4 @@ For a shapeless recipe, use `type: shapeless` and make `ingredients` a list of m
 
 Recipe IDs should be unique and use lowercase letters, digits, underscores, or hyphens. Ingredients and results currently use vanilla Bukkit materials; custom plugin items are not implemented.
 
-FemItems automatically unlocks its configured recipes in each player's recipe book when they join. Players already online see new or reloaded recipes unlocked immediately.
+FemItems automatically unlocks its configured recipes in each player's recipe book when they join. Players already online see new or reloaded recipes unlocked immediately. When a recipe is renamed or removed, vanilla drops it from each player's recipe book the next time they join; FemItems hides the console error vanilla prints for that ("Tried to load unrecognized recipe ... femitems:..."), since nothing is wrong.

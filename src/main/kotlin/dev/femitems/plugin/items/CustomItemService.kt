@@ -14,6 +14,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Keyed
+import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.attribute.AttributeModifier
 import org.bukkit.entity.Player
@@ -24,6 +25,8 @@ import org.bukkit.event.inventory.FurnaceSmeltEvent
 import org.bukkit.event.inventory.PrepareItemCraftEvent
 import org.bukkit.event.inventory.PrepareSmithingEvent
 import org.bukkit.inventory.RecipeChoice
+import org.bukkit.inventory.ShapedRecipe
+import org.bukkit.inventory.ShapelessRecipe
 import org.bukkit.inventory.SmithingTransformRecipe
 import org.bukkit.inventory.SmithingTrimRecipe
 import org.bukkit.event.player.PlayerJoinEvent
@@ -31,6 +34,9 @@ import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.EquipmentSlotGroup
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ArmorMeta
+import org.bukkit.inventory.meta.LeatherArmorMeta
+import org.bukkit.inventory.meta.trim.ArmorTrim
+import org.bukkit.Color
 import org.bukkit.inventory.meta.Damageable
 import org.bukkit.inventory.meta.Repairable
 import org.bukkit.inventory.meta.EnchantmentStorageMeta
@@ -54,6 +60,14 @@ class LoadedItems(
 
     /** Armour set bonuses from every content pack. */
     val sets: List<SetBonusDefinition> = packs.flatMap(ContentPack::sets)
+
+    /** `replaces:` looks, by material: the plain-text name and lore lines -> the custom item id they become. */
+    val replacements: Map<Material, Map<List<String>, String>> = definitions.values
+        .filter { it.replaces.isNotEmpty() }
+        .groupBy(CustomItemDefinition::material)
+        .mapValues { (_, items) ->
+            items.flatMap { item -> item.replaces.map { look -> CustomItemService.plainLook(look) to item.id } }.toMap()
+        }
 
     companion object {
         val EMPTY = LoadedItems(emptyList(), emptyMap(), emptyMap(), null, ResourcePackSettings())
@@ -90,7 +104,11 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
 
     /** Loads content packs and builds item stacks plus the resource pack. Throws [ContentPackException]. */
     fun load(settings: ResourcePackSettings): LoadedItems {
-        val packs = ContentPackLoader(contentsFolder, ::enchantmentExists, ::attributeExists, ::effectExists, ::particleExists).load()
+        val packs = ContentPackLoader(
+            contentsFolder, ::enchantmentExists, ::attributeExists, ::effectExists, ::particleExists,
+            trimPatternExists = { RegistryAccess.registryAccess().getRegistry(RegistryKey.TRIM_PATTERN).get(it) != null },
+            trimMaterialExists = { RegistryAccess.registryAccess().getRegistry(RegistryKey.TRIM_MATERIAL).get(it) != null },
+        ).load()
         val definitions = LinkedHashMap<String, CustomItemDefinition>()
         for (pack in packs) {
             for (item in pack.items) definitions[item.id] = item
@@ -230,12 +248,25 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         sendPack(event.player)
     }
 
-    /** Custom items keep their base material, so stop them from working in vanilla recipes for that material. */
+    /**
+     * Custom items keep their base material, so stop them from working in vanilla recipes for that material, and in
+     * FemItems recipes except where the recipe asks for that custom item (a recipe wanting a plain bow must not eat
+     * a Soulpiercer).
+     */
     @EventHandler(priority = EventPriority.HIGH)
     fun onPrepareCraft(event: PrepareItemCraftEvent) {
         val recipe = event.recipe ?: return
-        if ((recipe as? Keyed)?.key?.namespace == plugin.name.lowercase()) return
-        if (event.inventory.matrix.any { idOf(it) != null }) event.inventory.result = null
+        val allowed: Set<String> = if ((recipe as? Keyed)?.key?.namespace == plugin.name.lowercase()) {
+            val choices = when (recipe) {
+                is ShapedRecipe -> recipe.choiceMap.values.filterNotNull()
+                is ShapelessRecipe -> recipe.choiceList
+                else -> return
+            }
+            choices.filterIsInstance<RecipeChoice.ExactChoice>().flatMap { it.choices }.mapNotNull(::idOf).toSet()
+        } else {
+            emptySet()
+        }
+        if (event.inventory.matrix.any { item -> idOf(item)?.let { it !in allowed } == true }) event.inventory.result = null
     }
 
     /**
@@ -258,7 +289,9 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
                 wrongBase || listOf(transform.template to template, transform.addition to addition)
                     .any { (choice, item) -> choice is RecipeChoice.MaterialChoice && idOf(item) != null }
             }
-            recipe is SmithingTrimRecipe -> idOf(template) != null || idOf(addition) != null
+            // Trimming custom armour is fine, unless the item comes with a fixed trim (a set's look).
+            recipe is SmithingTrimRecipe -> idOf(template) != null || idOf(addition) != null ||
+                idOf(base)?.let { current.definitions[it]?.trim } != null
             else -> listOf(template, base, addition).any { idOf(it) != null }
         }
         if (blocked) event.result = null
@@ -273,7 +306,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     private fun build(definition: CustomItemDefinition): ItemStack {
         val item = ItemStack(definition.material)
         item.editMeta { meta ->
-            meta.itemModel = NamespacedKey(definition.namespace, definition.key)
+            if (definition.hasOwnModel) meta.itemModel = NamespacedKey(definition.namespace, definition.key)
             meta.persistentDataContainer.set(itemKey, PersistentDataType.STRING, definition.id)
             meta.persistentDataContainer.set(versionKey, PersistentDataType.STRING, fingerprint(definition))
             meta.persistentDataContainer.set(baseNameKey, PersistentDataType.STRING, definition.name.orEmpty())
@@ -292,6 +325,15 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             }
             val equipment = definition.equipment
             val slot = definition.armorSlot
+            definition.trim?.let { spec ->
+                val registries = RegistryAccess.registryAccess()
+                val trimMaterial = registries.getRegistry(RegistryKey.TRIM_MATERIAL).get(spec.material)
+                val trimPattern = registries.getRegistry(RegistryKey.TRIM_PATTERN).get(spec.pattern)
+                if (meta is ArmorMeta && trimMaterial != null && trimPattern != null) meta.trim = ArmorTrim(trimMaterial, trimPattern)
+            }
+            definition.dyeColor?.let { rgb -> if (meta is LeatherArmorMeta) meta.setColor(Color.fromRGB(rgb)) }
+            if (definition.glow) meta.setEnchantmentGlintOverride(true)
+            if (definition.priorWork > 0 && meta is Repairable) meta.repairCost = (1 shl definition.priorWork) - 1
             if (equipment != null && slot != null) {
                 val equippable = meta.equippable
                 equippable.slot = equipmentSlot(slot)
@@ -309,6 +351,8 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
                 item.setData(DataComponentTypes.EQUIPPABLE, equippable.toBuilder().equipSound(sound).build())
             }
         }
+        // repair-with: the anvil no longer takes the material's own repair item (AnvilRepairService does the repair).
+        if (definition.repairWith != null) item.unsetData(DataComponentTypes.REPAIRABLE)
         applyAttributes(item, definition)
         if (definition.hideAttributes) {
             item.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().addHiddenComponents(DataComponentTypes.ATTRIBUTE_MODIFIERS).build())
@@ -359,7 +403,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
      * cost, armour trim, an anvil rename, other plugins' data). Null when [old] is current or not a custom item.
      */
     fun refreshed(old: ItemStack?): ItemStack? {
-        val id = idOf(old) ?: return null
+        val id = idOf(old) ?: return replaced(old)
         old!!
         val loaded = current
         val definition = loaded.definitions[id] ?: return null
@@ -393,15 +437,79 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         return fresh
     }
 
+    /**
+     * A plain item that reads exactly like an item's `replaces:` look (name and lore, colours ignored) becomes that
+     * custom item. It keeps its amount, wear and anvil cost, and the stronger of its own and the custom item's level
+     * for each enchantment. Null when [old] matches no look.
+     */
+    private fun replaced(old: ItemStack?): ItemStack? {
+        if (old == null || old.isEmpty) return null
+        val looks = current.replacements[old.type] ?: return null
+        if (!old.hasItemMeta()) return null
+        val oldMeta = old.itemMeta
+        val name = oldMeta.displayName() ?: return null
+        val lore = oldMeta.lore()?.takeIf(List<Component>::isNotEmpty) ?: return null
+        val id = looks[listOf(plain(name)) + lore.map(::plain)] ?: return null
+        val fresh = create(id, old.amount) ?: return null
+        fresh.editMeta { meta ->
+            for ((enchantment, level) in oldMeta.enchants) {
+                if (meta.getEnchantLevel(enchantment) < level) meta.addEnchant(enchantment, level, true)
+            }
+            if (oldMeta is Damageable && meta is Damageable && oldMeta.hasDamage()) {
+                val max = if (meta.hasMaxDamage()) meta.maxDamage else fresh.type.maxDurability.toInt()
+                meta.damage = if (max > 0) oldMeta.damage.coerceAtMost(max - 1) else oldMeta.damage
+            }
+            if (oldMeta is Repairable && meta is Repairable && oldMeta.hasRepairCost() && oldMeta.repairCost > meta.repairCost) {
+                meta.repairCost = oldMeta.repairCost
+            }
+            old.persistentDataContainer.copyTo(meta.persistentDataContainer, false)
+        }
+        return fresh
+    }
+
     /** Replaces every out-of-date custom item in [inventory]. Call on the thread that owns it. @return how many */
     fun refreshAll(inventory: org.bukkit.inventory.Inventory): Int {
         var count = 0
         for (slot in 0 until inventory.size) {
-            val fresh = refreshed(inventory.getItem(slot)) ?: continue
+            val fresh = refreshedDeep(inventory.getItem(slot)) ?: continue
             inventory.setItem(slot, fresh)
             count++
         }
         return count
+    }
+
+    /**
+     * [refreshed], plus the custom items inside a shulker box or bundle (one level deep: neither can hold a
+     * shulker box), so a stored copy updates without being taken out first. Null when nothing changed.
+     */
+    fun refreshedDeep(old: ItemStack?): ItemStack? {
+        refreshed(old)?.let { return it }
+        if (old == null || old.isEmpty) return null
+        if (org.bukkit.Tag.SHULKER_BOXES.isTagged(old.type)) {
+            val meta = old.itemMeta as? org.bukkit.inventory.meta.BlockStateMeta ?: return null
+            if (!meta.hasBlockState()) return null
+            val box = meta.blockState as? org.bukkit.block.ShulkerBox ?: return null
+            val contents = box.snapshotInventory
+            var changed = false
+            for (slot in 0 until contents.size) {
+                val fresh = refreshed(contents.getItem(slot)) ?: continue
+                contents.setItem(slot, fresh)
+                changed = true
+            }
+            if (!changed) return null
+            meta.blockState = box
+            return old.clone().apply { itemMeta = meta }
+        }
+        if (old.type.name.endsWith("BUNDLE")) {
+            val meta = old.itemMeta as? org.bukkit.inventory.meta.BundleMeta ?: return null
+            if (!meta.hasItems()) return null
+            var changed = false
+            val contents = meta.items.map { item -> refreshed(item)?.also { changed = true } ?: item }
+            if (!changed) return null
+            meta.setItems(contents)
+            return old.clone().apply { itemMeta = meta }
+        }
+        return null
     }
 
     private fun enchantmentExists(key: NamespacedKey): Boolean =
@@ -433,6 +541,9 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         }
 
         private fun plain(component: Component): String = PlainTextComponentSerializer.plainText().serialize(component)
+
+        /** A `replaces:` look as plain text: the name, then each lore line. */
+        fun plainLook(look: ReplacedLook): List<String> = listOf(plain(legacy(look.name))) + look.lore.map { plain(legacy(it)) }
 
         /** Stable across restarts (enum names, not identity hashes): changes whenever the definition does. */
         fun fingerprint(definition: CustomItemDefinition): String = Integer.toHexString("$BUILD_REVISION/$definition".hashCode())

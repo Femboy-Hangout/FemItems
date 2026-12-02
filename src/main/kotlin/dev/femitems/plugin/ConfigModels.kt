@@ -15,14 +15,28 @@ data class DropRule(
     val customItem: String? = null,
     /** Fixed enchantments (stored enchantments for enchanted books); levels above the vanilla max are allowed. */
     val enchants: Map<NamespacedKey, Int> = emptyMap(),
+    /** Potion contents for potions and tipped arrows (`potion: swiftness`), as the PotionType name. */
+    val potion: String? = null,
 )
 
+/**
+ * A mob drop rule. With [entityTag] it targets a tagged custom mob (FemMobs); without one it targets every mob of
+ * [type] that no tagged rule matched, and the farm safeguards below are on by default.
+ */
 data class MobRule(
     val id: String,
     val type: EntityType?,
     val nameContains: String,
-    val entityTag: String,
+    val entityTag: String?,
     val drops: List<DropRule>,
+    /** Only when a player kills it. */
+    val playerKillOnly: Boolean = false,
+    /** Not for mobs from (trial) spawners. */
+    val ignoreSpawners: Boolean = false,
+    /** Share of the mob's max health that players must have dealt themselves (0 = off), against fall/void/cramming farms. */
+    val minPlayerDamage: Double = 0.0,
+    /** At most this many kills per player per hour give this rule's drops (null = no limit). */
+    val maxPerHour: Int? = null,
 )
 
 data class ItemDefinition(
@@ -95,6 +109,10 @@ data class ParsedConfig(
     val recipes: List<RecipeDefinition>,
     /** Drops and recipes left out because they name a custom item that isn't loaded. */
     val skipped: List<String> = emptyList(),
+    /** `blocked-loot`: materials taken out of vanilla loot (creeper drops, structure chests, brushing). */
+    val blockedLoot: Set<Material> = emptySet(),
+    /** `item-effects.affect-players`: false = weapon `on-hit` and set `when-hit` effects only land on mobs. */
+    val effectsAffectPlayers: Boolean = false,
 )
 
 data class RolledDrop(
@@ -104,4 +122,5 @@ data class RolledDrop(
     val randomEnchantment: Boolean = false,
     val customItem: String? = null,
     val enchants: Map<NamespacedKey, Int> = emptyMap(),
+    val potion: String? = null,
 )

@@ -38,7 +38,31 @@ object ConfigParser {
         val skipped = ArrayList<String>()
         val mobRules = readMobRules(config, customItems, enchantmentValidator, skipped)
         val recipes = readRecipes(config, maxStackSizeProvider, enchantmentValidator, customItems, customStackSize, skipped)
-        return ParsedConfig(mobRules = mobRules, recipes = recipes, skipped = skipped)
+        return ParsedConfig(mobRules = mobRules, recipes = recipes, skipped = skipped, blockedLoot = readBlockedLoot(config), effectsAffectPlayers = readEffectsAffectPlayers(config))
+    }
+
+    /**
+     * `item-effects.affect-players`: whether the potion effects, fire and shock damage from weapon `on-hit` and set
+     * `when-hit` also land on players. Default false: they only hit mobs, so PvP stays vanilla.
+     */
+    fun readEffectsAffectPlayers(config: YamlConfiguration): Boolean {
+        val path = "item-effects.affect-players"
+        if (!config.contains(path)) return false
+        if (!config.isBoolean(path)) throw IllegalArgumentException("$path must be true or false")
+        return config.getBoolean(path)
+    }
+
+    /** `blocked-loot: [MUSIC_DISC_STAL, ...]`: vanilla items that never come out of vanilla loot. */
+    fun readBlockedLoot(config: YamlConfiguration): Set<Material> {
+        if (!config.contains("blocked-loot")) return emptySet()
+        if (!config.isList("blocked-loot")) throw IllegalArgumentException("blocked-loot must be a list of item names, like [MUSIC_DISC_STAL]")
+        return config.getStringList("blocked-loot").mapTo(LinkedHashSet()) { name ->
+            val material = Material.matchMaterial(name.trim())
+            if (material == null || isAirMaterial(material)) {
+                throw IllegalArgumentException("Unknown item in blocked-loot: $name")
+            }
+            material
+        }
     }
 
     /** Resolves a `namespace:key` custom item reference, or null when [name] is a vanilla material name. */
@@ -82,8 +106,26 @@ object ConfigParser {
             }
 
             val nameContains = section.getString("name-contains", "").orEmpty()
+            // No entity-tag: a rule for ordinary (vanilla) mobs of one type, with farm safeguards on by default.
             val entityTag = section.getString("entity-tag")?.trim()?.takeIf(String::isNotEmpty)
-                ?: throw IllegalArgumentException("mobs.$id.entity-tag is required to identify this custom mob")
+            val vanilla = entityTag == null
+            if (vanilla && type == null) {
+                throw IllegalArgumentException("mobs.$id: a rule without entity-tag needs a specific entity type, not ANY")
+            }
+            fun flag(key: String, default: Boolean): Boolean = when (val value = section.get(key)) {
+                null -> default
+                is Boolean -> value
+                else -> value.toString().toBooleanStrictOrNull() ?: throw IllegalArgumentException("mobs.$id.$key must be true or false")
+            }
+            val playerKillOnly = flag("player-kill-only", vanilla)
+            val ignoreSpawners = flag("ignore-spawners", vanilla)
+            val minPlayerDamage = doubleValue(section.get("min-player-damage"), if (vanilla) 0.5 else 0.0, "mobs.$id.min-player-damage")
+            if (minPlayerDamage !in 0.0..1.0) throw IllegalArgumentException("mobs.$id.min-player-damage must be 0 to 1 (a share of the mob's health)")
+            val maxPerHour = when (val value = section.get("max-per-hour")) {
+                null -> if (vanilla) 20 else null
+                else -> intValue(value, 0, "mobs.$id.max-per-hour").takeIf { it > 0 }
+                    ?: throw IllegalArgumentException("mobs.$id.max-per-hour must be at least 1 (leave it out for no limit on tagged mobs)")
+            }
 
             val drops = ArrayList<DropRule>()
             for (raw in section.getMapList("drops")) {
@@ -130,13 +172,21 @@ object ConfigParser {
                     if (enchants.isNotEmpty() && randomEnchantment) {
                         throw IllegalArgumentException("mobs.$id.drops: use either enchants or random-enchantment, not both")
                     }
-                    drops.add(DropRule(material, min, max, chance, customName, randomEnchantment, customItem, enchants))
+                    val potion = raw["potion"]?.toString()?.trim()?.uppercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also { name ->
+                        if (material != Material.POTION && material != Material.SPLASH_POTION && material != Material.LINGERING_POTION && material != Material.TIPPED_ARROW) {
+                            throw IllegalArgumentException("mobs.$id.drops.potion needs a POTION, SPLASH_POTION, LINGERING_POTION or TIPPED_ARROW")
+                        }
+                        if (runCatching { org.bukkit.potion.PotionType.valueOf(name) }.isFailure) {
+                            throw IllegalArgumentException("mobs.$id.drops.potion: unknown potion '$name' (e.g. healing, swiftness, fire_resistance)")
+                        }
+                    }
+                    drops.add(DropRule(material, min, max, chance, customName, randomEnchantment, customItem, enchants, potion))
                 } catch (missing: MissingCustomItemException) {
                     skipped?.add("mobs.$id: a drop was skipped: ${missing.message}") ?: throw missing
                 }
             }
 
-            rules.add(MobRule(id, type, nameContains, entityTag, drops.toList()))
+            rules.add(MobRule(id, type, nameContains, entityTag, drops.toList(), playerKillOnly, ignoreSpawners, minPlayerDamage, maxPerHour))
         }
 
         return rules.toList()
@@ -355,7 +405,7 @@ object ConfigParser {
         if (rule.type != null && entityType != rule.type) {
             return false
         }
-        if (rule.entityTag !in scoreboardTags) {
+        if (rule.entityTag != null && rule.entityTag !in scoreboardTags) {
             return false
         }
         return matchesName(customNamePlain, rule.nameContains)
@@ -397,6 +447,7 @@ object ConfigParser {
                         randomEnchantment = drop.randomEnchantment,
                         customItem = drop.customItem,
                         enchants = drop.enchants,
+                        potion = drop.potion,
                     ),
                 )
             }
