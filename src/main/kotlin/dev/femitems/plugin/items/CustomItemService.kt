@@ -479,12 +479,13 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     }
 
     /**
-     * [refreshed], plus the custom items inside a shulker box or bundle (one level deep: neither can hold a
-     * shulker box), so a stored copy updates without being taken out first. Null when nothing changed.
+     * [refreshed], plus the custom items inside a shulker box or bundle, and inside the bundles in those (bundles
+     * can be nested; a shulker box can't go in either), so a stored copy updates without being taken out first.
+     * Null when nothing changed.
      */
-    fun refreshedDeep(old: ItemStack?): ItemStack? {
+    fun refreshedDeep(old: ItemStack?, depth: Int = 0): ItemStack? {
         refreshed(old)?.let { return it }
-        if (old == null || old.isEmpty) return null
+        if (old == null || old.isEmpty || depth > MAX_NESTING) return null
         if (org.bukkit.Tag.SHULKER_BOXES.isTagged(old.type)) {
             val meta = old.itemMeta as? org.bukkit.inventory.meta.BlockStateMeta ?: return null
             if (!meta.hasBlockState()) return null
@@ -492,7 +493,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             val contents = box.snapshotInventory
             var changed = false
             for (slot in 0 until contents.size) {
-                val fresh = refreshed(contents.getItem(slot)) ?: continue
+                val fresh = refreshedDeep(contents.getItem(slot), depth + 1) ?: continue
                 contents.setItem(slot, fresh)
                 changed = true
             }
@@ -504,7 +505,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             val meta = old.itemMeta as? org.bukkit.inventory.meta.BundleMeta ?: return null
             if (!meta.hasItems()) return null
             var changed = false
-            val contents = meta.items.map { item -> refreshed(item)?.also { changed = true } ?: item }
+            val contents = meta.items.map { item -> refreshedDeep(item, depth + 1)?.also { changed = true } ?: item }
             if (!changed) return null
             meta.setItems(contents)
             return old.clone().apply { itemMeta = meta }
@@ -525,6 +526,9 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         RegistryAccess.registryAccess().getRegistry(RegistryKey.ATTRIBUTE).get(key) != null
 
     companion object {
+        /** How many containers deep [refreshedDeep] looks (a bundle in a bundle in a bundle...). */
+        private const val MAX_NESTING = 8
+
         /** Stable id: a re-sent pack replaces the previous FemItems pack on the client instead of stacking. */
         val PACK_ID: UUID = UUID.nameUUIDFromBytes("femitems:custom-items".toByteArray())
 
