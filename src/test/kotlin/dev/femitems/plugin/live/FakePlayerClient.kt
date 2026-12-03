@@ -665,6 +665,8 @@ class FakePlayerClient(
 
     fun receivedItemsSnapshot(): List<ItemStack> = receivedItems.snapshot()
 
+    fun receivedItemsSince(index: Int): List<ItemStack> = receivedItems.snapshotSince(index)
+
     fun awaitItemMatching(
         description: String,
         sinceIndex: Int = 0,

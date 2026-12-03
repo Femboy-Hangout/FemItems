@@ -346,9 +346,16 @@ class LiveServerFakePlayerIT {
                     )
 
                     // Drops scatter on death and may land outside pickup range (seen on CI); bring them to the
-                    // player instead of depending on item physics.
+                    // player instead of depending on item physics, again each second until they are picked up
+                    // (on Folia a single early tp sometimes ran before the drops existed: no item ever arrived).
                     Thread.sleep(500)
-                    opPlayer.sendCommand("tp @e[type=minecraft:item,distance=..8] @s")
+                    val trophyDeadline = System.currentTimeMillis() + 10_000
+                    while (System.currentTimeMillis() < trophyDeadline &&
+                        opPlayer.receivedItemsSince(itemCountBeforeKill).none { it.dataComponentsPatch?.toString().orEmpty().contains("Champion's Trophy") }
+                    ) {
+                        opPlayer.sendCommand("tp @e[type=minecraft:item,distance=..16] @s")
+                        Thread.sleep(1000)
+                    }
 
                     // Verify FakeOp actually receives the colorized Champion's Trophy and 2x gold drop via Minecraft protocol
                     opPlayer.awaitItemMatching(
@@ -493,6 +500,22 @@ class LiveServerFakePlayerIT {
         val mark = player.chatCount()
         player.sendCommand(command)
         return player.awaitChatContaining("commands.execute.conditional", sinceIndex = mark).contains(".pass")
+    }
+
+    /** Waits for [item] to reach the hotbar, then holds that slot (like a player would) and waits until it's in hand. */
+    private fun holdItem(player: FakePlayerClient, item: String) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            val slot = (0..8).firstOrNull { conditional(player, "execute if items entity @s hotbar.$it $item") }
+            if (slot != null) {
+                player.selectHotbarSlot(slot)
+                Thread.sleep(200)
+                if (conditional(player, "execute if items entity @s weapon.mainhand $item")) return
+            } else {
+                Thread.sleep(250)
+            }
+        }
+        throw AssertionError("[${player.username}] never got $item into the hand")
     }
 
     /** Fails (naming the cause) if any entity's hitbox intersects the selector volume. */
@@ -677,7 +700,14 @@ class LiveServerFakePlayerIT {
             item.dataComponentsPatch?.toString().orEmpty().contains("Custom Jukebox")
         }
         assertBlock(op, "2 -60 2", "minecraft:air", expected = true)
-        assertNoEntityIn(op, "x=2,y=-60,z=2,dx=0,dy=0,dz=0") // an entity in the space blocks placement
+        // An entity in the space blocks placement. Something (a disc or orb from the jukebox before) can land there
+        // a moment after the kill above, so clear it until it stays empty.
+        for (attempt in 1..10) {
+            if (!conditional(op, "execute if entity @e[x=2,y=-60,z=2,dx=0,dy=0,dz=0]")) break
+            op.sendCommand("kill @e[type=!minecraft:player,x=1,y=-61,z=1,dx=2,dy=2,dz=2]")
+            Thread.sleep(300)
+        }
+        assertNoEntityIn(op, "x=2,y=-60,z=2,dx=0,dy=0,dz=0")
         assertBlock(op, "2 -61 2", "minecraft:air", expected = false) // solid ground (grass turns to dirt under blocks)
         if (!conditional(op, "execute if items entity @s weapon.mainhand minecraft:jukebox")) {
             // A stray pickup can take hotbar 0 first (flaky on Paper): hold the slot the jukebox went to, like a player.
@@ -755,7 +785,7 @@ class LiveServerFakePlayerIT {
         // J11. /femjukebox map turns a plain held item into a disc, which plays and is ejected via the GUI.
         server.sendConsoleCommand("clear FakeOp")
         server.sendConsoleCommand("give FakeOp minecraft:paper")
-        Thread.sleep(500)
+        holdItem(op, "minecraft:paper") // the give goes to the first free slot, which isn't always the held one
         val opChatBeforeMap = op.chatCount()
         val opItemsBeforeMap = op.receivedItemCount()
         op.sendCommand("femjukebox map livelong")
@@ -1355,6 +1385,10 @@ class LiveServerFakePlayerIT {
         // with /give and /setblock and checked through what FakeOp's client receives.)
         val staleHelmetNbt = """id:"minecraft:diamond_helmet",count:1,components:{"minecraft:custom_data":{PublicBukkitValues:{"femitems:item":"livetest:ruby_helmet"}}}"""
         server.sendConsoleCommand("""give FakeOp minecraft:shulker_box[minecraft:container=[{slot:0,item:{$staleHelmetNbt}}]]""")
+        // ...and one in a bundle inside a bundle (bundles can be nested).
+        server.sendConsoleCommand(
+            """give FakeOp minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:bundle",count:1,components:{"minecraft:bundle_contents":[{$staleHelmetNbt}]}}]]""",
+        )
         op.sendCommand("setblock 3 -60 -2 minecraft:air")
         op.sendCommand("""setblock 3 -60 -2 minecraft:chest{Items:[{Slot:0b,$staleHelmetNbt}]}""")
         Thread.sleep(700)
@@ -1371,6 +1405,10 @@ class LiveServerFakePlayerIT {
             val components = update.item?.dataComponentsPatch?.toString().orEmpty()
             update.containerId == 0 && components.contains("container") && components.contains("Ruby Helmet")
         }
+        op.awaitSlotUpdate("the helmet in the bundle inside a bundle refreshed to the Ruby Helmet", sinceIndex = slotsBeforeRefresh) { update ->
+            val components = update.item?.dataComponentsPatch?.toString().orEmpty()
+            update.containerId == 0 && components.contains("bundle_contents") && components.contains("Ruby Helmet")
+        }
         val refreshScreens = op.openedScreenCount()
         val slotsBeforeChest = op.slotUpdateCount()
         op.useItemOnBlock(3, -60, -2)
@@ -1382,6 +1420,7 @@ class LiveServerFakePlayerIT {
         op.sendCommand("setblock 3 -60 -2 minecraft:air")
         op.sendCommand("kill @e[type=minecraft:item,distance=..10]")
         server.sendConsoleCommand("clear FakeOp minecraft:shulker_box")
+        server.sendConsoleCommand("clear FakeOp minecraft:bundle")
         Thread.sleep(500)
 
         // C14. On-hit: a fully charged hit plays the sound (and slows); a spam-click right after it adds nothing.
@@ -1586,6 +1625,15 @@ class LiveServerFakePlayerIT {
             val results = op.slotUpdatesSince(since).filter { it.containerId == smithy.id && it.slot == 3 && it.item != null }
             assertTrue(results.isEmpty(), "[$platform] $what gave a smithing result: $results")
         }
+        // Ask the server where an item is (the earlier put-back clicks can leave gaps, and a full hotbar sends a give
+        // to the main inventory): its smithing screen slot (hotbar 0-8 = 31-39, main inventory 9-35 = 4-30).
+        fun smithyHotbarSlot(item: String): Int {
+            repeat(20) {
+                (0..35).firstOrNull { conditional(op, "execute if items entity @s container.$it $item") }?.let { return if (it < 9) 31 + it else it - 5 }
+                Thread.sleep(250)
+            }
+            throw AssertionError("[$platform] $item never reached FakeOp's inventory")
+        }
         // The Forged Helmet again, with another ruby: no result.
         giveCustom("ruby") // hotbar 0
         slotMark = op.slotUpdateCount()
@@ -1601,44 +1649,31 @@ class LiveServerFakePlayerIT {
         op.clickContainerSlot(smithy, 2)
         op.clickContainerSlot(smithy, 31) // back to hotbar 0
         // A vanilla netherite upgrade of the custom (diamond) ruby helmet: no result.
-        // Wait for each item to reach its hotbar slot: clicking an empty slot would shuffle the rest.
-        fun awaitInSlot(what: String, slot: Int, since: Int) =
-            op.awaitSlotUpdate("$what in container slot $slot", sinceIndex = since) { it.containerId == smithy.id && it.slot == slot && it.item != null }
+        // Ask the server where each given item went: a console give can run before the put-back clicks above, so
+        // an item can land in a slot those clicks were about to fill (it used to be assumed: flaky on Paper).
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_upgrade_smithing_template")
+        val templateSlot = smithyHotbarSlot("minecraft:netherite_upgrade_smithing_template")
+        server.sendConsoleCommand("give FakeOp minecraft:netherite_ingot")
+        val ingotSlot = smithyHotbarSlot("minecraft:netherite_ingot")
+        giveCustom("ruby_helmet")
+        val rubyHelmetSlot = smithyHotbarSlot("""minecraft:diamond_helmet[minecraft:custom_data~{PublicBukkitValues:{"femitems:item":"livetest:ruby_helmet"}}]""")
         slotMark = op.slotUpdateCount()
-        server.sendConsoleCommand("give FakeOp minecraft:netherite_upgrade_smithing_template") // hotbar 1
-        awaitInSlot("netherite upgrade template", 32, slotMark)
-        slotMark = op.slotUpdateCount()
-        server.sendConsoleCommand("give FakeOp minecraft:netherite_ingot") // hotbar 3
-        awaitInSlot("netherite ingot", 34, slotMark)
-        slotMark = op.slotUpdateCount()
-        giveCustom("ruby_helmet") // hotbar 4
-        awaitInSlot("ruby helmet", 35, slotMark)
-        slotMark = op.slotUpdateCount()
-        op.clickContainerSlot(smithy, 32)
+        op.clickContainerSlot(smithy, templateSlot)
         op.clickContainerSlot(smithy, 0)
-        op.clickContainerSlot(smithy, 35)
+        op.clickContainerSlot(smithy, rubyHelmetSlot)
         op.clickContainerSlot(smithy, 1)
-        op.clickContainerSlot(smithy, 34)
+        op.clickContainerSlot(smithy, ingotSlot)
         op.clickContainerSlot(smithy, 2)
         op.awaitSlotUpdate("ruby helmet in the base slot", sinceIndex = slotMark, predicate = containing(smithy, 1, "livetest:ruby_helmet"))
         assertNoSmithingResult("A vanilla netherite upgrade of a custom diamond helmet", slotMark)
         op.clickContainerSlot(smithy, 0)
-        op.clickContainerSlot(smithy, 32) // template back to hotbar 1
+        op.clickContainerSlot(smithy, templateSlot) // template back where it was
         op.clickContainerSlot(smithy, 1)
-        op.clickContainerSlot(smithy, 35) // ruby helmet back to hotbar 4
+        op.clickContainerSlot(smithy, rubyHelmetSlot) // ruby helmet back
         op.clickContainerSlot(smithy, 2)
-        op.clickContainerSlot(smithy, 34) // netherite ingot back to hotbar 3
+        op.clickContainerSlot(smithy, ingotSlot) // netherite ingot back
         // Custom base: the enchanted Forged Helmet + a diamond becomes the Masterwork Helmet, still enchanted;
         // a plain netherite helmet + a diamond gives nothing.
-        // Ask the server where an item is (the earlier put-back clicks can leave gaps, and a full hotbar sends a give
-        // to the main inventory): its smithing screen slot (hotbar 0-8 = 31-39, main inventory 9-35 = 4-30).
-        fun smithyHotbarSlot(item: String): Int {
-            repeat(20) {
-                (0..35).firstOrNull { conditional(op, "execute if items entity @s container.$it $item") }?.let { return if (it < 9) 31 + it else it - 5 }
-                Thread.sleep(250)
-            }
-            throw AssertionError("[$platform] $item never reached FakeOp's inventory")
-        }
         server.sendConsoleCommand("give FakeOp minecraft:diamond 2")
         val diamondsSlot = smithyHotbarSlot("minecraft:diamond")
         val forgedSlot = smithyHotbarSlot("minecraft:netherite_helmet[minecraft:custom_data]")

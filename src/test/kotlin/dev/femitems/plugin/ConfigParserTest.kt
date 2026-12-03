@@ -352,6 +352,30 @@ class ConfigParserTest {
     }
 
     @Test
+    fun `the hourly limiter forgets players with nothing in the last hour`() {
+        var time = 0L
+        val limiter = HourlyLimiter { time }
+        val players = List(50) { java.util.UUID.randomUUID() }
+        for (player in players) {
+            limiter.tryTake(player, "enderman", 3)
+            limiter.tryTake(player, "zombie", 3)
+        }
+        assertEquals(100, limiter.size())
+        time += 30L * 60 * 1000
+        limiter.tryTake(players[0], "enderman", 3)
+        limiter.prune()
+        assertEquals(100, limiter.size(), "kills from the last hour are kept")
+        time += 31L * 60 * 1000
+        limiter.prune()
+        assertEquals(1, limiter.size(), "only the entry with a kill in the last hour is left")
+        assertTrue(limiter.tryTake(players[0], "enderman", 2), "that entry still counts: 1 of 2")
+        assertTrue(!limiter.tryTake(players[0], "enderman", 2), "and is then at its limit")
+        time += 61L * 60 * 1000
+        limiter.prune()
+        assertEquals(0, limiter.size())
+    }
+
+    @Test
     fun `rejects invalid drop chance and malformed shaped recipe`() {
         val badChance = YamlConfiguration().apply {
             loadFromString(

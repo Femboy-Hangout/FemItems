@@ -77,6 +77,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     /** `max-per-hour` per player and drop rule. */
     private val dropLimiter = HourlyLimiter()
 
+    /** Clears [dropLimiter] entries with nothing in the last hour, every few minutes. */
+    private var dropLimiterPrune: io.papermc.paper.threadedregions.scheduler.ScheduledTask? = null
+
     private val reloadInProgress = AtomicBoolean(false)
 
     /** ItemsAdder-style custom items with their own textures, from `contents/<namespace>/`. */
@@ -106,6 +109,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     override fun onEnable() {
         saveDefaultConfig()
         recipeLogFilter = RecipeLogFilter.install(name.lowercase())
+        dropLimiterPrune = server.asyncScheduler.runAtFixedRate(this, { _ -> dropLimiter.prune() }, 10L, 10L, java.util.concurrent.TimeUnit.MINUTES)
         server.pluginManager.registerEvents(this, this)
         server.pluginManager.registerEvents(customItems, this)
         server.pluginManager.registerEvents(itemBrowser, this)
@@ -131,6 +135,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         removeRegisteredRecipes()
         RecipeLogFilter.uninstall(recipeLogFilter)
         recipeLogFilter = null
+        dropLimiterPrune?.cancel()
+        dropLimiterPrune = null
     }
 
     private fun enableJukebox() {
@@ -208,7 +214,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             .then(
                 Commands.literal("stats").executes { context ->
                     val sizes = (jukebox?.music?.stateSizes() ?: emptyMap()) +
-                        mapOf("ability_players" to abilities.trackedPlayers(), "swing_players" to perks.trackedSwings(), "set_bonus_players" to setBonuses.trackedPlayers(), "set_extras" to setBonuses.trackedExtras(), "custom_items" to customItems.current.count, "recipes" to registeredRecipeKeys.size)
+                        mapOf("ability_players" to abilities.trackedPlayers(), "swing_players" to perks.trackedSwings(), "set_bonus_players" to setBonuses.trackedPlayers(), "set_extras" to setBonuses.trackedExtras(), "drop_limits" to dropLimiter.size(), "custom_items" to customItems.current.count, "recipes" to registeredRecipeKeys.size)
                     context.source.sender.sendMessage(Messages.stats(sizes))
                     Command.SINGLE_SUCCESS
                 },

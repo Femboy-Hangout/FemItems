@@ -35,7 +35,7 @@ mobs:
     entity-tag: "forsaken.champion"
     name-contains: "Champion"
     drops:
-      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
       - { item: custom:platinum_nugget, min: 4, max: 7, chance: 0.25 }
       - { material: GOLD_INGOT, min: 5, max: 8, chance: 1.0 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
@@ -79,7 +79,7 @@ mobs:
     entity-tag: "forsaken.molten_warden"
     name-contains: "Molten Warden"
     drops:
-      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
       - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
       # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
       - { item: custom:magmaforged_helmet, min: 1, max: 1, chance: 0.06 }
@@ -108,7 +108,7 @@ mobs:
     entity-tag: "forsaken.cosmic_wraith"
     name-contains: "Cosmic Wraith"
     drops:
-      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
       - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
       # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
       - { item: custom:voidwoven_helmet, min: 1, max: 1, chance: 0.06 }
@@ -137,7 +137,7 @@ mobs:
     entity-tag: "forsaken.hollow_reaper"
     name-contains: "Hollow Reaper"
     drops:
-      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
       - { item: custom:platinum_nugget, min: 4, max: 7, chance: 0.25 }
       # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
       - { item: custom:gravebound_helmet, min: 1, max: 1, chance: 0.06 }
@@ -166,7 +166,7 @@ mobs:
     entity-tag: "forsaken.frost_jarl"
     name-contains: "Frost Jarl"
     drops:
-      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
       - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
       # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
       - { item: custom:jarlsplate_helmet, min: 1, max: 1, chance: 0.06 }
@@ -194,7 +194,7 @@ mobs:
     entity-tag: "forsaken.storm_ronin"
     name-contains: "Storm Ronin"
     drops:
-      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
       - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
       # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
       - { item: custom:stormcaller_helmet, min: 1, max: 1, chance: 0.06 }
@@ -215,7 +215,7 @@ mobs:
     entity-tag: "forsaken.venom_stalker"
     name-contains: "Venom Stalker"
     drops:
-      # Platinum comes only from bosses, and rarely: 15% for a few nuggets (9 make an ingot).
+      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
       - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
       # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
       - { item: custom:venomweave_helmet, min: 1, max: 1, chance: 0.06 }
