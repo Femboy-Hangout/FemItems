@@ -857,6 +857,11 @@ class LiveServerFakePlayerIT {
                 layer-2: armor/ruby_layer_2
                 sound: netherite
                 caption: Ruby armor clanks
+            categories:   # the browser's look (C9): Gems keeps its place after the fixed tabs listed first
+              Weapons: { description: "Sharp things" }
+              Tools: {}
+              Armor: {}
+              Gems: { color: "#ff5555", pane: red, description: ["Shiny stones", "Smelt the raw ones"] }
             items:
               ruby:
                 name: "&cRuby"
@@ -1173,8 +1178,9 @@ class LiveServerFakePlayerIT {
                 update.containerId == screen.id && update.slot == slot && pattern.containsMatchIn(update.item?.dataComponentsPatch?.toString().orEmpty())
             }
         val ruby = Regex("""livetest:ruby(?![_a-z])""")
-        // Inside a one-slot gray border: entries start at slot 10.
-        val swordIcon = browserSlot(home, 10, Regex("livetest:ruby_sword"), slotsBeforeBrowse)
+        // Inside a one-slot gray border, centred: 4 entries on row 1 take slots 11-14.
+        val swordIcon = browserSlot(home, 11, Regex("livetest:ruby_sword"), slotsBeforeBrowse)
+        val grayPane = op.awaitSlotUpdate("the main menu's gray border", sinceIndex = slotsBeforeBrowse) { it.containerId == home.id && it.slot == 0 && it.item != null }.item?.id
         // Menu icons show only the picture, the category name and the item count: the vanilla attribute and
         // enchantment lines of the item they are copied from are hidden.
         val iconHidden = swordIcon.item!!.dataComponentsPatch!!.get(DataComponentTypes.TOOLTIP_DISPLAY)?.hiddenComponents().orEmpty()
@@ -1186,25 +1192,31 @@ class LiveServerFakePlayerIT {
             Regex("""[0-9]+ items?""").containsMatchIn(swordIcon.item.toString()),
             "[$platform] The Weapons icon lost its item count: ${swordIcon.item}",
         )
-        browserSlot(home, 11, Regex("Tools"), slotsBeforeBrowse) // no tools in the pack, but Tools always has an entry
-        browserSlot(home, 12, Regex("livetest:ruby_helmet"), slotsBeforeBrowse)
-        browserSlot(home, 13, ruby, slotsBeforeBrowse) // the Gems icon is its first item
+        browserSlot(home, 12, Regex("Tools"), slotsBeforeBrowse) // no tools in the pack, but staff always see Tools
+        browserSlot(home, 13, Regex("livetest:ruby_helmet"), slotsBeforeBrowse)
+        val gemsIcon = browserSlot(home, 14, ruby, slotsBeforeBrowse) // the Gems icon is its first item
+        assertTrue("Shiny stones" in gemsIcon.item.toString() && "Click to open" in gemsIcon.item.toString(), "[$platform] The Gems entry lacks its description: ${gemsIcon.item}")
         // The empty Tools tab opens (nothing in it) and leads back.
         browseScreens = op.openedScreenCount()
-        op.clickContainerSlot(home, 11)
+        op.clickContainerSlot(home, 12)
         val tools = op.awaitScreenTitleContaining("Custom items • Tools", sinceIndex = browseScreens)
         browseScreens = op.openedScreenCount()
         op.clickContainerSlot(tools, 45) // back
         val homeAgain = op.awaitScreenTitleContaining("Custom items", sinceIndex = browseScreens)
         browseScreens = op.openedScreenCount()
         val slotsBeforeGems = op.slotUpdateCount()
-        op.clickContainerSlot(homeAgain, 13)
+        op.clickContainerSlot(homeAgain, 14)
         val gems = op.awaitScreenTitleContaining("Custom items • Gems", sinceIndex = browseScreens)
-        browserSlot(gems, 0, ruby, slotsBeforeGems)
-        browserSlot(gems, 1, Regex("livetest:raw_ruby"), slotsBeforeGems)
+        // A tab page: the header (its first item) top middle, the two gems centred on row 1, in a gray border.
+        browserSlot(gems, 4, ruby, slotsBeforeGems)
+        val gemsRuby = browserSlot(gems, 12, ruby, slotsBeforeGems)
+        browserSlot(gems, 13, Regex("livetest:raw_ruby"), slotsBeforeGems)
+        // pane: red - the Gems page's border is another item than the gray one of the main menu.
+        val gemsBorder = op.awaitSlotUpdate("the Gems page border", sinceIndex = slotsBeforeGems) { it.containerId == gems.id && it.slot == 0 && it.item != null }.item?.id
+        assertTrue(gemsBorder != null && gemsBorder != grayPane, "[$platform] The Gems page border is still gray ($gemsBorder)")
         val opChatBeforeTake = op.chatCount()
         val opItemsBeforeTake = op.receivedItemCount()
-        op.clickContainerSlot(gems, 1)
+        op.clickContainerSlot(gems, 13)
         op.awaitChatContaining("[FemItems] Gave 1x livetest:raw_ruby to FakeOp.", sinceIndex = opChatBeforeTake)
         op.awaitItemMatching("raw ruby taken from the browser", sinceIndex = opItemsBeforeTake) { item ->
             item.dataComponentsPatch?.toString().orEmpty().contains("livetest:raw_ruby")
@@ -1216,7 +1228,7 @@ class LiveServerFakePlayerIT {
         // The staff menu shows how to get each item too (the ruby is smelted from raw ruby).
         assertTrue(
             Regex("How to get:.*Furnace: smelt").containsMatchIn(
-                op.slotUpdatesSince(slotsBeforeGems).first { it.containerId == gems.id && it.slot == 0 }.item.toString(),
+                gemsRuby.item.toString(),
             ),
             "[$platform] The staff menu's ruby has no how-to-get line",
         )
@@ -1229,25 +1241,31 @@ class LiveServerFakePlayerIT {
         guest.sendCommand("items")
         val guestHome = guest.awaitScreenTitleContaining("Items", sinceIndex = guestScreens)
         assertEquals("Items", guestHome.title)
+        // Players don't see the empty Tools tab: Weapons, Armor and Gems are centred on slots 12-14.
         guest.awaitSlotUpdate("the Gems entry in /items", sinceIndex = guestSlots) { update ->
-            update.containerId == guestHome.id && update.slot == 13 && ruby.containsMatchIn(update.item?.dataComponentsPatch?.toString().orEmpty())
+            update.containerId == guestHome.id && update.slot == 14 && ruby.containsMatchIn(update.item?.dataComponentsPatch?.toString().orEmpty())
         }
+        Thread.sleep(300)
+        assertTrue(
+            guest.slotUpdatesSince(guestSlots).none { it.containerId == guestHome.id && "Tools" in it.item.toString() },
+            "[$platform] /items showed the empty Tools tab",
+        )
         guestScreens = guest.openedScreenCount()
         guestSlots = guest.slotUpdateCount()
-        guest.clickContainerSlot(guestHome, 13)
+        guest.clickContainerSlot(guestHome, 14)
         val guestGems = guest.awaitScreenTitleContaining("Items • Gems", sinceIndex = guestScreens)
         val guestRuby = guest.awaitSlotUpdate("the ruby with how to get it", sinceIndex = guestSlots) { update ->
-            update.containerId == guestGems.id && update.slot == 0 && update.item.toString().contains("How to get:")
+            update.containerId == guestGems.id && update.slot == 12 && update.item.toString().contains("How to get:")
         }
         assertTrue("Furnace: smelt" in guestRuby.item.toString(), "[$platform] /items: no smelting line for the ruby: ${guestRuby.item}")
         val guestRaw = guest.awaitSlotUpdate("the raw ruby with its drop", sinceIndex = guestSlots) { update ->
-            update.containerId == guestGems.id && update.slot == 1 && update.item.toString().contains("Dropped by")
+            update.containerId == guestGems.id && update.slot == 13 && update.item.toString().contains("Dropped by")
         }
         assertTrue("(100%)" in guestRaw.item.toString(), "[$platform] /items: the drop line has no chance: ${guestRaw.item}")
         assertTrue("Click: take" !in guestRaw.item.toString(), "[$platform] /items offers to take items: ${guestRaw.item}")
         val guestChatBeforeClick = guest.chatCount()
         val guestItemsBeforeClick = guest.receivedItemCount()
-        guest.clickContainerSlot(guestGems, 1)
+        guest.clickContainerSlot(guestGems, 13)
         Thread.sleep(1000)
         assertTrue(
             guest.receivedItemsSince(guestItemsBeforeClick).none { it.dataComponentsPatch?.toString().orEmpty().contains("livetest:raw_ruby") } &&
@@ -1891,8 +1909,9 @@ class LiveServerFakePlayerIT {
         setSlots = op.slotUpdateCount()
         op.clickContainerSlot(setHome, setsEntry.slot)
         val setsMenu = op.awaitScreenTitleContaining("Armor Sets", sinceIndex = setScreens)
-        op.awaitSlotUpdate("the Forged set icon", sinceIndex = setSlots) { update ->
-            update.containerId == setsMenu.id && update.slot == 0 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("Full set bonus")
+        val forgedIcon = op.awaitSlotUpdate("the Forged set icon", sinceIndex = setSlots) { update ->
+            val text = update.item?.dataComponentsPatch?.toString().orEmpty()
+            update.containerId == setsMenu.id && update.slot / 9 == 1 && text.contains("Full set bonus") && text.contains("Forged")
         }
         fun openSetPage(menu: OpenedScreen, slot: Int, title: String): Pair<OpenedScreen, Int> {
             val screensMark = op.openedScreenCount()
@@ -1903,7 +1922,7 @@ class LiveServerFakePlayerIT {
         fun pageSlot(page: OpenedScreen, since: Int, slot: Int, text: String) = op.awaitSlotUpdate("set page slot $slot with $text", sinceIndex = since) { update ->
             update.containerId == page.id && update.slot == slot && update.item?.dataComponentsPatch?.toString().orEmpty().contains(text)
         }
-        val (forgedPage, forgedMark) = openSetPage(setsMenu, 0, "Forged")
+        val (forgedPage, forgedMark) = openSetPage(setsMenu, forgedIcon.slot, "Forged")
         pageSlot(forgedPage, forgedMark, 11, "livetest:forged_helmet")
         pageSlot(forgedPage, forgedMark, 38, "livetest:forged_boots")
         pageSlot(forgedPage, forgedMark, 24, "Full set bonus")
@@ -1930,15 +1949,16 @@ class LiveServerFakePlayerIT {
         setSlots = op.slotUpdateCount()
         op.clickContainerSlot(setHomeAgain, hunterEntry.slot)
         val hunterTab = op.awaitScreenTitleContaining("Hunter Gear", sinceIndex = setScreens)
+        // One set icon, centred on row 1 (slot 13).
         op.awaitSlotUpdate("the Hunter set icon", sinceIndex = setSlots) { update ->
-            update.containerId == hunterTab.id && update.slot == 0 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("Full set bonus")
+            update.containerId == hunterTab.id && update.slot == 13 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("Full set bonus")
         }
         Thread.sleep(500)
         assertTrue(
-            op.slotUpdatesSince(setSlots).none { it.containerId == hunterTab.id && it.slot in 1..44 && it.item != null },
+            op.slotUpdatesSince(setSlots).none { it.containerId == hunterTab.id && it.slot / 9 in 1..4 && it.slot % 9 in 1..7 && it.slot != 13 && it.item != null },
             "[$platform] The Hunter Gear tab listed the set's pieces or weapon again next to its icon",
         )
-        val (hunterPage, hunterMark) = openSetPage(hunterTab, 0, "Hunter")
+        val (hunterPage, hunterMark) = openSetPage(hunterTab, 13, "Hunter")
         pageSlot(hunterPage, hunterMark, 11, "livetest:hunter_helmet")
         pageSlot(hunterPage, hunterMark, 38, "livetest:hunter_boots")
         pageSlot(hunterPage, hunterMark, 21, "livetest:ruby_dagger")

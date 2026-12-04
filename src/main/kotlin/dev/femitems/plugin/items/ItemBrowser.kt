@@ -4,6 +4,7 @@ import dev.femitems.plugin.ConfigParser
 import dev.femitems.plugin.Messages
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
+import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -33,8 +34,12 @@ object ItemCategories {
     const val ARMOR = "Armor"
     const val OTHER = "Other"
 
-    /** Items per category page: five rows, with the bottom row for navigation. */
+    /** Items per page of [page]: five rows, with the bottom row for navigation. */
     const val PAGE_SIZE = 45
+
+    /** A category page's grid: 7 columns inside the border, 4 rows between the header row and the navigation. */
+    const val GRID_COLUMNS = 7
+    const val GRID_ROWS = 4
 
     private val WEAPON_SUFFIXES = listOf("_SWORD", "_SPEAR")
     private val WEAPON_MATERIALS = setOf(Material.MACE, Material.TRIDENT, Material.BOW, Material.CROSSBOW)
@@ -95,27 +100,46 @@ object ItemCategories {
         data class Item(val index: Int) : Cell
     }
 
-    /** Slots the set icons take before the items: whole rows, so the items always start on a fresh row. */
-    private fun setSlots(setCount: Int): Int = if (setCount <= 0) 0 else (setCount + 8) / 9 * 9
+    /** The rows of a category page: set icons first, then the items from a fresh row; at most 7 per row. */
+    private fun gridRows(setCount: Int, itemCount: Int): List<List<Cell>> =
+        (0 until setCount).map { Cell.SetIcon(it) }.chunked(GRID_COLUMNS) +
+            (0 until itemCount).map { Cell.Item(it) }.chunked(GRID_COLUMNS)
 
-    /** Pages of a category with [setCount] set icons, then [itemCount] items from the next row on. */
+    /** Pages of a category with [setCount] set icons and [itemCount] items. */
     fun categoryPageCount(setCount: Int, itemCount: Int): Int =
-        maxOf(1, (setSlots(setCount) + itemCount + PAGE_SIZE - 1) / PAGE_SIZE)
+        maxOf(1, (gridRows(setCount, itemCount).size + GRID_ROWS - 1) / GRID_ROWS)
 
-    /** Slot (0-44) -> what goes there on [page]. */
+    /**
+     * Slot -> what goes there on [page] of a 6-row category page: rows 1-4 inside the border, each row centred
+     * (a row of 3 sits in the middle), set icons on their own rows before the items.
+     */
     fun categoryLayout(setCount: Int, itemCount: Int, page: Int): Map<Int, Cell> {
+        val rows = gridRows(setCount, itemCount)
         val clamped = page.coerceIn(0, categoryPageCount(setCount, itemCount) - 1)
-        val start = clamped * PAGE_SIZE
-        val itemStart = setSlots(setCount)
         val cells = LinkedHashMap<Int, Cell>()
-        for (slot in 0 until PAGE_SIZE) {
-            val at = start + slot
-            when {
-                at < setCount -> cells[slot] = Cell.SetIcon(at)
-                at >= itemStart && at - itemStart < itemCount -> cells[slot] = Cell.Item(at - itemStart)
-            }
+        rows.drop(clamped * GRID_ROWS).take(GRID_ROWS).forEachIndexed { row, cellsInRow ->
+            centredRow(row + 1, cellsInRow.size).zip(cellsInRow).forEach { (slot, cell) -> cells[slot] = cell }
         }
         return cells
+    }
+
+    /** Slots for [count] entries of a menu with a one-slot border, 7 per row from row 1, each row centred. */
+    fun centredSlots(count: Int): List<Int> =
+        (0 until count).chunked(GRID_COLUMNS).flatMapIndexed { row, entries -> centredRow(row + 1, entries.size) }
+
+    /** [count] (1-7) slots in the middle of [row], inside the border. */
+    private fun centredRow(row: Int, count: Int): List<Int> {
+        val start = row * 9 + 1 + (GRID_COLUMNS - count) / 2
+        return (start until start + count).toList()
+    }
+
+    /**
+     * The menu order: the names listed in items.yml's `categories:` first, in that order (case-insensitive), then
+     * the rest in their default order.
+     */
+    fun ordered(names: List<String>, preferred: List<String>): List<String> {
+        val rank = preferred.withIndex().associate { (index, name) -> name.lowercase(Locale.ROOT) to index }
+        return names.withIndex().sortedWith(compareBy({ rank[it.value.lowercase(Locale.ROOT)] ?: Int.MAX_VALUE }, { it.index })).map { it.value }
     }
 
     /** The slots inside a one-slot border of a [size]-slot menu (top-left to bottom-right). */
@@ -237,7 +261,10 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         override fun getInventory(): Inventory = backing
     }
 
-    /** Opens the category overview; call on [player]'s thread. [staff] = `/femitems gui`, false = `/items`. */
+    /**
+     * Opens the category overview; call on [player]'s thread. [staff] = `/femitems gui`, false = `/items`.
+     * Entries sit centred inside a gray border, in items.yml's `categories:` order; players don't see empty tabs.
+     */
     fun openHome(player: Player, staff: Boolean = true) {
         val current = items.current
         if (current.definitions.isEmpty()) {
@@ -249,46 +276,50 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val homes = ItemCategories.setHomes(grouped, allSets)
         val sets = allSets.filter { homes[it.id] == null } // the rest are shown inside their own category
         val categories = ItemCategories.withFixedEntries(ItemCategories.withoutSetOnly(grouped, allSets.flatMap { it.pieces }.toSet()))
-        val entries = categories.size + if (sets.isEmpty()) 0 else 1
-        // A one-slot border of gray panes around the entries (7 per row inside it).
-        val innerRows = ((entries + 6) / 7).coerceIn(1, 4)
-        val size = (innerRows + 2) * 9
+            // Staff keep the always-there Weapons and Tools entries; players only see tabs with something in them.
+            .filter { staff || it.ids.isNotEmpty() }
+        val byName = categories.associateBy { it.name }
+        val names = ItemCategories.ordered(
+            categories.map { it.name } + listOfNotNull(ItemCategories.ARMOR_SETS.takeIf { sets.isNotEmpty() && it !in byName }),
+            current.categories.map { it.name },
+        ).take(ItemCategories.GRID_COLUMNS * ItemCategories.GRID_ROWS)
+        val rows = ((names.size + ItemCategories.GRID_COLUMNS - 1) / ItemCategories.GRID_COLUMNS).coerceIn(1, ItemCategories.GRID_ROWS)
+        val size = (rows + 2) * 9
         val holder = Holder(staff)
         val inventory = Bukkit.createInventory(holder, size, title(homeTitle(staff)))
         holder.backing = inventory
         for (slot in 0 until size) inventory.setItem(slot, pane(BORDER_PANE))
-        val inner = ItemCategories.innerSlots(size)
-        var next = 0
-        for (category in categories) {
-            if (next >= inner.size) break
-            val icon = category.ids.firstOrNull()?.let(items::create) ?: ItemStack(EMPTY_ICONS[category.name] ?: Material.CHEST)
+        for ((slot, name) in ItemCategories.centredSlots(names.size).zip(names)) {
+            val style = style(name)
+            val category = byName[name]
+            val icon: ItemStack
+            val counts: List<String>
+            if (category == null) {
+                // The Armor Sets entry: every set with no category of its own.
+                icon = styleIcon(style) ?: items.create(chestPiece(sets.first())) ?: ItemStack(Material.IRON_CHESTPLATE)
+                counts = listOf("${sets.size} set${if (sets.size == 1) "" else "s"} with a full-set bonus")
+                holder.actions[slot] = Action.OpenSets(0)
+            } else {
+                icon = styleIcon(style) ?: category.ids.firstOrNull()?.let(items::create) ?: ItemStack(EMPTY_ICONS[category.name] ?: Material.CHEST)
+                val setCount = allSets.count { homes[it.id] == category.name }
+                counts = listOfNotNull(
+                    "${category.ids.size} item${if (category.ids.size == 1) "" else "s"}",
+                    if (setCount > 0) "$setCount armour set${if (setCount == 1) "" else "s"}" else null,
+                )
+                holder.actions[slot] = Action.OpenCategory(category.name, 0)
+            }
             icon.amount = 1
             icon.editMeta { meta ->
-                meta.displayName(plain(category.name, NamedTextColor.LIGHT_PURPLE))
-                val setCount = allSets.count { homes[it.id] == category.name }
-                val itemCount = category.ids.size
+                meta.displayName(heading(name, style))
                 val lore = ArrayList<Component>()
-                lore += plain("$itemCount item${if (itemCount == 1) "" else "s"}", NamedTextColor.GRAY)
-                if (setCount > 0) lore += plain("$setCount armour set${if (setCount == 1) "" else "s"}", NamedTextColor.GRAY)
+                style?.description?.mapTo(lore) { CustomItemService.legacy(it).colorIfAbsent(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false) }
+                if (lore.isNotEmpty()) lore += Component.empty()
+                lore += plain(counts.joinToString(" · "), NamedTextColor.DARK_GRAY)
+                lore += plain("» Click to open", NamedTextColor.YELLOW)
                 meta.lore(lore)
             }
             hideVanillaTooltip(icon)
-            val slot = inner[next++]
             inventory.setItem(slot, icon)
-            holder.actions[slot] = Action.OpenCategory(category.name, 0)
-        }
-        if (sets.isNotEmpty() && next < inner.size) {
-            // One entry for every armour set; its icon is the first set's chest piece (or first piece).
-            val icon = items.create(chestPiece(sets.first())) ?: ItemStack(Material.IRON_CHESTPLATE)
-            icon.amount = 1
-            icon.editMeta { meta ->
-                meta.displayName(plain(ItemCategories.ARMOR_SETS, NamedTextColor.LIGHT_PURPLE))
-                meta.lore(listOf(plain("${sets.size} set${if (sets.size == 1) "" else "s"} with a full-set bonus", NamedTextColor.GRAY)))
-            }
-            hideVanillaTooltip(icon)
-            val slot = inner[next]
-            inventory.setItem(slot, icon)
-            holder.actions[slot] = Action.OpenSets(0)
         }
         player.openInventory(inventory)
     }
@@ -299,17 +330,73 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val homes = ItemCategories.setHomes(ItemCategories.group(items.current.definitions.values), allSets)
         val sets = allSets.filter { homes[it.id] == null }
         if (sets.isEmpty()) return openHome(player, staff) // removed by a reload
-        val pages = ItemCategories.categoryPageCount(sets.size, 0)
+        openGrid(player, staff, ItemCategories.ARMOR_SETS, sets, emptyList(), requestedPage) { Action.OpenSets(it) }
+    }
+
+    /** A tab's style from items.yml's `categories:` (null = default look). */
+    private fun style(name: String): CategoryStyle? =
+        items.current.categories.firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    /** The style's own icon: a custom item or a vanilla one. */
+    private fun styleIcon(style: CategoryStyle?): ItemStack? {
+        val icon = style?.icon ?: return null
+        return if (icon.startsWith("minecraft:")) Material.matchMaterial(icon)?.let(::ItemStack) else items.create(icon)
+    }
+
+    /** A tab's name: bold, in its colour. */
+    private fun heading(name: String, style: CategoryStyle?): Component =
+        Component.text(name, style?.color?.let(TextColor::fromHexString) ?: NamedTextColor.LIGHT_PURPLE)
+            .decoration(TextDecoration.ITALIC, false).decoration(TextDecoration.BOLD, true)
+
+    /**
+     * A tab's page: a border in the tab's pane colour with its icon at the top, the set icons and then the items in
+     * centred rows of up to 7, and the navigation row at the bottom.
+     */
+    private fun openGrid(
+        player: Player, staff: Boolean, name: String, sets: List<SetBonusDefinition>, others: List<String>,
+        requestedPage: Int, open: (Int) -> Action,
+    ) {
+        val pages = ItemCategories.categoryPageCount(sets.size, others.size)
         val page = requestedPage.coerceIn(0, pages - 1)
+        val style = style(name)
         val holder = Holder(staff)
         val suffix = if (pages > 1) " (${page + 1}/$pages)" else ""
-        val inventory = Bukkit.createInventory(holder, 54, title("${homeTitle(staff)} • ${ItemCategories.ARMOR_SETS}$suffix"))
+        val inventory = Bukkit.createInventory(holder, 54, title("${homeTitle(staff)} • $name$suffix"))
         holder.backing = inventory
-        val here = Action.OpenSets(page)
-        for ((slot, cell) in ItemCategories.categoryLayout(sets.size, 0, page)) {
-            if (cell is ItemCategories.Cell.SetIcon) setIcon(inventory, holder, slot, sets[cell.index], here)
+        val border = pane(style?.pane ?: BORDER_PANE)
+        for (slot in 0 until 54) {
+            val inside = slot / 9 in 1..ItemCategories.GRID_ROWS && slot % 9 in 1..ItemCategories.GRID_COLUMNS
+            if (!inside) inventory.setItem(slot, border)
         }
-        navigation(inventory, holder, page, pages) { Action.OpenSets(it) }
+        // The header: the tab's icon with its name and description.
+        val header = styleIcon(style) ?: sets.firstOrNull()?.let { items.create(chestPiece(it)) } ?: others.firstOrNull()?.let(items::create)
+        header?.let { icon ->
+            icon.amount = 1
+            icon.editMeta { meta ->
+                meta.displayName(heading(name, style))
+                meta.lore(style?.description.orEmpty().map { CustomItemService.legacy(it).colorIfAbsent(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false) })
+            }
+            hideVanillaTooltip(icon)
+            inventory.setItem(HEADER_SLOT, icon)
+        }
+        val canTake = staff && player.hasPermission(GIVE_PERMISSION)
+        val here = open(page)
+        for ((slot, cell) in ItemCategories.categoryLayout(sets.size, others.size, page)) {
+            when (cell) {
+                is ItemCategories.Cell.SetIcon -> setIcon(inventory, holder, slot, sets[cell.index], here)
+                is ItemCategories.Cell.Item -> {
+                    val id = others[cell.index]
+                    val icon = items.create(id) ?: continue
+                    icon.amount = 1
+                    icon.editMeta { meta ->
+                        meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1 · Shift-click: take a stack" else null))
+                    }
+                    inventory.setItem(slot, icon)
+                    if (canTake) holder.actions[slot] = Action.Take(id)
+                }
+            }
+        }
+        navigation(inventory, holder, page, pages, open)
         player.openInventory(inventory)
     }
 
@@ -410,31 +497,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val sets = allSets.filter { homes[it.id] == category.name }
         val onSetPages = sets.flatMap { it.pieces + ItemCategories.rowWeapons(it, category) }.toSet()
         val others = category.ids.filterNot(onSetPages::contains)
-        val pages = ItemCategories.categoryPageCount(sets.size, others.size)
-        val page = requestedPage.coerceIn(0, pages - 1)
-        val holder = Holder(staff)
-        val suffix = if (pages > 1) " (${page + 1}/$pages)" else ""
-        val inventory = Bukkit.createInventory(holder, 54, title("${homeTitle(staff)} • ${category.name}$suffix"))
-        holder.backing = inventory
-        val canTake = staff && player.hasPermission(GIVE_PERMISSION)
-        val here = Action.OpenCategory(category.name, page)
-        for ((slot, cell) in ItemCategories.categoryLayout(sets.size, others.size, page)) {
-            when (cell) {
-                is ItemCategories.Cell.SetIcon -> setIcon(inventory, holder, slot, sets[cell.index], here)
-                is ItemCategories.Cell.Item -> {
-                    val id = others[cell.index]
-                    val icon = items.create(id) ?: continue
-                    icon.amount = 1
-                    icon.editMeta { meta ->
-                        meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1 · Shift-click: take a stack" else null))
-                    }
-                    inventory.setItem(slot, icon)
-                    if (canTake) holder.actions[slot] = Action.Take(id)
-                }
-            }
-        }
-        navigation(inventory, holder, page, pages) { Action.OpenCategory(category.name, it) }
-        player.openInventory(inventory)
+        openGrid(player, staff, category.name, sets, others, requestedPage) { Action.OpenCategory(category.name, it) }
     }
 
     /**
@@ -458,11 +521,11 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
 
     private fun homeTitle(staff: Boolean): String = if (staff) "Custom items" else "Items"
 
-    /** The bottom row: back to the categories, previous / next page, gray panes between. */
+    /** The bottom row (over the border): back to the categories, previous / next page and where you are. */
     private fun navigation(inventory: Inventory, holder: Holder, page: Int, pages: Int, open: (Int) -> Action) {
-        for (slot in BACK_SLOT until 54) inventory.setItem(slot, pane(BORDER_PANE))
         inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back to categories"))
         holder.actions[BACK_SLOT] = Action.Home
+        if (pages > 1) inventory.setItem(PAGE_SLOT, button(Material.PAPER, "Page ${page + 1} of $pages"))
         if (page > 0) {
             inventory.setItem(PREVIOUS_SLOT, button(Material.SPECTRAL_ARROW, "Previous page"))
             holder.actions[PREVIOUS_SLOT] = open(page - 1)
@@ -544,6 +607,9 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         private const val BACK_SLOT = 45
         private const val PREVIOUS_SLOT = 48
         private const val NEXT_SLOT = 50
+        private const val PAGE_SLOT = 49
+        /** A tab page's header: its icon, top middle. */
+        private const val HEADER_SLOT = 4
         private val BORDER_PANE = Material.GRAY_STAINED_GLASS_PANE
         private val SET_PANE = Material.BLACK_STAINED_GLASS_PANE
         // A set's page: the armour in a column (column 2), its weapon beside the chestplate, the bonus on the right.

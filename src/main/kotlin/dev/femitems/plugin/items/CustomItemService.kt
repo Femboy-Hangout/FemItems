@@ -60,6 +60,8 @@ class LoadedItems(
 
     /** Armour set bonuses from every content pack. */
     val sets: List<SetBonusDefinition> = packs.flatMap(ContentPack::sets)
+    /** The item browser's tab styles, in menu order (first listing of a name wins). */
+    val categories: List<CategoryStyle> = packs.flatMap(ContentPack::categories).distinctBy { it.name.lowercase(java.util.Locale.ROOT) }
 
     /** `replaces:` looks, by material: the plain-text name and lore lines -> the custom item id they become. */
     val replacements: Map<Material, Map<List<String>, String>> = definitions.values
