@@ -33,6 +33,7 @@ All commands require `femitems.reload` (operators by default). `/femi` is an ali
 | `/femitems debug` | Toggles mob-death diagnostics in the console. |
 | `/femitems items` | Lists all custom item IDs. |
 | `/femitems gui` | Opens a GUI of all custom items by category. With `femitems.give`, click an item to take one (shift-click for a stack). |
+| `/items` (or `/customitems`) | For every player (allowed unless `femitems.items` is set to false, so it also works right after a PlugMan reload): the same menus, view only and without item ids. Each item lists how to get it, from config.yml: "Crafting table", "Smithing table: Netherite Sword + Platinum Ingot", "Furnace: smelt Stone Platinum Ore" or "Dropped by Molten Warden (12%)". Staff see these lines in `/femitems gui` too. |
 | `/femitems stats` | Shows the sizes of FemItems' internal per-player stores (playbacks, bossbars, volumes, shuffle, listeners) plus custom item and recipe counts; useful to confirm nothing grows over time. |
 | `/femitems pack` | Shows the custom item resource pack status and re-checks the uploaded copy (after uploading a new version). |
 | `/femitems give <player> <namespace:item> [amount]` | Gives a custom item. Requires `femitems.give` (operators by default). |

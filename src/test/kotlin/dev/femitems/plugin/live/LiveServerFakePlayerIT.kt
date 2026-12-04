@@ -1213,7 +1213,48 @@ class LiveServerFakePlayerIT {
         op.clickContainerSlot(gems, 45) // back
         val backHome = op.awaitScreenTitleContaining("Custom items", sinceIndex = browseScreens)
         assertEquals("Custom items", backHome.title)
+        // The staff menu shows how to get each item too (the ruby is smelted from raw ruby).
+        assertTrue(
+            Regex("How to get:.*Furnace: smelt").containsMatchIn(
+                op.slotUpdatesSince(slotsBeforeGems).first { it.containerId == gems.id && it.slot == 0 }.item.toString(),
+            ),
+            "[$platform] The staff menu's ruby has no how-to-get line",
+        )
         op.closeContainer(backHome)
+
+        // C9b. /items for players (FakeGuest is not op): the same menus titled "Items", each item with how to get
+        //      it (smelting, drops) and no take hint; clicking an item gives nothing.
+        var guestScreens = guest.openedScreenCount()
+        var guestSlots = guest.slotUpdateCount()
+        guest.sendCommand("items")
+        val guestHome = guest.awaitScreenTitleContaining("Items", sinceIndex = guestScreens)
+        assertEquals("Items", guestHome.title)
+        guest.awaitSlotUpdate("the Gems entry in /items", sinceIndex = guestSlots) { update ->
+            update.containerId == guestHome.id && update.slot == 13 && ruby.containsMatchIn(update.item?.dataComponentsPatch?.toString().orEmpty())
+        }
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(guestHome, 13)
+        val guestGems = guest.awaitScreenTitleContaining("Items • Gems", sinceIndex = guestScreens)
+        val guestRuby = guest.awaitSlotUpdate("the ruby with how to get it", sinceIndex = guestSlots) { update ->
+            update.containerId == guestGems.id && update.slot == 0 && update.item.toString().contains("How to get:")
+        }
+        assertTrue("Furnace: smelt" in guestRuby.item.toString(), "[$platform] /items: no smelting line for the ruby: ${guestRuby.item}")
+        val guestRaw = guest.awaitSlotUpdate("the raw ruby with its drop", sinceIndex = guestSlots) { update ->
+            update.containerId == guestGems.id && update.slot == 1 && update.item.toString().contains("Dropped by")
+        }
+        assertTrue("(100%)" in guestRaw.item.toString(), "[$platform] /items: the drop line has no chance: ${guestRaw.item}")
+        assertTrue("Click: take" !in guestRaw.item.toString(), "[$platform] /items offers to take items: ${guestRaw.item}")
+        val guestChatBeforeClick = guest.chatCount()
+        val guestItemsBeforeClick = guest.receivedItemCount()
+        guest.clickContainerSlot(guestGems, 1)
+        Thread.sleep(1000)
+        assertTrue(
+            guest.receivedItemsSince(guestItemsBeforeClick).none { it.dataComponentsPatch?.toString().orEmpty().contains("livetest:raw_ruby") } &&
+                guest.chatSince(guestChatBeforeClick).none { it.contains("Gave") },
+            "[$platform] Clicking an item in /items gave it to a player",
+        )
+        guest.closeContainer(guestGems)
 
         // C10. Teleport ability (ruby sword: 5 blocks, 2 s cooldown): right-click dashes forward, a second
         // click right away says to wait and does not move, and a wall stops the dash in front of it.

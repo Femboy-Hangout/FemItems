@@ -9,6 +9,9 @@ permissions:
   femitems.reload:
     description: Allows /femitems (info), /femitems reload, /femitems debug, /femitems items, and /femitems gui (view only without femitems.give).
     default: op
+  femitems.items:
+    description: Allows /items (alias /customitems), a view-only browser of the custom items with how to get each one.
+    default: true
   femitems.give:
     description: Allows /femitems give <player> <item> [amount] for custom items.
     default: op

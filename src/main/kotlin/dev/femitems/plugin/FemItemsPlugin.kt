@@ -161,10 +161,11 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             val registrar = event.registrar()
             val labels = registrar.register(buildRootCommand("femitems")) +
                 registrar.register(buildRootCommand("femi")) +
+                registrar.register(buildItemsCommand(), "Browse the server's custom items", listOf("customitems")) +
                 (jukeboxCommands?.let { registrar.register(it.build(), "Play NBS music and manage Custom Jukeboxes") } ?: emptySet())
             // Paper also registers femitems:femitems, femitems:femi and femitems:femjukebox; only the plain ones are wanted.
             val namespace = pluginMeta.name.lowercase()
-            val namespaced = labels.filter { ':' in it } + listOf("femitems", "femi", "femjukebox").map { "$namespace:$it" }
+            val namespaced = labels.filter { ':' in it } + listOf("femitems", "femi", "femjukebox", "items", "customitems").map { "$namespace:$it" }
             removeRootCommands(registrar.dispatcher.root, namespaced.distinct())
         }
     }
@@ -253,6 +254,29 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             )
             .build()
 
+    /**
+     * `/items` (alias `/customitems`): the item browser for everyone, view only. Allowed unless `femitems.items` is
+     * explicitly denied: the plugin.yml default (true) is only registered on a full start, so after a hot reload
+     * (PlugMan) the permission would be unknown and only ops could use the command.
+     */
+    private fun buildItemsCommand(): LiteralCommandNode<CommandSourceStack> =
+        Commands.literal("items")
+            .requires { source -> itemsAllowed(source.sender) }
+            .executes { context ->
+                val player = context.source.executor as? Player ?: context.source.sender as? Player
+                if (player == null) {
+                    context.source.sender.sendMessage(Messages.playersOnly())
+                    return@executes 0
+                }
+                player.scheduler.run(this, { itemBrowser.openHome(player, staff = false) }, null)
+                Command.SINGLE_SUCCESS
+            }
+            .build()
+
+    /** `/items` is for everyone unless a permission plugin denies `femitems.items`. */
+    private fun itemsAllowed(sender: CommandSender): Boolean =
+        allowedUnlessDenied(sender.isPermissionSet(ITEMS_PERMISSION), sender.hasPermission(ITEMS_PERMISSION))
+
     /** `/femitems give <player> <namespace:item> [amount]` — the amount is an optional trailing number. */
     private fun giveCustomItem(sender: CommandSender, targets: List<Player>, input: String): Int {
         val parts = input.trim().split(Regex("\\s+"))
@@ -299,6 +323,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val skipped: List<String> = emptyList(),
         val blockedLoot: Set<Material> = emptySet(),
         val effectsAffectPlayers: Boolean = false,
+        /** "How to get" lines per custom item, for the item browser. */
+        val sources: Map<String, List<String>> = emptyMap(),
     )
 
     private class RecipeSwap(val registered: Set<NamespacedKey>, val added: Set<NamespacedKey>)
@@ -396,7 +422,12 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             val recipes = parsed.recipes.flatMap { definition -> toBukkitRecipes(definition, items) }
             // A drop or recipe naming a missing custom item is left out; everything else still loads.
             for (entry in parsed.skipped) logger.warning("config.yml: $entry. Everything else in config.yml still loads.")
-            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers))
+            val sources = dev.femitems.plugin.items.ItemSources.describe(parsed.recipes, parsed.mobRules) { id ->
+                items.definitions[id]?.let { definition ->
+                    definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key
+                }
+            }
+            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, sources))
         } catch (exception: ContentPackException) {
             val line = ConfigParser.findErrorLine(exception, exception.file).takeIf { it > 0 }
             val detail = ConfigParser.conciseError(exception)
@@ -419,6 +450,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         blockedLoot = content.blockedLoot
         perks.effectsAffectPlayers = content.effectsAffectPlayers
         setBonuses.effectsAffectPlayers = content.effectsAffectPlayers
+        itemBrowser.sources = content.sources
         val swap = replaceRegisteredRecipes(content.recipes)
         discoverRecipesForOnlinePlayers(swap.added)
         logger.info("Loaded ${content.mobRules.size} mob rules and ${content.definitionCount} recipes.")
@@ -780,6 +812,11 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     }
 
     companion object {
+        const val ITEMS_PERMISSION = "femitems.items"
+
+        /** A permission that is on unless something sets it to false (not even registered still allows). */
+        internal fun allowedUnlessDenied(isSet: Boolean, has: Boolean): Boolean = !isSet || has
+
         /** Spawns that farm-safe drop rules ignore by default (`ignore-spawners`). */
         private val SPAWNER_REASONS = setOf(
             org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.SPAWNER,
