@@ -633,30 +633,41 @@ class CustomItemsTest {
         val homes = ItemCategories.setHomes(categories, listOf(set("platinum", "ns:p_helmet", "ns:p_boots"), set("tidecaller", "ns:t_helmet", "ns:t_boots")))
         assertEquals(mapOf("ns:platinum" to "Platinum", "ns:tidecaller" to null), homes)
 
-        // One set icon takes the first row (items start on a fresh row): 36 + 45 + 19.
+        // Pages hold 4 rows of 7; one set icon takes a row of its own: 1 + ceil(100 / 7) = 16 rows = 4 pages.
         val ids = (1..100).map { "ns:i$it" }
-        assertEquals(3, ItemCategories.categoryPageCount(1, ids.size))
-        assertEquals(1, ItemCategories.categoryPageCount(0, 45))
-        assertEquals(1, ItemCategories.categoryPageCount(1, 36))
-        assertEquals(2, ItemCategories.categoryPageCount(1, 37))
+        assertEquals(4, ItemCategories.categoryPageCount(1, ids.size))
+        assertEquals(1, ItemCategories.categoryPageCount(0, 28))
+        assertEquals(2, ItemCategories.categoryPageCount(0, 29))
+        assertEquals(1, ItemCategories.categoryPageCount(1, 21))
+        assertEquals(2, ItemCategories.categoryPageCount(1, 22))
         assertEquals(1, ItemCategories.categoryPageCount(0, 0))
     }
 
     @Test
-    fun `category pages show set icons first, then the items from the next row`() {
+    fun `category pages show set icons first, then the items from the next row, each row centred`() {
         val Set = ItemCategories.Cell::SetIcon
         val Item = ItemCategories.Cell::Item
-        // Six boss sets and two loose items: the sets fill slots 0-5, the items start on row 2 (slot 9).
+        // Six boss sets and two loose items: the sets centred on row 1 (slots 10-15 of 10-16), the items on row 2.
         assertEquals(
-            (0..5).associateWith { Set(it) } + mapOf(9 to Item(0), 10 to Item(1)),
+            (0..5).associate { 10 + it to Set(it) } + mapOf(21 to Item(0), 22 to Item(1)),
             ItemCategories.categoryLayout(6, 2, 0),
         )
-        // No sets: items from slot 0.
-        assertEquals(mapOf(0 to Item(0), 1 to Item(1)), ItemCategories.categoryLayout(0, 2, 0))
-        // Paging: 10 sets take two rows (18 slots), so 30 items fill to slot 47: page 1 has the last 3.
+        // No sets: the items start on row 1; a full row fills columns 1-7, the rest is centred.
+        assertEquals((0..6).associate { 10 + it to Item(it) } + mapOf(21 to Item(7), 22 to Item(8), 23 to Item(9)), ItemCategories.categoryLayout(0, 10, 0))
+        assertEquals(mapOf(13 to Item(0)), ItemCategories.categoryLayout(0, 1, 0))
+        // Paging: 10 sets take two rows, 30 items five more: page 1 has the last 3 item rows (items 14-29).
         assertEquals(2, ItemCategories.categoryPageCount(10, 30))
-        assertEquals(mapOf(0 to Item(27), 1 to Item(28), 2 to Item(29)), ItemCategories.categoryLayout(10, 30, 1))
-        assertEquals(mapOf(0 to Set(0)), ItemCategories.categoryLayout(1, 0, 5), "a page past the end shows the last one")
+        val second = ItemCategories.categoryLayout(10, 30, 1)
+        assertEquals((10..16).associateWith { Item(it + 4) } + (19..25).associateWith { Item(it + 2) } + mapOf(30 to Item(28), 31 to Item(29)), second)
+        assertEquals(mapOf(13 to Set(0)), ItemCategories.categoryLayout(1, 0, 5), "a page past the end shows the last one")
+        // The main menu: entries centred in rows of 7 from row 1.
+        assertEquals(listOf(12, 13, 14), ItemCategories.centredSlots(3))
+        assertEquals((10..16).toList() + listOf(21, 22), ItemCategories.centredSlots(9))
+        // items.yml's categories: order first (any case), the rest after in their default order.
+        assertEquals(
+            listOf("Crafted Gear", "Armor Sets", "Platinum", "Weapons", "Boss Loot"),
+            ItemCategories.ordered(listOf("Weapons", "Boss Loot", "Platinum", "Crafted Gear", "Armor Sets"), listOf("crafted gear", "Armor Sets", "Platinum", "Missing")),
+        )
         // The main menu's border: inner slots of a 4-row menu are rows 1-2, columns 1-7.
         assertEquals((10..16).toList() + (19..25).toList(), ItemCategories.innerSlots(36))
     }
@@ -909,6 +920,49 @@ class CustomItemsTest {
         assertEquals(1.0, same.length().let { kotlin.math.hypot(same.x, same.z) }, 1e-9, "a target on the same spot is still pushed")
         assertEquals(listOf(0.0), Abilities.spread(1, 30.0))
         assertEquals(listOf(-15.0, -7.5, 0.0, 7.5, 15.0), Abilities.spread(5, 30.0))
+    }
+
+    @Test
+    fun `categories set the browser's tab order, icon, colour, border and description`(@TempDir root: Path) {
+        pack(
+            root, "ns",
+            """
+            categories:
+              Boss Loot:
+                icon: ns:mace
+                color: "#ff8c42"
+                pane: orange
+                description: ["Dropped by bosses", "Soulbound"]
+              Armor Sets: { icon: diamond_chestplate, description: Full-set bonuses }
+              Crafted Gear: {}
+            items:
+              mace:
+                material: MACE
+                texture: t
+                category: Boss Loot
+            """,
+            "t",
+        )
+        val categories = ContentPackLoader(root, { true }, { true }).load().single().categories
+        assertEquals(
+            listOf(
+                CategoryStyle("Boss Loot", "ns:mace", "#ff8c42", Material.ORANGE_STAINED_GLASS_PANE, listOf("Dropped by bosses", "Soulbound")),
+                CategoryStyle("Armor Sets", "minecraft:diamond_chestplate", description = listOf("Full-set bonuses")),
+                CategoryStyle("Crafted Gear"),
+            ),
+            categories,
+        )
+
+        fun error(yaml: String): String {
+            val folder = root.resolve("e-${System.nanoTime()}")
+            pack(folder, "ns", "items:\n  a:\n    material: PAPER\n    texture: t\ncategories:\n  Gems:\n    $yaml\n", "t")
+            return assertFailsWith<ContentPackException> { ContentPackLoader(folder, { true }, { true }).load() }.message!!
+        }
+        assertContains(error("icon: ns:missing"), "categories.Gems.icon: unknown custom item 'ns:missing'")
+        assertContains(error("icon: not_an_item"), "categories.Gems.icon: unknown item 'not_an_item'")
+        assertContains(error("color: red"), "categories.Gems.color must look like")
+        assertContains(error("pane: sparkly"), "categories.Gems.pane: unknown colour 'sparkly'")
+        assertContains(error("colour: \"#ffffff\""), "categories.Gems.colour: unknown option")
     }
 
     @Test

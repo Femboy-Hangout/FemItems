@@ -216,6 +216,21 @@ The `/femitems gui` set row describes all of these in plain words. Players with 
               proc-particle: firework, proc-sound: item.trident.thunder, lightning: true }
 ```
 
+**Menu tabs (`categories:`).** The item menus (`/items` and `/femitems gui`) list one tab per category, centred inside a border; each tab page has its icon at the top and its items in centred rows. An optional top-level `categories:` section in items.yml sets the tab order (the order listed; tabs not listed follow in their default order) and their look. `Armor Sets` is the entry for sets that have no category of their own.
+
+```yaml
+categories:
+  Crafted Gear: { icon: ns:emberblade, color: "#f59e0b", pane: orange, description: "Made at a crafting table" }
+  Armor Sets:   { icon: diamond_chestplate, description: "Wear all 4 pieces for a bonus" }
+  Boss Loot:
+    icon: ns:molten_mace          # a custom item or a vanilla item; default: the tab's first item
+    color: "#ff8c42"              # the tab's name colour; default pink
+    pane: red                     # the tab page's border, a dye colour; default gray
+    description: ["Dropped by bosses", "Soulbound"]
+```
+
+Players don't see empty tabs; staff still see the Weapons and Tools entries.
+
 **Abilities.** `ability:` gives an item a right-click power with a per-player cooldown:
 
 ```yaml

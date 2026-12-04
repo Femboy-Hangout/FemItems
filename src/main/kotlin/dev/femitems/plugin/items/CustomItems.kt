@@ -308,12 +308,30 @@ data class ContentPack(
     val items: List<CustomItemDefinition>,
     val equipment: List<EquipmentDefinition>,
     val sets: List<SetBonusDefinition> = emptyList(),
+    /** `categories:` - how the item browser shows its tabs, in the order listed. */
+    val categories: List<CategoryStyle> = emptyList(),
 ) {
     fun texturePath(texture: String): Path = folder.resolve("textures").resolve("$texture.png")
 
     /** A `model-file:` model (see [CustomItemDefinition.modelFile]). */
     fun modelPath(model: String): Path = folder.resolve("models").resolve("$model.json")
 }
+
+/**
+ * How the item browser shows one tab (`categories:` in items.yml). The order they are listed in is the menu order;
+ * `Armor Sets` names the entry that lists the sets.
+ */
+data class CategoryStyle(
+    val name: String,
+    /** A custom item id (`ns:key`) or a vanilla material; null = the tab's first item. */
+    val icon: String? = null,
+    /** `#rrggbb` for the tab's name; null = the default pink. */
+    val color: String? = null,
+    /** The tab page's border: a stained glass pane; null = gray. */
+    val pane: Material? = null,
+    /** Lines under the tab's name. */
+    val description: List<String> = emptyList(),
+)
 
 /** Thrown for a content-pack problem, naming the file so it can be reported with a line number. */
 class ContentPackException(val file: File, message: String) : IllegalArgumentException(message)
@@ -340,6 +358,7 @@ class ContentPackLoader(
         val packs = folders.map(::loadPack)
         validateSets(packs)
         validateRepairItems(packs)
+        validateCategoryIcons(packs)
         // Equip sounds come from the equipment entry, which may live in another pack.
         val sounds = packs.flatMap(ContentPack::equipment).mapNotNull { e -> e.equipSound?.let { e.id to it } }.toMap()
         return packs.map { pack ->
@@ -357,6 +376,22 @@ class ContentPackLoader(
                     throw ContentPackException(
                         pack.folder.resolve("items.yml").toFile(),
                         "contents/${pack.namespace} items.${item.key}.repair-with: unknown custom item '$repairWith'",
+                    )
+                }
+            }
+        }
+    }
+
+    /** A category's custom icon may come from any pack. */
+    private fun validateCategoryIcons(packs: List<ContentPack>) {
+        val ids = packs.flatMap(ContentPack::items).map(CustomItemDefinition::id).toSet()
+        for (pack in packs) {
+            for (category in pack.categories) {
+                val icon = category.icon ?: continue
+                if (!icon.startsWith("minecraft:") && icon !in ids) {
+                    throw ContentPackException(
+                        pack.folder.resolve("items.yml").toFile(),
+                        "contents/${pack.namespace} categories.${category.name}.icon: unknown custom item '$icon'",
                     )
                 }
             }
@@ -397,6 +432,7 @@ class ContentPackLoader(
         val items = ArrayList<CustomItemDefinition>()
         val equipment = ArrayList<EquipmentDefinition>()
         val sets = ArrayList<SetBonusDefinition>()
+        val categories = ArrayList<CategoryStyle>()
         for (path in yamlFiles) {
             val file = path.toFile()
             val yaml = YamlConfiguration()
@@ -421,10 +457,49 @@ class ContentPackLoader(
                     sets += readSet(section.getConfigurationSection(key), namespace, key, "$where sets.$key", file)
                 }
             }
+            yaml.getConfigurationSection("categories")?.let { section ->
+                for (key in section.getKeys(false)) {
+                    categories += readCategory(section.getConfigurationSection(key), key, "$where categories.$key", file)
+                }
+            }
         }
-        val pack = ContentPack(namespace, folder, items, equipment, sets)
+        val pack = ContentPack(namespace, folder, items, equipment, sets, categories)
         validate(pack)
         return pack
+    }
+
+    /** `categories: { Boss Loot: { icon: ns:molten_mace, color: "#ff8c42", pane: orange, description: "..." } }`. */
+    private fun readCategory(section: ConfigurationSection?, name: String, where: String, file: File): CategoryStyle {
+        if (section == null) throw ContentPackException(file, "$where must be a section (options: ${CATEGORY_OPTIONS.joinToString(", ")})")
+        for (option in section.getKeys(false)) {
+            if (option !in CATEGORY_OPTIONS) throw ContentPackException(file, "$where.$option: unknown option (options: ${CATEGORY_OPTIONS.joinToString(", ")})")
+        }
+        val icon = section.getString("icon")?.trim()?.takeIf(String::isNotEmpty)?.let { raw ->
+            val lower = raw.lowercase(Locale.ROOT)
+            if (lower.startsWith("minecraft:") || ':' !in lower) {
+                val name = lower.removePrefix("minecraft:")
+                // By enum name: no server registry needed (unit tests), and legacy or air names are refused.
+                runCatching { Material.valueOf(name.uppercase(Locale.ROOT)) }.getOrNull()?.takeIf { !it.name.startsWith("LEGACY_") && it != Material.AIR }
+                    ?: throw ContentPackException(file, "$where.icon: unknown item '$raw' (a custom item id like ns:key, or a vanilla item)")
+                "minecraft:$name"
+            } else {
+                lower // a custom item: checked once every pack is loaded
+            }
+        }
+        val color = section.getString("color")?.trim()?.takeIf(String::isNotEmpty)?.also {
+            if (!CATEGORY_COLOR.matches(it)) throw ContentPackException(file, "$where.color must look like \"#ff8c42\"")
+        }
+        val pane = section.getString("pane")?.trim()?.takeIf(String::isNotEmpty)?.let { raw ->
+            runCatching { Material.valueOf(raw.uppercase(Locale.ROOT).replace(' ', '_') + "_STAINED_GLASS_PANE") }.getOrNull()
+                ?: throw ContentPackException(file, "$where.pane: unknown colour '$raw' (a dye colour: white, orange, magenta, light_blue, yellow, lime, pink, gray, light_gray, cyan, purple, blue, brown, green, red, black)")
+        }
+        val description = when (val raw = section.get("description")) {
+            null -> emptyList()
+            is String -> listOf(raw)
+            is List<*> -> raw.map { it?.toString() ?: "" }
+            else -> throw ContentPackException(file, "$where.description must be text or a list of lines")
+        }
+        return CategoryStyle(name, icon, color, pane, description)
     }
 
     private fun readEquipment(section: ConfigurationSection?, namespace: String, key: String, where: String, file: File): EquipmentDefinition {
@@ -948,6 +1023,8 @@ class ContentPackLoader(
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")
         private val ABILITY_OPTIONS = listOf("type", "cooldown", "cooldown-message")
+        private val CATEGORY_OPTIONS = listOf("icon", "color", "pane", "description")
+        private val CATEGORY_COLOR = Regex("#[0-9a-fA-F]{6}")
         private val ON_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "heal",
             "proc-particle", "proc-particles", "proc-sound", "lightning")
         private val OPTION_HINTS = mapOf(
