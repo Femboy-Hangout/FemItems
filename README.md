@@ -208,7 +208,12 @@ A set can also give these (any mix; the boss armour sets use them):
 
 The `/femitems gui` set row describes all of these in plain words. Players with a weapon bonus or freezing immunity are counted as `set_extras` in `/femitems stats`.
 
-**On-hit effects.** `on-hit:` adds a light touch to every fully charged melee hit (spam-clicking adds nothing): `particle` (any particle without extra data), `particles` (count), `sound`, and with `chance` (percent) a small extra: `effect` on the target (`level` max 5, `duration` max 10 s), `fire` seconds, or `heal` for the attacker (max 4). The limits keep it a style touch rather than a big boost.
+**On-hit effects.** `on-hit:` adds a light touch to every fully charged melee hit (spam-clicking adds nothing): `particle` (any particle without extra data), `particles` (count), `sound`, and with `chance` (percent) a small extra: `effect` on the target (`level` max 5, `duration` max 10 s), `fire` seconds, or `heal` for the attacker (max 4). The limits keep it a style touch rather than a big boost. So players can see when the extra lands, it can also have its own look, shown only then: `proc-particle`, `proc-particles` (count, default 20), `proc-sound`, and `lightning: true` (a harmless flash on the target). Against a player with `item-effects.affect-players` off, nothing lands, so only the normal particle and sound show.
+
+```yaml
+    on-hit: { particle: electric_spark, sound: item.trident.hit, chance: 20, effect: weakness, duration: 2,
+              proc-particle: firework, proc-sound: item.trident.thunder, lightning: true }
+```
 
 **Abilities.** `ability:` gives an item a right-click power with a per-player cooldown:
 

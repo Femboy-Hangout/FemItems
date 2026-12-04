@@ -111,7 +111,8 @@ data class ItemAbility(
 /**
  * A light, mostly cosmetic effect on every fully charged melee hit (`on-hit:` in items.yml): [particle] and
  * [sound] always, and with [chancePercent] a small extra: a potion [effect] on the target, [fireSeconds] of fire,
- * or [heal] health for the attacker.
+ * or [heal] health for the attacker. When that extra happens it can also show its own burst ([procParticle],
+ * [procSound]) and a harmless [lightning] flash, so players see the hit that "landed".
  */
 data class OnHitEffect(
     /** Bukkit particle name (e.g. `SNOWFLAKE`); null = none. */
@@ -126,6 +127,13 @@ data class OnHitEffect(
     val durationSeconds: Double = 1.0,
     val fireSeconds: Double = 0.0,
     val heal: Double = 0.0,
+    /** Particle burst only when the extra happens; null = none. */
+    val procParticle: String? = null,
+    val procParticleCount: Int = 20,
+    /** Sound only when the extra happens; null = none. */
+    val procSound: String? = null,
+    /** A harmless lightning flash on the target when the extra happens. */
+    val lightning: Boolean = false,
 )
 
 /**
@@ -847,6 +855,14 @@ class ContentPackLoader(
             durationSeconds = ranged("duration", 1.0, 0.05..10.0),
             fireSeconds = ranged("fire", 0.0, 0.0..10.0),
             heal = ranged("heal", 0.0, 0.0..4.0),
+            procParticle = section.getString("proc-particle")?.trim()?.uppercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
+                if (!particleExists(it)) throw ContentPackException(file, "$where.proc-particle: unknown particle '$it' (or one that needs extra data, like DUST)")
+            },
+            procParticleCount = ranged("proc-particles", 20.0, 1.0..60.0).toInt(),
+            procSound = section.getString("proc-sound")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
+                if (NamespacedKey.fromString(it) == null) throw ContentPackException(file, "$where.proc-sound: invalid sound '$it'")
+            },
+            lightning = flag(section, "lightning", where, file),
         )
     }
 
@@ -932,7 +948,8 @@ class ContentPackLoader(
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")
         private val ABILITY_OPTIONS = listOf("type", "cooldown", "cooldown-message")
-        private val ON_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "heal")
+        private val ON_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "heal",
+            "proc-particle", "proc-particles", "proc-sound", "lightning")
         private val OPTION_HINTS = mapOf(
             "damage" to "attack-damage", "attack_damage" to "attack-damage", "attack-dmg" to "attack-damage",
             "speed" to "attack-speed", "attack_speed" to "attack-speed",

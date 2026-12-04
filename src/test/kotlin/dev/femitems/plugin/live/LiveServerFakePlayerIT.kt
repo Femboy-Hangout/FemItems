@@ -1376,7 +1376,8 @@ class LiveServerFakePlayerIT {
             itemsFile,
             Files.readString(itemsFile)
                 .replace("    attack-speed: 2\n", "    attack-speed: 2.5\n    soulbound: true\n" +
-                    "    on-hit: { particle: flame, sound: block.amethyst_block.chime, effect: slowness, duration: 2 }\n")
+                    "    on-hit: { particle: flame, sound: block.amethyst_block.chime, effect: slowness, duration: 2, " +
+                    "proc-particle: lava, proc-sound: entity.blaze.shoot, lightning: true }\n")
                 .replace("    texture: item/raw_ruby\n", "    texture: item/raw_ruby\n    announce: true\n"),
         )
         // Out-of-date copies stored away (only the item id, no version, like copies made before an items.yml
@@ -1423,19 +1424,31 @@ class LiveServerFakePlayerIT {
         server.sendConsoleCommand("clear FakeOp minecraft:bundle")
         Thread.sleep(500)
 
-        // C14. On-hit: a fully charged hit plays the sound (and slows); a spam-click right after it adds nothing.
+        // C14. On-hit: a fully charged hit plays the sound (and slows), and because the effect landed (chance 100)
+        //      also the proc sound and a harmless lightning flash; a spam-click right after it adds nothing.
         val hitPig = summonPig()
         Thread.sleep(1000) // full swing
         val soundMark = op.soundCount()
         val pigHealthMark = op.entityHealthCount()
+        val onHitBoltMark = op.spawnedEntityCount()
         op.attack(hitPig)
         op.attack(hitPig)
         op.awaitEntityHealth(hitPig, sinceIndex = pigHealthMark) { it < 100f }
         op.awaitSoundContaining("amethyst_block.chime", sinceIndex = soundMark)
+        op.awaitSoundContaining("blaze.shoot", sinceIndex = soundMark)
+        op.awaitSpawnedEntity("LIGHTNING_BOLT", sinceIndex = onHitBoltMark)
         Thread.sleep(1000)
         assertEquals(
             1, op.soundsSince(soundMark).count { it.name.contains("amethyst_block.chime") },
             "[$platform] Only the fully charged hit should play the on-hit sound",
+        )
+        assertEquals(
+            1, op.soundsSince(soundMark).count { it.name.contains("blaze.shoot") },
+            "[$platform] Only the fully charged hit should play the proc sound",
+        )
+        assertEquals(
+            1, op.spawnedEntitiesSince(onHitBoltMark).count { it.type == "LIGHTNING_BOLT" },
+            "[$platform] Only the fully charged hit should flash lightning",
         )
         op.sendCommand("kill @e[type=minecraft:pig,distance=..20]")
 
