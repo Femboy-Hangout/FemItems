@@ -923,6 +923,10 @@ class CustomItemsTest {
                 soulbound: true
                 announce: true
                 on-hit: { particle: snowflake, particles: 10, sound: block.glass.break, chance: 15, effect: slowness, duration: 1.5 }
+              storm:
+                material: DIAMOND_SWORD
+                texture: t
+                on-hit: { chance: 20, effect: slowness, proc-particle: electric_spark, proc-particles: 30, proc-sound: item.trident.thunder, lightning: true }
               plain:
                 material: PAPER
                 texture: t
@@ -930,8 +934,15 @@ class CustomItemsTest {
             "t",
         )
         val items = ContentPackLoader(
-            root, { true }, { true }, effectExists = { it.key == "slowness" }, particleExists = { it == "SNOWFLAKE" },
+            root, { true }, { true }, effectExists = { it.key == "slowness" }, particleExists = { it == "SNOWFLAKE" || it == "ELECTRIC_SPARK" },
         ).load().single().items.associateBy { it.key }
+        assertEquals(
+            OnHitEffect(
+                chancePercent = 20.0, effect = NamespacedKey.minecraft("slowness"),
+                procParticle = "ELECTRIC_SPARK", procParticleCount = 30, procSound = "item.trident.thunder", lightning = true,
+            ),
+            items.getValue("storm").onHit,
+        )
         val frost = items.getValue("frost")
         assertTrue(frost.soulbound)
         assertTrue(frost.announce)
@@ -956,6 +967,10 @@ class CustomItemsTest {
         assertContains(error("on-hit: { heal: 10 }"), "on-hit.heal must be 0 to 4")
         assertContains(error("on-hit: { level: 9 }"), "on-hit.level must be 1 to 5")
         assertContains(error("on-hit: { colour: red }"), "on-hit.colour: unknown option")
+        assertContains(error("on-hit: { proc-particle: dust }"), "on-hit.proc-particle: unknown particle 'DUST'")
+        assertContains(error("on-hit: { proc-particles: 99 }"), "on-hit.proc-particles must be 1 to 60")
+        assertContains(error("on-hit: { lightning: maybe }"), "on-hit.lightning must be true or false")
+        assertContains(error("on-hit: { proc-sound: 'Bad Sound!' }"), "on-hit.proc-sound: invalid sound")
         assertContains(error("soulbound: yes please"), "soulbound must be true or false")
         assertContains(error("soul-bound: true"), "did you mean soulbound?")
     }

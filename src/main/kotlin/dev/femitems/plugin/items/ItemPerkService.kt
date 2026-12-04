@@ -143,10 +143,20 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
             target.addPotionEffect(PotionEffect(type, (effect.durationSeconds * 20).toInt().coerceAtLeast(1), effect.level - 1))
         }
         if (affectsTarget && effect.fireSeconds > 0) target.fireTicks = maxOf(target.fireTicks, (effect.fireSeconds * 20).toInt())
-        if (effect.heal > 0 && !player.isDead) {
+        val healed = effect.heal > 0 && !player.isDead
+        if (healed) {
             val max = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
             player.health = (player.health + effect.heal).coerceAtMost(max)
         }
+        // The "it landed" burst: only when something actually happened (a protected player target shows nothing extra).
+        if (!affectsTarget && !healed) return
+        effect.procParticle?.let { name ->
+            runCatching { Particle.valueOf(name) }.getOrNull()?.let {
+                target.world.spawnParticle(it, at, effect.procParticleCount, 0.4, 0.5, 0.4, 0.05)
+            }
+        }
+        effect.procSound?.let { target.world.playSound(at, it, SoundCategory.PLAYERS, 0.9f, 1.0f) }
+        if (effect.lightning) target.world.strikeLightningEffect(target.location)
     }
 
     private companion object {
