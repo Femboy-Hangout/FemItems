@@ -206,13 +206,19 @@ object ItemCategories {
 }
 
 /**
-^ * `/femitems gui`: a chest GUI listing every custom item by category. Players with `femitems.give`
- * take items by clicking (left: one, shift: a stack); everyone else can only look.
+ * The item browser: a chest GUI listing every custom item by category, with how to get each one.
+ * - `/femitems gui` (staff): shows item ids; players with `femitems.give` take items by clicking (left: one,
+ *   shift: a stack).
+ * - `/items` (everyone): the same menus, view only, without ids.
  *
  * Threading: opened and clicked on the viewing player's own thread; item data is read from the immutable
  * [CustomItemService.current] snapshot, so a reload while the menu is open is safe.
  */
 class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemService) : Listener {
+
+    /** "How to get" lines per item id (see [ItemSources]), swapped on reload. */
+    @Volatile
+    var sources: Map<String, List<String>> = emptyMap()
 
     private sealed interface Action {
         data class OpenCategory(val name: String, val page: Int) : Action
@@ -224,14 +230,15 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         data class OpenSet(val setId: String, val back: Action) : Action
     }
 
-    private class Holder : InventoryHolder {
+    /** [staff]: opened with `/femitems gui` (ids, taking items) rather than the players' `/items`. */
+    private class Holder(val staff: Boolean) : InventoryHolder {
         val actions = HashMap<Int, Action>()
         lateinit var backing: Inventory
         override fun getInventory(): Inventory = backing
     }
 
-    /** Opens the category overview; call on [player]'s thread. */
-    fun openHome(player: Player) {
+    /** Opens the category overview; call on [player]'s thread. [staff] = `/femitems gui`, false = `/items`. */
+    fun openHome(player: Player, staff: Boolean = true) {
         val current = items.current
         if (current.definitions.isEmpty()) {
             player.sendMessage(Messages.customItems(emptyList()))
@@ -246,8 +253,8 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         // A one-slot border of gray panes around the entries (7 per row inside it).
         val innerRows = ((entries + 6) / 7).coerceIn(1, 4)
         val size = (innerRows + 2) * 9
-        val holder = Holder()
-        val inventory = Bukkit.createInventory(holder, size, title("Custom items"))
+        val holder = Holder(staff)
+        val inventory = Bukkit.createInventory(holder, size, title(homeTitle(staff)))
         holder.backing = inventory
         for (slot in 0 until size) inventory.setItem(slot, pane(BORDER_PANE))
         val inner = ItemCategories.innerSlots(size)
@@ -287,16 +294,16 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
     }
 
     /** Every set with no category of its own, one icon each; clicking one opens its page. */
-    private fun openSets(player: Player, requestedPage: Int) {
+    private fun openSets(player: Player, requestedPage: Int, staff: Boolean) {
         val allSets = loadedSets()
         val homes = ItemCategories.setHomes(ItemCategories.group(items.current.definitions.values), allSets)
         val sets = allSets.filter { homes[it.id] == null }
-        if (sets.isEmpty()) return openHome(player) // removed by a reload
+        if (sets.isEmpty()) return openHome(player, staff) // removed by a reload
         val pages = ItemCategories.categoryPageCount(sets.size, 0)
         val page = requestedPage.coerceIn(0, pages - 1)
-        val holder = Holder()
+        val holder = Holder(staff)
         val suffix = if (pages > 1) " (${page + 1}/$pages)" else ""
-        val inventory = Bukkit.createInventory(holder, 54, title("Custom items • ${ItemCategories.ARMOR_SETS}$suffix"))
+        val inventory = Bukkit.createInventory(holder, 54, title("${homeTitle(staff)} • ${ItemCategories.ARMOR_SETS}$suffix"))
         holder.backing = inventory
         val here = Action.OpenSets(page)
         for ((slot, cell) in ItemCategories.categoryLayout(sets.size, 0, page)) {
@@ -335,15 +342,15 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
      * column, the set's weapon beside the chestplate, the bonus on the right, and (with `femitems.give`) a button
      * that gives the whole set. Everything else is a pane, so nothing floats.
      */
-    private fun openSet(player: Player, setId: String, back: Action) {
-        val set = loadedSets().firstOrNull { it.id == setId } ?: return openHome(player) // removed by a reload
+    private fun openSet(player: Player, setId: String, back: Action, staff: Boolean) {
+        val set = loadedSets().firstOrNull { it.id == setId } ?: return openHome(player, staff) // removed by a reload
         val grouped = ItemCategories.group(items.current.definitions.values)
         val home = ItemCategories.setHomes(grouped, loadedSets())[set.id]?.let { name -> grouped.firstOrNull { it.name == name } }
-        val holder = Holder()
+        val holder = Holder(staff)
         val inventory = Bukkit.createInventory(holder, 54, CustomItemService.legacy(set.name ?: set.key))
         holder.backing = inventory
         for (slot in 0 until 54) inventory.setItem(slot, pane(SET_PANE))
-        val canTake = player.hasPermission(GIVE_PERMISSION)
+        val canTake = staff && player.hasPermission(GIVE_PERMISSION)
         val definitions = items.current.definitions
         for (id in set.pieces) {
             val slot = when (definitions[id]?.armorSlot) {
@@ -353,11 +360,11 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                 ArmorSlot.FEET -> SET_FEET_SLOT
                 null -> continue
             }
-            piece(inventory, holder, slot, id, canTake)
+            piece(inventory, holder, slot, id, canTake, staff)
         }
         // Weapons: the set's own (with-weapon) ones that live in the same tab, held beside the chestplate.
         ItemCategories.rowWeapons(set, home).take(SET_WEAPON_SLOTS.size).forEachIndexed { index, id ->
-            piece(inventory, holder, SET_WEAPON_SLOTS[index], id, canTake)
+            piece(inventory, holder, SET_WEAPON_SLOTS[index], id, canTake, staff)
         }
         val info = ItemStack(Material.NETHER_STAR)
         info.editMeta { meta ->
@@ -374,16 +381,10 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         player.openInventory(inventory)
     }
 
-    private fun piece(inventory: Inventory, holder: Holder, slot: Int, id: String, canTake: Boolean) {
+    private fun piece(inventory: Inventory, holder: Holder, slot: Int, id: String, canTake: Boolean, staff: Boolean) {
         val icon = items.create(id) ?: return
         icon.amount = 1
-        icon.editMeta { meta ->
-            val lore = ArrayList(meta.lore().orEmpty())
-            lore += Component.empty()
-            lore += plain(id, NamedTextColor.DARK_GRAY)
-            if (canTake) lore += plain("Click: take 1", NamedTextColor.GRAY)
-            meta.lore(lore)
-        }
+        icon.editMeta { meta -> meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1" else null)) }
         inventory.setItem(slot, icon)
         if (canTake) holder.actions[slot] = Action.Take(id)
     }
@@ -399,10 +400,10 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         return set.pieces.firstOrNull { definitions[it]?.armorSlot == ArmorSlot.CHEST } ?: orderedPieces(set).first()
     }
 
-    private fun openCategory(player: Player, name: String, requestedPage: Int) {
+    private fun openCategory(player: Player, name: String, requestedPage: Int, staff: Boolean) {
         val grouped = ItemCategories.group(items.current.definitions.values)
         val category = ItemCategories.withFixedEntries(grouped).firstOrNull { it.name.equals(name, ignoreCase = true) }
-            ?: return openHome(player) // removed by a reload
+            ?: return openHome(player, staff) // removed by a reload
         // Sets that live in this category come first as one icon each; their pieces and weapons are on the set's page.
         val allSets = loadedSets()
         val homes = ItemCategories.setHomes(grouped, allSets)
@@ -411,11 +412,11 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val others = category.ids.filterNot(onSetPages::contains)
         val pages = ItemCategories.categoryPageCount(sets.size, others.size)
         val page = requestedPage.coerceIn(0, pages - 1)
-        val holder = Holder()
+        val holder = Holder(staff)
         val suffix = if (pages > 1) " (${page + 1}/$pages)" else ""
-        val inventory = Bukkit.createInventory(holder, 54, title("Custom items • ${category.name}$suffix"))
+        val inventory = Bukkit.createInventory(holder, 54, title("${homeTitle(staff)} • ${category.name}$suffix"))
         holder.backing = inventory
-        val canTake = player.hasPermission(GIVE_PERMISSION)
+        val canTake = staff && player.hasPermission(GIVE_PERMISSION)
         val here = Action.OpenCategory(category.name, page)
         for ((slot, cell) in ItemCategories.categoryLayout(sets.size, others.size, page)) {
             when (cell) {
@@ -425,11 +426,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                     val icon = items.create(id) ?: continue
                     icon.amount = 1
                     icon.editMeta { meta ->
-                        val lore = ArrayList(meta.lore().orEmpty())
-                        lore += Component.empty()
-                        lore += plain(id, NamedTextColor.DARK_GRAY)
-                        if (canTake) lore += plain("Click: take 1 · Shift-click: take a stack", NamedTextColor.GRAY)
-                        meta.lore(lore)
+                        meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1 · Shift-click: take a stack" else null))
                     }
                     inventory.setItem(slot, icon)
                     if (canTake) holder.actions[slot] = Action.Take(id)
@@ -439,6 +436,27 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         navigation(inventory, holder, page, pages) { Action.OpenCategory(category.name, it) }
         player.openInventory(inventory)
     }
+
+    /**
+     * What the browser adds under an item's own lore: how to get it, then (staff only) its id and the take hint.
+     */
+    private fun extraLore(id: String, staff: Boolean, takeHint: String?): List<Component> {
+        val lore = ArrayList<Component>()
+        val how = sources[id].orEmpty()
+        if (how.isNotEmpty()) {
+            lore += Component.empty()
+            lore += plain("How to get:", NamedTextColor.LIGHT_PURPLE)
+            how.mapTo(lore) { plain("  $it", NamedTextColor.GRAY) }
+        }
+        if (staff) {
+            lore += Component.empty()
+            lore += plain(id, NamedTextColor.DARK_GRAY)
+            takeHint?.let { lore += plain(it, NamedTextColor.GRAY) }
+        }
+        return lore
+    }
+
+    private fun homeTitle(staff: Boolean): String = if (staff) "Custom items" else "Items"
 
     /** The bottom row: back to the categories, previous / next page, gray panes between. */
     private fun navigation(inventory: Inventory, holder: Holder, page: Int, pages: Int, open: (Int) -> Action) {
@@ -473,13 +491,15 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         event.isCancelled = true
         val player = event.whoClicked as? Player ?: return
         if (event.clickedInventory != event.view.topInventory) return
+        val staff = holder.staff
         when (val action = holder.actions[event.slot] ?: return) {
-            Action.Home -> openHome(player)
-            is Action.OpenCategory -> openCategory(player, action.name, action.page)
-            is Action.OpenSets -> openSets(player, action.page)
-            is Action.OpenSet -> openSet(player, action.setId, action.back)
-            is Action.Take -> take(player, action.id, stack = event.click == ClickType.SHIFT_LEFT || event.click == ClickType.SHIFT_RIGHT)
-            is Action.TakeSet -> items.current.sets.firstOrNull { it.id == action.setId }?.let { set ->
+            Action.Home -> openHome(player, staff)
+            is Action.OpenCategory -> openCategory(player, action.name, action.page, staff)
+            is Action.OpenSets -> openSets(player, action.page, staff)
+            is Action.OpenSet -> openSet(player, action.setId, action.back, staff)
+            // Taking is only ever offered in the staff menu; checked again in case of a stale action.
+            is Action.Take -> if (staff) take(player, action.id, stack = event.click == ClickType.SHIFT_LEFT || event.click == ClickType.SHIFT_RIGHT)
+            is Action.TakeSet -> if (staff) items.current.sets.firstOrNull { it.id == action.setId }?.let { set ->
                 orderedPieces(set).forEach { take(player, it, stack = false) }
             }
         }

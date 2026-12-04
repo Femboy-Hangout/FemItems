@@ -356,6 +356,9 @@ class FakePlayerClient(
 
     fun chatCount(): Int = chatMessages.count()
 
+    /** Chat and action bar messages received since [index]. */
+    fun chatSince(index: Int): List<String> = chatMessages.snapshotSince(index)
+
     private val deaths = java.util.concurrent.atomic.AtomicInteger()
 
     /** How often this player died (and respawned). */
