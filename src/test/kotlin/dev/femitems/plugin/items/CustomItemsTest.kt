@@ -20,6 +20,7 @@ import java.util.zip.ZipInputStream
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -984,6 +985,10 @@ class CustomItemsTest {
               plain:
                 material: PAPER
                 texture: t
+              ore:
+                material: PAPER
+                texture: t
+                player-menu: false
             """,
             "t",
         )
@@ -1009,6 +1014,8 @@ class CustomItemsTest {
         )
         val plain = items.getValue("plain")
         assertTrue(!plain.soulbound && !plain.announce && plain.onHit == null)
+        assertTrue(plain.playerMenu, "items are in the players' menu by default")
+        assertFalse(items.getValue("ore").playerMenu)
 
         fun error(option: String): String {
             val folder = root.resolve("e-${System.nanoTime()}")

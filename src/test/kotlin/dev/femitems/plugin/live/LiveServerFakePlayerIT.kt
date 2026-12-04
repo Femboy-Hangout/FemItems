@@ -1273,6 +1273,36 @@ class LiveServerFakePlayerIT {
             "[$platform] Clicking an item in /items gave it to a player",
         )
         guest.closeContainer(guestGems)
+        // player-menu: false hides an item from /items only: with it on the raw ruby, the Gems page shows just the
+        // ruby (centred on slot 13), while staff still see both.
+        val gemsItemsFile = pack.resolve("items.yml")
+        val gemsBefore = Files.readString(gemsItemsFile)
+        Files.writeString(gemsItemsFile, gemsBefore.replace("    category: gems\n", "    category: gems\n    player-menu: false\n"))
+        var hideMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = hideMark)
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.sendCommand("items")
+        val hiddenHome = guest.awaitScreenTitleContaining("Items", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("the Gems entry", sinceIndex = guestSlots) { it.containerId == hiddenHome.id && it.slot == 14 }
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(hiddenHome, 14)
+        val hiddenGems = guest.awaitScreenTitleContaining("Items • Gems", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("the ruby alone, centred", sinceIndex = guestSlots) { update ->
+            update.containerId == hiddenGems.id && update.slot == 13 && ruby.containsMatchIn(update.item?.dataComponentsPatch?.toString().orEmpty())
+        }
+        Thread.sleep(500)
+        assertTrue(
+            guest.slotUpdatesSince(guestSlots).none { it.containerId == hiddenGems.id && "livetest:raw_ruby" in it.item?.dataComponentsPatch?.toString().orEmpty() },
+            "[$platform] /items still lists an item with player-menu: false",
+        )
+        guest.closeContainer(hiddenGems)
+        Files.writeString(gemsItemsFile, gemsBefore)
+        hideMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = hideMark)
 
         // C10. Teleport ability (ruby sword: 5 blocks, 2 s cooldown): right-click dashes forward, a second
         // click right away says to wait and does not move, and a wall stops the dash in front of it.
