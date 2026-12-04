@@ -272,7 +272,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
             return
         }
         val allSets = loadedSets()
-        val grouped = ItemCategories.group(current.definitions.values)
+        val grouped = ItemCategories.group(shown(staff))
         val homes = ItemCategories.setHomes(grouped, allSets)
         val sets = allSets.filter { homes[it.id] == null } // the rest are shown inside their own category
         val categories = ItemCategories.withFixedEntries(ItemCategories.withoutSetOnly(grouped, allSets.flatMap { it.pieces }.toSet()))
@@ -327,7 +327,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
     /** Every set with no category of its own, one icon each; clicking one opens its page. */
     private fun openSets(player: Player, requestedPage: Int, staff: Boolean) {
         val allSets = loadedSets()
-        val homes = ItemCategories.setHomes(ItemCategories.group(items.current.definitions.values), allSets)
+        val homes = ItemCategories.setHomes(ItemCategories.group(shown(staff)), allSets)
         val sets = allSets.filter { homes[it.id] == null }
         if (sets.isEmpty()) return openHome(player, staff) // removed by a reload
         openGrid(player, staff, ItemCategories.ARMOR_SETS, sets, emptyList(), requestedPage) { Action.OpenSets(it) }
@@ -400,6 +400,10 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         player.openInventory(inventory)
     }
 
+    /** The items a menu lists: everything for staff, only `player-menu` items in `/items`. */
+    private fun shown(staff: Boolean): Collection<CustomItemDefinition> =
+        items.current.definitions.values.let { all -> if (staff) all else all.filter(CustomItemDefinition::playerMenu) }
+
     /** Sets whose pieces are all loaded. */
     private fun loadedSets(): List<SetBonusDefinition> {
         val current = items.current
@@ -431,7 +435,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
      */
     private fun openSet(player: Player, setId: String, back: Action, staff: Boolean) {
         val set = loadedSets().firstOrNull { it.id == setId } ?: return openHome(player, staff) // removed by a reload
-        val grouped = ItemCategories.group(items.current.definitions.values)
+        val grouped = ItemCategories.group(shown(staff))
         val home = ItemCategories.setHomes(grouped, loadedSets())[set.id]?.let { name -> grouped.firstOrNull { it.name == name } }
         val holder = Holder(staff)
         val inventory = Bukkit.createInventory(holder, 54, CustomItemService.legacy(set.name ?: set.key))
@@ -488,7 +492,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
     }
 
     private fun openCategory(player: Player, name: String, requestedPage: Int, staff: Boolean) {
-        val grouped = ItemCategories.group(items.current.definitions.values)
+        val grouped = ItemCategories.group(shown(staff))
         val category = ItemCategories.withFixedEntries(grouped).firstOrNull { it.name.equals(name, ignoreCase = true) }
             ?: return openHome(player, staff) // removed by a reload
         // Sets that live in this category come first as one icon each; their pieces and weapons are on the set's page.

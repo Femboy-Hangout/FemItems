@@ -184,6 +184,8 @@ data class CustomItemDefinition(
     val onHit: OnHitEffect? = null,
     /** Kept on death instead of dropping. */
     val soulbound: Boolean = false,
+    /** Listed in the players' `/items` menu (false = staff only, e.g. ores players can't get). */
+    val playerMenu: Boolean = true,
     /** Announced to the whole server when a mob drops it. */
     val announce: Boolean = false,
     /** Hide the vanilla "When on Body / In Main Hand" attribute lines, for items whose lore says it all. */
@@ -634,6 +636,7 @@ class ContentPackLoader(
             ability = section.get("ability")?.let { readAbility(section.getConfigurationSection("ability"), "$where.ability", file) },
             onHit = section.get("on-hit")?.let { readOnHit(section.getConfigurationSection("on-hit"), "$where.on-hit", file) },
             soulbound = flag(section, "soulbound", where, file),
+            playerMenu = section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: true,
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),
             repairWith = repairWith,
@@ -1018,7 +1021,7 @@ class ContentPackLoader(
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
             "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "announce", "hide-attributes", "repair-with",
-            "trim", "color", "glow", "prior-work", "replaces", "model-file",
+            "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")

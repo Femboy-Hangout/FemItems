@@ -229,7 +229,7 @@ categories:
     description: ["Dropped by bosses", "Soulbound"]
 ```
 
-Players don't see empty tabs; staff still see the Weapons and Tools entries.
+Players don't see empty tabs; staff still see the Weapons and Tools entries. An item with `player-menu: false` is left out of `/items` (for example ores players can't get), but staff still see it in `/femitems gui`.
 
 **Abilities.** `ability:` gives an item a right-click power with a per-player cooldown:
 
