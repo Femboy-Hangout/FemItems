@@ -2,8 +2,6 @@
 
 A native **Paper & Folia** plugin for **Minecraft 26.3** written in **Kotlin** targeting **Java 25**. It adds **fully custom items with their own textures** (ItemsAdder-style: weapons, tools, armour with worn textures, materials), armour set bonuses, configurable, reloadable custom mob drops, and shaped, shapeless, smelting or smithing recipes, and can be reloaded live with `/femitems reload` (or `/femi reload`). FemItems builds the resource pack for custom items and verifies the uploaded copy (or hosts it itself). See [Custom items](#custom-items). It also includes the **jukebox** feature (formerly the standalone FemJukebox plugin): `.nbs`/`.gnbs` note-block music, Custom Jukebox blocks, and custom music discs. See [Jukebox and music](#jukebox-and-music).
 
-> **AI Agents:** See [AGENTS.md](AGENTS.md) (also referenced by [CLAUDE.md](CLAUDE.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md)) for mandatory coding standards, Folia thread-safety rules, version bumping, and testing steps.
-
 ## Build and install
 
 Build with the bundled Maven Wrapper and Java 25:
