@@ -35,8 +35,8 @@ mobs:
     entity-tag: "forsaken.champion"
     name-contains: "Champion"
     drops:
-      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
-      - { item: custom:platinum_nugget, min: 4, max: 7, chance: 0.25 }
+      # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+      - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
       - { material: GOLD_INGOT, min: 5, max: 8, chance: 1.0 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
       - { material: EMERALD, min: 4, max: 8, chance: 0.65 }
@@ -51,6 +51,8 @@ mobs:
     entity-tag: "forsaken.dreadbound"
     name-contains: "Dreadbound"
     drops:
+      # Platinum: less than the Forsaken bosses, 25% for 2-4 nuggets. FemMobs gives every helper the same amount.
+      - { item: custom:platinum_nugget, min: 2, max: 4, chance: 0.25 }
       - { material: GOLD_INGOT, min: 2, max: 4, chance: 0.65 }
       - { material: EMERALD, min: 4, max: 8, chance: 1.0 }
       - { material: IRON_INGOT, min: 3, max: 5, chance: 0.60 }
@@ -79,14 +81,14 @@ mobs:
     entity-tag: "forsaken.molten_warden"
     name-contains: "Molten Warden"
     drops:
-      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
-      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
-      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
-      - { item: custom:magmaforged_helmet, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:magmaforged_chestplate, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:magmaforged_leggings, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:magmaforged_boots, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:molten_mace, min: 1, max: 1, chance: 0.12 }   # boss weapon
+      # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+      - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+      # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+      - { item: custom:magmaforged_helmet, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:magmaforged_chestplate, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:magmaforged_leggings, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:magmaforged_boots, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:molten_mace, min: 1, max: 1, chance: 0.15 }   # boss weapon
       - { material: GOLD_INGOT, min: 6, max: 10, chance: 1.0 }
       - { material: MAGMA_CREAM, min: 3, max: 6, chance: 0.90 }
       - { material: BLAZE_ROD, min: 2, max: 4, chance: 0.60 }
@@ -108,14 +110,14 @@ mobs:
     entity-tag: "forsaken.cosmic_wraith"
     name-contains: "Cosmic Wraith"
     drops:
-      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
-      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
-      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
-      - { item: custom:voidwoven_helmet, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:voidwoven_chestplate, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:voidwoven_leggings, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:voidwoven_boots, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:cosmic_sword, min: 1, max: 1, chance: 0.12 }   # boss weapon
+      # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+      - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+      # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+      - { item: custom:voidwoven_helmet, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:voidwoven_chestplate, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:voidwoven_leggings, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:voidwoven_boots, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:cosmic_sword, min: 1, max: 1, chance: 0.15 }   # boss weapon
       - { material: AMETHYST_SHARD, min: 6, max: 12, chance: 1.0 }
       - { material: ENDER_PEARL, min: 2, max: 4, chance: 0.80 }
       - { material: EXPERIENCE_BOTTLE, min: 4, max: 8, chance: 0.70 }
@@ -137,14 +139,14 @@ mobs:
     entity-tag: "forsaken.hollow_reaper"
     name-contains: "Hollow Reaper"
     drops:
-      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
-      - { item: custom:platinum_nugget, min: 4, max: 7, chance: 0.25 }
-      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
-      - { item: custom:gravebound_helmet, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:gravebound_chestplate, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:gravebound_leggings, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:gravebound_boots, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:reapers_scythe, min: 1, max: 1, chance: 0.12 }   # boss weapon
+      # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+      - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+      # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+      - { item: custom:gravebound_helmet, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:gravebound_chestplate, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:gravebound_leggings, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:gravebound_boots, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:reapers_scythe, min: 1, max: 1, chance: 0.15 }   # boss weapon
       - { material: BONE_BLOCK, min: 3, max: 6, chance: 1.0 }
       - { material: SOUL_LANTERN, min: 1, max: 2, chance: 0.60 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
@@ -166,14 +168,14 @@ mobs:
     entity-tag: "forsaken.frost_jarl"
     name-contains: "Frost Jarl"
     drops:
-      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
-      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
-      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
-      - { item: custom:jarlsplate_helmet, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:jarlsplate_chestplate, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:jarlsplate_leggings, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:jarlsplate_boots, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:frost_axe, min: 1, max: 1, chance: 0.12 }   # boss weapon
+      # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+      - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+      # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+      - { item: custom:jarlsplate_helmet, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:jarlsplate_chestplate, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:jarlsplate_leggings, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:jarlsplate_boots, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:frost_axe, min: 1, max: 1, chance: 0.15 }   # boss weapon
       - { material: BLUE_ICE, min: 4, max: 8, chance: 1.0 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
       - { material: PRISMARINE_CRYSTALS, min: 3, max: 6, chance: 0.60 }
@@ -194,14 +196,14 @@ mobs:
     entity-tag: "forsaken.storm_ronin"
     name-contains: "Storm Ronin"
     drops:
-      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
-      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
-      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
-      - { item: custom:stormcaller_helmet, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:stormcaller_chestplate, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:stormcaller_leggings, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:stormcaller_boots, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:storm_katana, min: 1, max: 1, chance: 0.12 }   # boss weapon
+      # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+      - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+      # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+      - { item: custom:stormcaller_helmet, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:stormcaller_chestplate, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:stormcaller_leggings, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:stormcaller_boots, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:storm_katana, min: 1, max: 1, chance: 0.15 }   # boss weapon
       - { material: COPPER_INGOT, min: 8, max: 16, chance: 1.0 }
       - { material: LIGHTNING_ROD, min: 1, max: 2, chance: 0.70 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
@@ -215,14 +217,14 @@ mobs:
     entity-tag: "forsaken.venom_stalker"
     name-contains: "Venom Stalker"
     drops:
-      # Platinum comes only from bosses: 25% for a few nuggets (9 make an ingot), about as quick as boss loot.
-      - { item: custom:platinum_nugget, min: 3, max: 6, chance: 0.25 }
-      # Boss armour: each piece 6% per kill (a piece about 1 kill in 5, a full set about 34 kills; soulbound).
-      - { item: custom:venomweave_helmet, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:venomweave_chestplate, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:venomweave_leggings, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:venomweave_boots, min: 1, max: 1, chance: 0.06 }
-      - { item: custom:poison_dagger, min: 1, max: 1, chance: 0.12 }   # boss weapon
+      # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+      - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+      # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+      - { item: custom:venomweave_helmet, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:venomweave_chestplate, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:venomweave_leggings, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:venomweave_boots, min: 1, max: 1, chance: 0.08 }
+      - { item: custom:poison_dagger, min: 1, max: 1, chance: 0.15 }   # boss weapon
       - { material: SPIDER_EYE, min: 3, max: 6, chance: 1.0 }
       - { material: FERMENTED_SPIDER_EYE, min: 1, max: 3, chance: 0.60 }
       - { material: SLIME_BALL, min: 2, max: 5, chance: 0.60 }

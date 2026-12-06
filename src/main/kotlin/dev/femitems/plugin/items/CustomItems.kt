@@ -951,6 +951,13 @@ class ContentPackLoader(
             if (item.texture != null && !Files.isRegularFile(pack.texturePath(item.texture))) {
                 throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: texture file textures/${item.texture}.png not found")
             }
+            if (item.texture != null && item.material == Material.BOW) {
+                // A bow's draw frames are optional, but all three or none: a missing one would show vanilla's bow.
+                val missing = ResourcePackBuilder.bowFrames(item.texture).filterNot { Files.isRegularFile(pack.texturePath(it)) }
+                if (missing.size in 1..2) {
+                    throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: bow draw frames need all three textures; missing ${missing.joinToString { "textures/$it.png" }}")
+                }
+            }
             if (item.modelFile != null) {
                 if (!Files.isRegularFile(pack.modelPath(item.modelFile))) {
                     throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: model file models/${item.modelFile}.json not found")

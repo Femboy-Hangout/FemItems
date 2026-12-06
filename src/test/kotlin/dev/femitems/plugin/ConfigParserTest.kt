@@ -71,13 +71,16 @@ class ConfigParserTest {
         assertEquals(setOf(Material.MUSIC_DISC_PIGSTEP, Material.MUSIC_DISC_WARD, Material.MUSIC_DISC_STAL, Material.MUSIC_DISC_RELIC), full.blockedLoot)
         assertFalse(full.effectsAffectPlayers, "The default config keeps item effects off players")
         val warden = full.mobRules.first { it.id == "molten_warden" }
-        assertEquals(0.06, warden.drops.first { it.customItem == "custom:magmaforged_helmet" }.chance)
-        assertEquals(0.12, warden.drops.first { it.customItem == "custom:molten_mace" }.chance)
-        // Platinum takes about as long as boss loot: 3-6 nuggets at 25% (4-7 from the Champion and Hollow Reaper), never a whole ingot.
+        assertEquals(0.08, warden.drops.first { it.customItem == "custom:magmaforged_helmet" }.chance)
+        assertEquals(0.15, warden.drops.first { it.customItem == "custom:molten_mace" }.chance)
+        // Platinum: 4-6 nuggets at 50% from every Forsaken boss, never a whole ingot.
         val nuggets = warden.drops.first { it.customItem == "custom:platinum_nugget" }
-        assertEquals(Triple(0.25, 3, 6), Triple(nuggets.chance, nuggets.min, nuggets.max))
+        assertEquals(Triple(0.50, 4, 6), Triple(nuggets.chance, nuggets.min, nuggets.max))
         val reaperNuggets = full.mobRules.first { it.id == "hollow_reaper" }.drops.first { it.customItem == "custom:platinum_nugget" }
-        assertEquals(4 to 7, reaperNuggets.min to reaperNuggets.max)
+        assertEquals(Triple(0.50, 4, 6), Triple(reaperNuggets.chance, reaperNuggets.min, reaperNuggets.max))
+        // The Dreadbound gives less platinum than the Forsaken bosses.
+        val dreadNuggets = full.mobRules.first { it.id == "dreadbound" }.drops.first { it.customItem == "custom:platinum_nugget" }
+        assertEquals(Triple(0.25, 2, 4), Triple(dreadNuggets.chance, dreadNuggets.min, dreadNuggets.max))
         assertTrue(full.mobRules.flatMap { it.drops }.none { it.customItem == "custom:platinum_ingot" })
         val creeper = full.mobRules.first { it.id == "vanilla_creeper" }
         assertEquals(EntityType.CREEPER, creeper.type)

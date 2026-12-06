@@ -240,6 +240,50 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `bows with draw frames get vanilla's pulling models, without them a flat icon`(@TempDir contents: Path) {
+        pack(
+            contents, "custom",
+            "items:\n  soulpiercer:\n    material: BOW\n    texture: item/soulpiercer\n  plain_bow:\n    material: BOW\n    texture: item/plain_bow\n",
+            "item/soulpiercer", "item/soulpiercer_pulling_0", "item/soulpiercer_pulling_1", "item/soulpiercer_pulling_2", "item/plain_bow",
+        )
+        val files = ResourcePackBuilder.entries(loader(contents).load()).mapValues { String(it.value, StandardCharsets.UTF_8) }
+        val definition = files.getValue("assets/custom/items/soulpiercer.json")
+        assertContains(definition, "\"property\":\"minecraft:using_item\"")
+        assertContains(definition, "\"property\":\"minecraft:use_duration\"")
+        assertContains(definition, """{"threshold":0.65,"model":{"type":"minecraft:model","model":"custom:item/soulpiercer_pulling_1"}}""")
+        assertContains(definition, """"fallback":{"type":"minecraft:model","model":"custom:item/soulpiercer_pulling_0"}""")
+        assertEquals(
+            """{"parent":"minecraft:item/bow","textures":{"layer0":"custom:item/soulpiercer_pulling_2"}}""",
+            files["assets/custom/models/item/soulpiercer_pulling_2.json"],
+        )
+        assertEquals("png:item/soulpiercer_pulling_1", files["assets/custom/textures/item/soulpiercer_pulling_1.png"])
+        // No frames: an ordinary flat icon.
+        assertEquals("""{"model":{"type":"minecraft:model","model":"custom:item/plain_bow"}}""", files["assets/custom/items/plain_bow.json"])
+    }
+
+    @Test
+    fun `a bow with only some draw frames is a config error`(@TempDir contents: Path) {
+        pack(contents, "custom", "items:\n  soulpiercer:\n    material: BOW\n    texture: item/soulpiercer\n", "item/soulpiercer", "item/soulpiercer_pulling_0")
+        val error = assertFailsWith<ContentPackException> { loader(contents).load() }
+        assertContains(error.message!!, "textures/item/soulpiercer_pulling_1.png")
+    }
+
+    @Test
+    fun `shields get a 3D board and handle with vanilla's held and blocking poses`(@TempDir contents: Path) {
+        pack(contents, "custom", "items:\n  aegis:\n    material: SHIELD\n    texture: item/aegis\n", "item/aegis")
+        val files = ResourcePackBuilder.entries(loader(contents).load()).mapValues { String(it.value, StandardCharsets.UTF_8) }
+        val definition = files.getValue("assets/custom/items/aegis.json")
+        assertContains(definition, """"on_true":{"type":"minecraft:model","model":"custom:item/aegis_blocking"}""")
+        assertContains(definition, """"scale":[1,-1,-1]""")
+        val held = files.getValue("assets/custom/models/item/aegis.json")
+        assertContains(held, """"shield":"custom:item/aegis"""")
+        assertContains(held, """"from":[-6,-11,-2],"to":[6,11,-1]""")
+        assertContains(held, """"firstperson_righthand":{"rotation":[0,180,5],"translation":[-10,1.75,-10]""")
+        assertContains(files.getValue("assets/custom/models/item/aegis_blocking.json"), """"thirdperson_righthand":{"rotation":[45,155,0]""")
+        assertEquals("png:item/aegis", files["assets/custom/textures/item/aegis.png"])
+    }
+
+    @Test
     fun `resource pack zip is deterministic and changes when content changes`(@TempDir contents: Path) {
         val folder = platinum(contents)
         val first = ResourcePackBuilder.build(loader(contents).load())

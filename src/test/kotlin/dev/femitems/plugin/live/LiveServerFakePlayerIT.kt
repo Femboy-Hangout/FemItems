@@ -1044,6 +1044,56 @@ class LiveServerFakePlayerIT {
         op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 4 custom items)", sinceIndex = opChatBeforeBad)
         writeConfig("mode: off")
 
+        // C2h. A textured bow with draw frames and a textured shield (a 64x64 shield sheet) get their own
+        //      models in the pack, and a player holding them gets the custom item model.
+        val gear = server.pluginDataDir().resolve("contents").resolve("livegear")
+        Files.createDirectories(gear)
+        Files.writeString(
+            gear.resolve("items.yml"),
+            """
+            items:
+              soul_bow:
+                material: BOW
+                texture: item/soul_bow
+                player-menu: false
+              aegis:
+                material: SHIELD
+                texture: item/aegis
+                player-menu: false
+            """.trimIndent() + "\n",
+            StandardCharsets.UTF_8,
+        )
+        for (texture in listOf("soul_bow", "soul_bow_pulling_0", "soul_bow_pulling_1", "soul_bow_pulling_2")) {
+            writePng(gear.resolve("textures/item/$texture.png"), 16, 16, 0x2BD4C4)
+        }
+        writePng(gear.resolve("textures/item/aegis.png"), 64, 64, 0x9BE7FF)
+        val opChatBeforeGear = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 6 custom items)", sinceIndex = opChatBeforeGear)
+        val gearEntries = java.util.zip.ZipInputStream(Files.newInputStream(builtPack)).use { zip ->
+            generateSequence { zip.nextEntry }.map { it.name }.toSet()
+        }
+        for (entry in listOf(
+            "assets/livegear/items/soul_bow.json",
+            "assets/livegear/models/item/soul_bow_pulling_2.json",
+            "assets/livegear/textures/item/soul_bow_pulling_2.png",
+            "assets/livegear/items/aegis.json",
+            "assets/livegear/models/item/aegis_blocking.json",
+            "assets/livegear/textures/item/aegis.png",
+        )) {
+            assertTrue(entry in gearEntries, "[$platform] Resource pack is missing $entry: $gearEntries")
+        }
+        val opItemsBeforeGear = op.receivedItemCount()
+        op.sendCommand("femitems give FakeOp livegear:aegis")
+        op.awaitItemMatching("the textured shield with its own item model", sinceIndex = opItemsBeforeGear) { item ->
+            item.dataComponentsPatch?.toString().orEmpty().contains("livegear:aegis")
+        }
+        server.sendConsoleCommand("clear FakeOp")
+        gear.toFile().deleteRecursively()
+        val opChatAfterGear = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 4 custom items)", sinceIndex = opChatAfterGear)
+
         // C3. Listing and giving custom items; a non-op cannot give.
         val opChatBeforeList = op.chatCount()
         op.sendCommand("femitems items")

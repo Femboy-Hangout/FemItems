@@ -57,11 +57,22 @@ object ResourcePackBuilder {
                 }
                 if (item.texture == null) continue // keeps its vanilla icon
                 val textureRef = "$ns:${itemTexturePath(item.texture)}"
+                files["assets/$ns/textures/${itemTexturePath(item.texture)}.png"] = Files.readAllBytes(pack.texturePath(item.texture))
+                if (item.material == org.bukkit.Material.SHIELD) {
+                    files.putAll(shield(ns, item.key, textureRef))
+                    continue
+                }
+                if (item.material == org.bukkit.Material.BOW && bowFrames(item.texture).all { Files.isRegularFile(pack.texturePath(it)) }) {
+                    for (frame in bowFrames(item.texture)) {
+                        files["assets/$ns/textures/${itemTexturePath(frame)}.png"] = Files.readAllBytes(pack.texturePath(frame))
+                    }
+                    files.putAll(bow(ns, item.key, textureRef))
+                    continue
+                }
                 files["assets/$ns/items/${item.key}.json"] =
                     json("""{"model":{"type":"minecraft:model","model":${quote("$ns:item/${item.key}")}}}""")
                 files["assets/$ns/models/item/${item.key}.json"] =
                     json("""{"parent":${quote(item.modelParent)},"textures":{"layer0":${quote(textureRef)}}}""")
-                files["assets/$ns/textures/${itemTexturePath(item.texture)}.png"] = Files.readAllBytes(pack.texturePath(item.texture))
             }
             for (equipment in pack.equipment) {
                 val layers = ArrayList<String>()
@@ -93,6 +104,82 @@ object ResourcePackBuilder {
             files[path] = data
         }
         return files
+    }
+
+    /** A bow's three draw frames: `<texture>_pulling_0`, `_1` and `_2`, next to its texture. */
+    fun bowFrames(texture: String): List<String> = (0..2).map { "${texture}_pulling_$it" }
+
+    /** Like vanilla's bow: the drawn frames while it is being pulled (0.65 s and 0.9 s switch to the next one). */
+    private fun bow(ns: String, key: String, textureRef: String): Map<String, ByteArray> {
+        fun model(name: String) = """{"type":"minecraft:model","model":${quote("$ns:item/$name")}}"""
+        val files = TreeMap<String, ByteArray>()
+        files["assets/$ns/items/$key.json"] = json(
+            """{"model":{"type":"minecraft:condition","property":"minecraft:using_item","on_false":${model(key)},""" +
+                """"on_true":{"type":"minecraft:range_dispatch","property":"minecraft:use_duration","scale":0.05,""" +
+                """"entries":[{"threshold":0.65,"model":${model("${key}_pulling_1")}},{"threshold":0.9,"model":${model("${key}_pulling_2")}}],""" +
+                """"fallback":${model("${key}_pulling_0")}}}}""",
+        )
+        files["assets/$ns/models/item/$key.json"] = json("""{"parent":"minecraft:item/bow","textures":{"layer0":${quote(textureRef)}}}""")
+        for (i in 0..2) {
+            files["assets/$ns/models/item/${key}_pulling_$i.json"] =
+                json("""{"parent":"minecraft:item/bow","textures":{"layer0":${quote("${textureRef}_pulling_$i")}}}""")
+        }
+        return files
+    }
+
+    /**
+     * A shield: the texture is a 64x64 sheet in vanilla's shield layout (`entity/shield/base.png`). Vanilla draws
+     * shields with a fixed texture, so this rebuilds the same board and handle as a normal model (in the shield
+     * model's own coordinates, flipped like vanilla does) with vanilla's held and blocking poses.
+     */
+    private fun shield(ns: String, key: String, textureRef: String): Map<String, ByteArray> {
+        // UVs are in 1/4 of the 64 px sheet; v runs bottom to top because the model is flipped upside down.
+        fun box(from: String, to: String, faces: Map<String, String>) =
+            """{"from":[$from],"to":[$to],"faces":{${faces.entries.joinToString(",") { (face, uv) -> """"$face":{"uv":[$uv],"texture":"#shield"}""" }}}}"""
+        val elements = listOf(
+            box("-6,-11,-2", "6,11,-1", mapOf(
+                "north" to "0.25,5.75,3.25,0.25", "south" to "3.5,5.75,6.5,0.25",
+                "west" to "0,5.75,0.25,0.25", "east" to "3.25,5.75,3.5,0.25",
+                "up" to "3.25,0,6.25,0.25", "down" to "0.25,0,3.25,0.25",
+            )),
+            box("-1,-3,-1", "1,3,5", mapOf(
+                "north" to "8,3,8.5,1.5", "south" to "10,3,10.5,1.5",
+                "west" to "6.5,3,8,1.5", "east" to "8.5,3,10,1.5",
+                "up" to "8.5,0,9,1.5", "down" to "8,0,8.5,1.5",
+            )),
+        ).joinToString(",", "[", "]")
+        fun pose(rotation: String, translation: String, scale: String) = """{"rotation":[$rotation],"translation":[$translation],"scale":[$scale]}"""
+        val gui = pose("15,-25,-5", "2,3,0", "0.65,0.65,0.65")
+        val held = mapOf(
+            "thirdperson_righthand" to pose("0,90,0", "10,6,-4", "1,1,1"),
+            "thirdperson_lefthand" to pose("0,90,0", "10,6,12", "1,1,1"),
+            "firstperson_righthand" to pose("0,180,5", "-10,1.75,-10", "1.25,1.25,1.25"),
+            "firstperson_lefthand" to pose("0,180,5", "10,0,-10", "1.25,1.25,1.25"),
+            "gui" to gui,
+            "fixed" to pose("0,180,0", "-4.5,4.5,-5", "0.55,0.55,0.55"),
+            "on_shelf" to pose("0,0,0", "11,18.5,8.7", "1.4,1.4,1.4"),
+            "ground" to pose("0,0,0", "2,4,2", "0.25,0.25,0.25"),
+        )
+        val blocking = mapOf(
+            "thirdperson_righthand" to pose("45,155,0", "-3.49,11,-2", "1,1,1"),
+            "thirdperson_lefthand" to pose("45,155,0", "11.51,7,2.5", "1,1,1"),
+            "firstperson_righthand" to pose("0,180,-5", "-15,3.25,-11", "1.25,1.25,1.25"),
+            "firstperson_lefthand" to pose("0,180,-5", "5,5,-11", "1.25,1.25,1.25"),
+            "gui" to gui,
+        )
+        fun model(display: Map<String, String>) = json(
+            """{"gui_light":"front","textures":{"shield":${quote(textureRef)},"particle":${quote(textureRef)}},"elements":$elements,""" +
+                """"display":{${display.entries.joinToString(",") { (k, v) -> "${quote(k)}:$v" }}}}""",
+        )
+        fun ref(name: String) = """{"type":"minecraft:model","model":${quote("$ns:item/$name")}}"""
+        return mapOf(
+            "assets/$ns/items/$key.json" to json(
+                """{"model":{"type":"minecraft:condition","property":"minecraft:using_item","on_false":${ref(key)},"on_true":${ref("${key}_blocking")},""" +
+                    """"transformation":{"left_rotation":[0,0,0,1],"right_rotation":[0,0,0,1],"scale":[1,-1,-1],"translation":[0,0,0]}}}""",
+            ),
+            "assets/$ns/models/item/$key.json" to model(held),
+            "assets/$ns/models/item/${key}_blocking.json" to model(blocking),
+        )
     }
 
     /** Item textures must live under `textures/item/` to be stitched into the item atlas. */
