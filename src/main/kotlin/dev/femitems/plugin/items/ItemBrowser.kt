@@ -1,11 +1,18 @@
 package dev.femitems.plugin.items
 
 import dev.femitems.plugin.ConfigParser
+import dev.femitems.plugin.CookingRecipeDefinition
+import dev.femitems.plugin.Ingredient
 import dev.femitems.plugin.Messages
+import dev.femitems.plugin.RecipeDefinition
+import dev.femitems.plugin.ShapedRecipeDefinition
+import dev.femitems.plugin.ShapelessRecipeDefinition
+import dev.femitems.plugin.SmithingRecipeDefinition
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -234,6 +241,7 @@ object ItemCategories {
  * - `/femitems gui` (staff): shows item ids; players with `femitems.give` take items by clicking (left: one,
  *   shift: a stack).
  * - `/items` (everyone): the same menus, view only, without ids.
+ * - Items made by a recipe say so; clicking one (right-click in the staff menu) shows the recipe.
  *
  * Threading: opened and clicked on the viewing player's own thread; item data is read from the immutable
  * [CustomItemService.current] snapshot, so a reload while the menu is open is safe.
@@ -244,11 +252,21 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
     @Volatile
     var sources: Map<String, List<String>> = emptyMap()
 
+    /** The recipes that make each custom item (see [RecipeLayout.byResult]), swapped on reload. */
+    @Volatile
+    var recipes: Map<String, List<RecipeDefinition>> = emptyMap()
+
     private sealed interface Action {
         data class OpenCategory(val name: String, val page: Int) : Action
         data class OpenSets(val page: Int) : Action
         data object Home : Action
-        data class Take(val id: String) : Action
+        /**
+         * An item icon: [take] = the staff menu gives it on a click (right-click shows the recipe instead);
+         * otherwise a click shows its recipe, if it has one. [back] is the page it is on.
+         */
+        data class ItemCell(val id: String, val take: Boolean, val back: Action) : Action
+        /** The [index]th recipe that makes [id]; [back] is where its Back button leads. */
+        data class OpenRecipe(val id: String, val index: Int, val back: Action) : Action
         data class TakeSet(val setId: String) : Action
         /** One set's page; [back] is where its Back button leads (the category or Armor Sets page it came from). */
         data class OpenSet(val setId: String, val back: Action) : Action
@@ -392,7 +410,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                         meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1 · Shift-click: take a stack" else null))
                     }
                     inventory.setItem(slot, icon)
-                    if (canTake) holder.actions[slot] = Action.Take(id)
+                    holder.actions[slot] = Action.ItemCell(id, canTake, here)
                 }
             }
         }
@@ -443,6 +461,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         for (slot in 0 until 54) inventory.setItem(slot, pane(SET_PANE))
         val canTake = staff && player.hasPermission(GIVE_PERMISSION)
         val definitions = items.current.definitions
+        val here = Action.OpenSet(set.id, back)
         for (id in set.pieces) {
             val slot = when (definitions[id]?.armorSlot) {
                 ArmorSlot.HEAD -> SET_HEAD_SLOT
@@ -451,11 +470,11 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                 ArmorSlot.FEET -> SET_FEET_SLOT
                 null -> continue
             }
-            piece(inventory, holder, slot, id, canTake, staff)
+            piece(inventory, holder, slot, id, canTake, staff, here)
         }
         // Weapons: the set's own (with-weapon) ones that live in the same tab, held beside the chestplate.
         ItemCategories.rowWeapons(set, home).take(SET_WEAPON_SLOTS.size).forEachIndexed { index, id ->
-            piece(inventory, holder, SET_WEAPON_SLOTS[index], id, canTake, staff)
+            piece(inventory, holder, SET_WEAPON_SLOTS[index], id, canTake, staff, here)
         }
         val info = ItemStack(Material.NETHER_STAR)
         info.editMeta { meta ->
@@ -472,12 +491,12 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         player.openInventory(inventory)
     }
 
-    private fun piece(inventory: Inventory, holder: Holder, slot: Int, id: String, canTake: Boolean, staff: Boolean) {
+    private fun piece(inventory: Inventory, holder: Holder, slot: Int, id: String, canTake: Boolean, staff: Boolean, here: Action) {
         val icon = items.create(id) ?: return
         icon.amount = 1
         icon.editMeta { meta -> meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1" else null)) }
         inventory.setItem(slot, icon)
-        if (canTake) holder.actions[slot] = Action.Take(id)
+        holder.actions[slot] = Action.ItemCell(id, canTake, here)
     }
 
     /** The set's pieces, helmet to boots. */
@@ -520,7 +539,92 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
             lore += plain(id, NamedTextColor.DARK_GRAY)
             takeHint?.let { lore += plain(it, NamedTextColor.GRAY) }
         }
+        if (recipes[id].orEmpty().isNotEmpty()) {
+            if (!staff) lore += Component.empty()
+            lore += plain(if (takeHint != null) "Right-click: see the recipe" else "» Click to see the recipe", NamedTextColor.YELLOW)
+        }
         return lore
+    }
+
+    /**
+     * One recipe that makes [id], laid out like the station: a 3x3 crafting grid, a furnace input or the three
+     * smithing slots, an arrow and the result, with the station on top. A custom ingredient that has a recipe
+     * of its own opens that one on a click. Several recipes are paged.
+     */
+    private fun openRecipe(player: Player, id: String, requestedIndex: Int, back: Action, staff: Boolean) {
+        val list = recipes[id].orEmpty()
+        if (list.isEmpty()) return navigate(player, back, staff) // removed by a reload
+        val index = requestedIndex.coerceIn(0, list.size - 1)
+        val recipe = list[index]
+        val holder = Holder(staff)
+        val suffix = if (list.size > 1) " (${index + 1}/${list.size})" else ""
+        val inventory = Bukkit.createInventory(holder, 54, title("Recipe • ${plainName(id)}$suffix"))
+        holder.backing = inventory
+        val inputs = RecipeLayout.inputs(recipe)
+        val open = if (recipe is ShapedRecipeDefinition || recipe is ShapelessRecipeDefinition) RecipeLayout.GRID.flatten().toSet() else inputs.keys
+        for (slot in 0 until 54) if (slot !in open && slot != RecipeLayout.RESULT_SLOT) inventory.setItem(slot, pane(SET_PANE))
+        inventory.setItem(RecipeLayout.STATION_SLOT, station(recipe))
+        val here = Action.OpenRecipe(id, index, back)
+        for ((slot, ingredient) in inputs) {
+            inventory.setItem(slot, ingredientIcon(ingredient))
+            if (ingredient is Ingredient.Custom && recipes[ingredient.id].orEmpty().isNotEmpty()) {
+                holder.actions[slot] = Action.ItemCell(ingredient.id, take = false, back = here)
+            }
+        }
+        inventory.setItem(RecipeLayout.ARROW_SLOT, button(Material.ARROW, "Makes"))
+        items.create(id, recipe.result.amount.coerceIn(1, 99))?.let { inventory.setItem(RecipeLayout.RESULT_SLOT, it) }
+        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back"))
+        holder.actions[BACK_SLOT] = back
+        if (list.size > 1) inventory.setItem(PAGE_SLOT, button(Material.PAPER, "Recipe ${index + 1} of ${list.size}"))
+        if (index > 0) {
+            inventory.setItem(PREVIOUS_SLOT, button(Material.SPECTRAL_ARROW, "Previous recipe"))
+            holder.actions[PREVIOUS_SLOT] = Action.OpenRecipe(id, index - 1, back)
+        }
+        if (index < list.size - 1) {
+            inventory.setItem(NEXT_SLOT, button(Material.SPECTRAL_ARROW, "Next recipe"))
+            holder.actions[NEXT_SLOT] = Action.OpenRecipe(id, index + 1, back)
+        }
+        player.openInventory(inventory)
+    }
+
+    /** The recipe's station, named, with what else to know (shapeless, cooking time). */
+    private fun station(recipe: RecipeDefinition): ItemStack {
+        val (material, name, notes) = when (recipe) {
+            is ShapedRecipeDefinition -> Triple(Material.CRAFTING_TABLE, "Crafting table", emptyList())
+            is ShapelessRecipeDefinition -> Triple(Material.CRAFTING_TABLE, "Crafting table", listOf("Any arrangement"))
+            is CookingRecipeDefinition -> Triple(
+                when (recipe.machines.firstOrNull()) {
+                    dev.femitems.plugin.CookingMachine.BLAST_FURNACE -> Material.BLAST_FURNACE
+                    dev.femitems.plugin.CookingMachine.SMOKER -> Material.SMOKER
+                    dev.femitems.plugin.CookingMachine.CAMPFIRE -> Material.CAMPFIRE
+                    else -> Material.FURNACE
+                },
+                recipe.machines.joinToString(" / ") { machine -> machine.configName.split('_').joinToString(" ") { it.replaceFirstChar(Char::titlecase) } },
+                listOf("Cooks in ${RecipeLayout.seconds(recipe.cookTime)}"),
+            )
+            is SmithingRecipeDefinition -> Triple(Material.SMITHING_TABLE, "Smithing table", emptyList())
+        }
+        return ItemStack(material).apply {
+            editMeta { meta ->
+                meta.displayName(plain(name, NamedTextColor.LIGHT_PURPLE))
+                meta.lore(notes.map { plain(it, NamedTextColor.GRAY) })
+            }
+        }
+    }
+
+    private fun ingredientIcon(ingredient: Ingredient): ItemStack = when (ingredient) {
+        is Ingredient.Vanilla -> ingredient.material.takeIf(Material::isItem)?.let(::ItemStack) ?: ItemStack(Material.BARRIER)
+        is Ingredient.Custom -> items.create(ingredient.id)?.also { icon ->
+            if (recipes[ingredient.id].orEmpty().isNotEmpty()) {
+                icon.editMeta { meta -> meta.lore(meta.lore().orEmpty() + listOf(Component.empty(), plain("» Click to see its recipe", NamedTextColor.YELLOW))) }
+            }
+        } ?: button(Material.BARRIER, ingredient.id)
+    }
+
+    /** A custom item's plain display name (its key when it has none). */
+    private fun plainName(id: String): String {
+        val definition = items.current.definitions[id] ?: return id
+        return definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key
     }
 
     private fun homeTitle(staff: Boolean): String = if (staff) "Custom items" else "Items"
@@ -560,15 +664,28 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         if (event.clickedInventory != event.view.topInventory) return
         val staff = holder.staff
         when (val action = holder.actions[event.slot] ?: return) {
+            // Taking is only ever offered in the staff menu; checked again in case of a stale action.
+            is Action.ItemCell -> when {
+                staff && action.take && event.click != ClickType.RIGHT ->
+                    take(player, action.id, stack = event.click == ClickType.SHIFT_LEFT || event.click == ClickType.SHIFT_RIGHT)
+                recipes[action.id].orEmpty().isNotEmpty() -> openRecipe(player, action.id, 0, action.back, staff)
+            }
+            is Action.TakeSet -> if (staff) items.current.sets.firstOrNull { it.id == action.setId }?.let { set ->
+                orderedPieces(set).forEach { take(player, it, stack = false) }
+            }
+            else -> navigate(player, action, staff)
+        }
+    }
+
+    /** Opens the page an action leads to (not the take actions). */
+    private fun navigate(player: Player, action: Action, staff: Boolean) {
+        when (action) {
             Action.Home -> openHome(player, staff)
             is Action.OpenCategory -> openCategory(player, action.name, action.page, staff)
             is Action.OpenSets -> openSets(player, action.page, staff)
             is Action.OpenSet -> openSet(player, action.setId, action.back, staff)
-            // Taking is only ever offered in the staff menu; checked again in case of a stale action.
-            is Action.Take -> if (staff) take(player, action.id, stack = event.click == ClickType.SHIFT_LEFT || event.click == ClickType.SHIFT_RIGHT)
-            is Action.TakeSet -> if (staff) items.current.sets.firstOrNull { it.id == action.setId }?.let { set ->
-                orderedPieces(set).forEach { take(player, it, stack = false) }
-            }
+            is Action.OpenRecipe -> openRecipe(player, action.id, action.index, action.back, staff)
+            is Action.ItemCell, is Action.TakeSet -> Unit
         }
     }
 

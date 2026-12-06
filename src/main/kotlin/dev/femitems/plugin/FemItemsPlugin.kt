@@ -393,6 +393,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val effectsAffectPlayers: Boolean = false,
         /** "How to get" lines per custom item, for the item browser. */
         val sources: Map<String, List<String>> = emptyMap(),
+        /** The recipes that make each custom item, for the item browser's recipe pages. */
+        val recipesByResult: Map<String, List<RecipeDefinition>> = emptyMap(),
     )
 
     private class RecipeSwap(val registered: Set<NamespacedKey>, val added: Set<NamespacedKey>)
@@ -495,7 +497,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                     definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key
                 }
             }
-            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, sources))
+            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, sources, dev.femitems.plugin.items.RecipeLayout.byResult(parsed.recipes)))
         } catch (exception: ContentPackException) {
             val line = ConfigParser.findErrorLine(exception, exception.file).takeIf { it > 0 }
             val detail = ConfigParser.conciseError(exception)
@@ -519,6 +521,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         perks.effectsAffectPlayers = content.effectsAffectPlayers
         setBonuses.effectsAffectPlayers = content.effectsAffectPlayers
         itemBrowser.sources = content.sources
+        itemBrowser.recipes = content.recipesByResult
         val swap = replaceRegisteredRecipes(content.recipes)
         discoverRecipesForOnlinePlayers(swap.added)
         logger.info("Loaded ${content.mobRules.size} mob rules and ${content.definitionCount} recipes.")

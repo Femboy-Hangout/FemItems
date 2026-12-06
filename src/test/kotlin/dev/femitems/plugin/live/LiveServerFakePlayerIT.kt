@@ -1432,7 +1432,27 @@ class LiveServerFakePlayerIT {
                 guest.chatSince(guestChatBeforeClick).none { it.contains("Gave") },
             "[$platform] Clicking an item in /items gave it to a player",
         )
-        guest.closeContainer(guestGems)
+        // An item made by a recipe says so, and a click shows the recipe: the smelted ruby's page has the furnace on
+        // top, the raw ruby as the input (slot 20) and the ruby as the result (slot 25); Back returns to Gems.
+        assertTrue("Click to see the recipe" in guestRuby.item.toString(), "[$platform] /items: the ruby has no recipe hint: ${guestRuby.item}")
+        assertTrue("Click to see the recipe" !in guestRaw.item.toString(), "[$platform] /items: the raw ruby (no recipe) offers one: ${guestRaw.item}")
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(guestGems, 12)
+        val rubyRecipe = guest.awaitScreenTitleContaining("Recipe • Ruby", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("the furnace on the ruby's recipe", sinceIndex = guestSlots) { update ->
+            update.containerId == rubyRecipe.id && update.slot == 4 && "Furnace" in update.item.toString()
+        }
+        guest.awaitSlotUpdate("the raw ruby as the recipe's input", sinceIndex = guestSlots) { update ->
+            update.containerId == rubyRecipe.id && update.slot == 20 && "livetest:raw_ruby" in update.item?.dataComponentsPatch?.toString().orEmpty()
+        }
+        guest.awaitSlotUpdate("the ruby as the recipe's result", sinceIndex = guestSlots) { update ->
+            update.containerId == rubyRecipe.id && update.slot == 25 && ruby.containsMatchIn(update.item?.dataComponentsPatch?.toString().orEmpty())
+        }
+        guestScreens = guest.openedScreenCount()
+        guest.clickContainerSlot(rubyRecipe, 45) // back
+        val gemsAfterRecipe = guest.awaitScreenTitleContaining("Items • Gems", sinceIndex = guestScreens)
+        guest.closeContainer(gemsAfterRecipe)
         // player-menu: false hides an item from /items only: with it on the raw ruby, the Gems page shows just the
         // ruby (centred on slot 13), while staff still see both.
         val gemsItemsFile = pack.resolve("items.yml")
