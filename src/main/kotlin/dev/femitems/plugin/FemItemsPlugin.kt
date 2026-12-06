@@ -322,7 +322,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         }
         for (target in targets) {
             target.scheduler.run(this, { _ ->
-                if (skinApi.applySkin(target, id)) {
+                if (!customItems.canUseSkin(target, id)) {
+                    sender.sendMessage(Messages.skinLocked(id, target.name, definition.skinPermission))
+                } else if (skinApi.applySkin(target, id)) {
                     sender.sendMessage(Messages.skinApplied(customItems.create(id)?.effectiveName() ?: Component.text(id), target.name))
                 } else {
                     sender.sendMessage(Messages.skinNoItem(id, target.name))

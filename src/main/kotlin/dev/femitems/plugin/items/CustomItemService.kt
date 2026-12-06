@@ -148,6 +148,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     fun apply(loaded: LoadedItems) {
         val previous = current
         current = loaded
+        registerSkinPermissions(loaded)
         val pack = loaded.resourcePack
         packServer.pack = pack
         if (pack != null && loaded.settings.mode == PackMode.SELF_HOST) {
@@ -238,11 +239,31 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     /** Every loaded `skin: true` item, in items.yml order. */
     fun skins(): List<CustomItemDefinition> = current.definitions.values.filter(CustomItemDefinition::skin)
 
+    /** Whether [player] may wear skin [skinId] (has its permission; ops do by default). */
+    fun canUseSkin(player: Player, skinId: String): Boolean =
+        skins().firstOrNull { it.id == skinId.lowercase() }?.let { player.hasPermission(it.skinPermission) } == true
+
+    /** Skin permission nodes registered with the server, so permission plugins list them. */
+    private var skinPermissions: Set<String> = emptySet()
+
+    /** Registers each skin's permission (default: ops) and drops the ones of removed skins. Global region thread. */
+    private fun registerSkinPermissions(loaded: LoadedItems) {
+        val manager = plugin.server.pluginManager
+        val wanted = loaded.definitions.values.filter(CustomItemDefinition::skin).associateBy(CustomItemDefinition::skinPermission)
+        for (node in skinPermissions - wanted.keys) manager.getPermission(node)?.let(manager::removePermission)
+        for ((node, skin) in wanted) {
+            if (manager.getPermission(node) == null) {
+                manager.addPermission(org.bukkit.permissions.Permission(node, "Wear the ${skin.id} skin (FemItems)", org.bukkit.permissions.PermissionDefault.OP))
+            }
+        }
+        skinPermissions = wanted.keys
+    }
+
     /** The skin id on [item], or null. */
     fun skinOf(item: ItemStack?): String? =
         if (item == null || item.isEmpty) null else item.persistentDataContainer.get(skinKey, PersistentDataType.STRING)
 
-    enum class SkinResult { APPLIED, UNKNOWN_SKIN, WRONG_ITEM }
+    enum class SkinResult { APPLIED, UNKNOWN_SKIN, WRONG_ITEM, LOCKED }
 
     /**
      * Puts skin [skinId] on [item] (in place): its model and worn look, a "Skin: name" lore line, and binds the item
@@ -252,6 +273,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     fun applySkin(item: ItemStack, skinId: String, player: Player): SkinResult {
         val id = skinId.lowercase()
         val definition = current.definitions[id]?.takeIf(CustomItemDefinition::skin) ?: return SkinResult.UNKNOWN_SKIN
+        if (!player.hasPermission(definition.skinPermission)) return SkinResult.LOCKED
         val template = current.templates[id] ?: return SkinResult.UNKNOWN_SKIN
         if (item.isEmpty || item.type != definition.material || idOf(item) == id) return SkinResult.WRONG_ITEM
         removeSkin(item)
@@ -298,13 +320,17 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         return true
     }
 
-    /** Skins that no longer exist (removed from items.yml) come off, so nothing shows a missing model. */
-    fun dropUnknownSkins(inventory: org.bukkit.inventory.Inventory) {
-        val skins = current.definitions.filterValues(CustomItemDefinition::skin).keys
+    /**
+     * Skins that no longer exist (removed from items.yml) come off, so nothing shows a missing model, and so do
+     * skins [player] lost the permission for (an expired rank or a refunded cosmetic).
+     */
+    fun dropUnknownSkins(inventory: org.bukkit.inventory.Inventory, player: Player) {
+        val skins = current.definitions.filterValues(CustomItemDefinition::skin)
         for (slot in 0 until inventory.size) {
             val item = inventory.getItem(slot) ?: continue
             val skin = skinOf(item) ?: continue
-            if (skin !in skins && removeSkin(item)) inventory.setItem(slot, item)
+            val definition = skins[skin]
+            if ((definition == null || !player.hasPermission(definition.skinPermission)) && removeSkin(item)) inventory.setItem(slot, item)
         }
     }
 

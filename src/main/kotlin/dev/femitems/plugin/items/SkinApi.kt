@@ -9,6 +9,12 @@ import org.bukkit.inventory.ItemStack
 class SkinApi(private val items: CustomItemService) : FemItemsSkins {
     override fun skinIds(): List<String> = items.skins().map(CustomItemDefinition::id)
 
+    override fun skinPermission(skinId: String): String? = items.skins().firstOrNull { it.id == skinId.lowercase() }?.skinPermission
+
+    override fun canUse(player: Player, skinId: String): Boolean = items.canUseSkin(player, skinId)
+
+    override fun usableSkinIds(player: Player): List<String> = items.skins().filter { player.hasPermission(it.skinPermission) }.map(CustomItemDefinition::id)
+
     override fun skinIcon(skinId: String): ItemStack? = items.skins().firstOrNull { it.id == skinId.lowercase() }?.let { items.create(it.id) }
 
     override fun skinMaterial(skinId: String): Material? = items.skins().firstOrNull { it.id == skinId.lowercase() }?.material

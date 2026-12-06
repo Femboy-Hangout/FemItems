@@ -1176,6 +1176,10 @@ class LiveServerFakePlayerIT {
         Thread.sleep(500)
         server.sendConsoleCommand("give FakeOp minecraft:elytra")
         Thread.sleep(800)
+        // FakeGuest (not an op) doesn't have the skin's permission (femitems.skins.livepersonal.star_skin).
+        val chatBeforeLocked = op.chatCount()
+        op.sendCommand("femitems skin apply FakeGuest livepersonal:star_skin")
+        op.awaitChatContaining("FakeGuest doesn't have the livepersonal:star_skin skin (permission femitems.skins.livepersonal.star_skin)", sinceIndex = chatBeforeLocked)
         val slotsBeforeSkin = op.slotUpdateCount()
         val chatBeforeSkin = op.chatCount()
         op.sendCommand("femitems skin apply FakeOp livepersonal:star_skin")

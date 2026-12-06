@@ -324,6 +324,22 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `each skin has a permission other plugins can grant`(@TempDir contents: Path) {
+        pack(
+            contents, "custom",
+            "items:\n  heart_wings:\n    material: ELYTRA\n    texture: item/h\n    skin: true\n" +
+                "  star_wings:\n    material: ELYTRA\n    texture: item/h\n    skin: true\n    permission: Cosmetics.Elytra.Stars\n",
+            "item/h",
+        )
+        val items = loader(contents).load().single().items.associateBy(CustomItemDefinition::key)
+        assertEquals("femitems.skins.custom.heart_wings", items.getValue("heart_wings").skinPermission)
+        assertEquals("cosmetics.elytra.stars", items.getValue("star_wings").skinPermission)
+        val notSkin = contents.resolve("other")
+        pack(notSkin, "custom", "items:\n  x:\n    material: PAPER\n    permission: a.b\n")
+        assertContains(assertFailsWith<ContentPackException> { loader(notSkin).load() }.message!!, "permission is only for skins")
+    }
+
+    @Test
     fun `bound and untradeable point to personal`(@TempDir contents: Path) {
         pack(contents, "custom", "items:\n  x:\n    material: PAPER\n    bound: true\n")
         assertContains(assertFailsWith<ContentPackException> { loader(contents).load() }.message!!, "personal")

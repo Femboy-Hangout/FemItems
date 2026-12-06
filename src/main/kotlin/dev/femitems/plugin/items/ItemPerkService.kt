@@ -55,7 +55,7 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         items.refreshAll(player.enderChest)
         items.bindAll(player.inventory, player)
         items.bindAll(player.enderChest, player)
-        items.dropUnknownSkins(player.inventory)
+        items.dropUnknownSkins(player.inventory, player)
     }
 
     @EventHandler

@@ -195,6 +195,8 @@ data class CustomItemDefinition(
      * material with `/femitems skin apply` or the API (see [CustomItemService.applySkin]). Hidden from /items.
      */
     val skin: Boolean = false,
+    /** For a skin: the permission a player needs to wear it; null = [skinPermission]'s default `femitems.skins.<namespace>.<key>`. */
+    val permission: String? = null,
     /** Listed in the players' `/items` menu (false = staff only, e.g. ores players can't get). */
     val playerMenu: Boolean = true,
     /** Announced to the whole server when a mob drops it. */
@@ -234,6 +236,9 @@ data class CustomItemDefinition(
 
     /** True when the resource pack has a model of its own for this item (so it gets an `item_model`). */
     val hasOwnModel: Boolean get() = texture != null || modelFile != null
+
+    /** The permission node that unlocks this skin (other plugins grant it, e.g. a cosmetics shop or LuckPerms). */
+    val skinPermission: String get() = permission ?: "femitems.skins.$namespace.$key"
 }
 
 /** An armour trim: [pattern] (e.g. `minecraft:tide`) in [material] (e.g. `minecraft:lapis`). */
@@ -656,6 +661,10 @@ class ContentPackLoader(
                     throw ContentPackException(file, "$where: a skin needs a texture or model-file (its look)")
                 }
             },
+            permission = section.getString("permission")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
+                if (!section.getBoolean("skin")) throw ContentPackException(file, "$where.permission is only for skins (skin: true)")
+                if (!PERMISSION.matches(it)) throw ContentPackException(file, "$where.permission must look like cosmetics.elytra.hearts (a-z, 0-9, _ - .)")
+            },
             playerMenu = if (section.getBoolean("skin")) false else section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: true,
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),
@@ -1043,11 +1052,12 @@ class ContentPackLoader(
         const val GENERATED = "minecraft:item/generated"
         private val NAMESPACE = Regex("[a-z0-9_.-]+")
         private val KEY = Regex("[a-z0-9_.-]+")
+        private val PERMISSION = Regex("[a-z0-9_-]+(\\.[a-z0-9_-]+)*")
         private val TEXTURE = Regex("[a-z0-9_./-]+")
         /** Every option an item section may have; anything else is a typo and is reported. */
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
-            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "announce", "hide-attributes", "repair-with",
+            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "announce", "hide-attributes", "repair-with",
             "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")

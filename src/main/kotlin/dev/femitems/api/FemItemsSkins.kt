@@ -20,6 +20,18 @@ interface FemItemsSkins {
     /** Every skin id, in items.yml order. */
     fun skinIds(): List<String>
 
+    /**
+     * The permission that unlocks [skinId]: `femitems.skins.<namespace>.<key>`, or the skin's own `permission:` from
+     * items.yml. Grant it to give a player the skin (ops have every skin). Null if the skin doesn't exist.
+     */
+    fun skinPermission(skinId: String): String?
+
+    /** Whether [player] has the permission for [skinId]. */
+    fun canUse(player: Player, skinId: String): Boolean
+
+    /** The skins [player] has the permission for, in items.yml order (e.g. what a cosmetics menu shows as owned). */
+    fun usableSkinIds(player: Player): List<String>
+
     /** A copy of the skin's own item (its name, lore and look), e.g. as a menu icon; null if it doesn't exist. */
     fun skinIcon(skinId: String): ItemStack?
 
@@ -28,8 +40,9 @@ interface FemItemsSkins {
 
     /**
      * Puts [skinId] on the item [player] is wearing in the chest slot, else holding in the main or off hand, that
-     * matches the skin's material. Replaces a skin already on it. @return false if the skin doesn't exist or the
-     * player has no such item there.
+     * matches the skin's material. Replaces a skin already on it. @return false if the skin doesn't exist, the
+     * player lacks its permission ([skinPermission]) or has no such item there. A skin whose permission is taken
+     * away comes off the next time the player joins.
      */
     fun applySkin(player: Player, skinId: String): Boolean
 

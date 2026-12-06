@@ -62,6 +62,8 @@ object Messages {
     fun skinApplied(skin: Component, target: String): Component = render("skin-applied", Placeholder.component("skin", skin), value("target", target))
     fun skinRemoved(target: String): Component = render("skin-removed", value("target", target))
     fun skinNoItem(skin: String, target: String): Component = render("skin-no-item", value("skin", skin), value("target", target))
+    fun skinLocked(skin: String, target: String, permission: String): Component =
+        render("skin-locked", value("skin", skin), value("target", target), value("permission", permission))
     fun skinUnknown(skin: String): Component = render("skin-unknown", value("skin", skin))
     fun skinNone(target: String): Component = render("skin-none", value("target", target))
     fun skinList(skins: String): Component = render("skin-list", value("skins", skins))
