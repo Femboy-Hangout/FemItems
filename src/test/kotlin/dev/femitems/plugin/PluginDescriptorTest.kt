@@ -32,6 +32,7 @@ class PluginDescriptorTest {
 
         assertEquals("op", descriptor.getString("permissions.femitems.reload.default"))
         assertEquals("op", descriptor.getString("permissions.femjukebox.admin.default"))
+        assertEquals("op", descriptor.getString("permissions.femitems.skin.default"))
 
         val mainClassName = checkNotNull(descriptor.getString("main"))
         val mainClass = Class.forName(mainClassName)

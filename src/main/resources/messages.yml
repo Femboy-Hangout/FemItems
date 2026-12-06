@@ -42,6 +42,16 @@ items:
   personal-lore: "<color:#a1a1aa>Personal: <white><player></white></color>"
   personal-blocked: "<color:#ff6b81>This item is personal: it stays with you.</color>"
 
+  # Skins (`skin: true` items) put on a player's own item with /femitems skin or another plugin. <skin> = the
+  # skin's name, <target> = the player.
+  skin-lore: "<color:#a1a1aa>Skin: <skin></color>"
+  skin-applied: "<color:#7ee8a2>Put the <skin> skin on <target>'s item.</color>"
+  skin-removed: "<color:#7ee8a2>Took the skin off <target>'s item.</color>"
+  skin-no-item: "<color:#ff6b81><target> isn't wearing or holding an item the <skin> skin fits.</color>"
+  skin-unknown: "<color:#ff6b81>Unknown skin: <skin></color> <color:#a1a1aa>(see /femitems skin list)</color>"
+  skin-none: "<color:#ff6b81><target> isn't wearing or holding an item with a skin.</color>"
+  skin-list: "<color:#a1a1aa>Skins:</color> <white><skins></white>"
+
   # Action bar when a player puts on / takes off the last piece of an armour set (`sets:` in items.yml). <set>
   set-bonus-on: "<color:#7ee8a2>Set bonus active:</color> <set>"
   set-bonus-off: "<color:#a1a1aa>Set bonus lost:</color> <set>"

@@ -55,6 +55,7 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         items.refreshAll(player.enderChest)
         items.bindAll(player.inventory, player)
         items.bindAll(player.enderChest, player)
+        items.dropUnknownSkins(player.inventory)
     }
 
     @EventHandler
@@ -100,6 +101,12 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         val iterator = event.drops.iterator()
         while (iterator.hasNext()) {
             val item = iterator.next()
+            val ownDefinition = items.idOf(item)?.let { definitions[it] }
+            // A skin comes off on death (the item drops as usual), unless the item itself is kept.
+            if (items.skinOf(item) != null && ownDefinition?.soulbound != true && ownDefinition?.personal != true) {
+                items.removeSkin(item)
+                continue
+            }
             val id = items.idOf(item) ?: continue
             val definition = definitions[id] ?: continue
             if (!definition.soulbound && !definition.personal) continue

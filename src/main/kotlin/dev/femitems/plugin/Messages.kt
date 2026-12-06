@@ -55,6 +55,17 @@ object Messages {
     fun personalLore(player: String): Component =
         MessageTexts.render("items.personal-lore", value("player", player)).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
 
+    /** The lore line on an item wearing a skin; [skin] is the skin's name. */
+    fun skinLore(skin: Component): Component =
+        MessageTexts.render("items.skin-lore", Placeholder.component("skin", skin)).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
+
+    fun skinApplied(skin: Component, target: String): Component = render("skin-applied", Placeholder.component("skin", skin), value("target", target))
+    fun skinRemoved(target: String): Component = render("skin-removed", value("target", target))
+    fun skinNoItem(skin: String, target: String): Component = render("skin-no-item", value("skin", skin), value("target", target))
+    fun skinUnknown(skin: String): Component = render("skin-unknown", value("skin", skin))
+    fun skinNone(target: String): Component = render("skin-none", value("target", target))
+    fun skinList(skins: String): Component = render("skin-list", value("skins", skins))
+
     /** Action bar (no prefix) when a player tries to drop, store or hand over a personal item. */
     fun personalBlocked(): Component = MessageTexts.render("items.personal-blocked")
 

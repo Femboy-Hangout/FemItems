@@ -313,6 +313,17 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `skins are hidden from the players' menu and need a look`(@TempDir contents: Path) {
+        pack(contents, "custom", "items:\n  star_skin:\n    material: ELYTRA\n    texture: item/star\n    skin: true\n    player-menu: true\n", "item/star")
+        val skin = loader(contents).load().single().items.single()
+        assertTrue(skin.skin)
+        assertFalse(skin.playerMenu, "a skin is never listed in /items")
+        val bare = contents.resolve("bare")
+        pack(bare, "custom", "items:\n  star_skin:\n    material: ELYTRA\n    skin: true\n")
+        assertContains(assertFailsWith<ContentPackException> { loader(bare).load() }.message!!, "a skin needs a texture or model-file")
+    }
+
+    @Test
     fun `bound and untradeable point to personal`(@TempDir contents: Path) {
         pack(contents, "custom", "items:\n  x:\n    material: PAPER\n    bound: true\n")
         assertContains(assertFailsWith<ContentPackException> { loader(contents).load() }.message!!, "personal")

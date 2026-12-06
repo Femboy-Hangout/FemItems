@@ -190,6 +190,11 @@ data class CustomItemDefinition(
      * death, and nobody else can pick it up (see [PersonalItemGuard]).
      */
     val personal: Boolean = false,
+    /**
+     * A skin: not handed out itself, its look (model, icon, worn texture) goes onto a player's own item of the same
+     * material with `/femitems skin apply` or the API (see [CustomItemService.applySkin]). Hidden from /items.
+     */
+    val skin: Boolean = false,
     /** Listed in the players' `/items` menu (false = staff only, e.g. ores players can't get). */
     val playerMenu: Boolean = true,
     /** Announced to the whole server when a mob drops it. */
@@ -646,7 +651,12 @@ class ContentPackLoader(
             onHit = section.get("on-hit")?.let { readOnHit(section.getConfigurationSection("on-hit"), "$where.on-hit", file) },
             soulbound = flag(section, "soulbound", where, file),
             personal = flag(section, "personal", where, file),
-            playerMenu = section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: true,
+            skin = flag(section, "skin", where, file).also { skin ->
+                if (skin && section.getString("texture") == null && section.getString("model-file") == null) {
+                    throw ContentPackException(file, "$where: a skin needs a texture or model-file (its look)")
+                }
+            },
+            playerMenu = if (section.getBoolean("skin")) false else section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: true,
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),
             repairWith = repairWith,
@@ -1037,7 +1047,7 @@ class ContentPackLoader(
         /** Every option an item section may have; anything else is a typo and is reported. */
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
-            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "announce", "hide-attributes", "repair-with",
+            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "announce", "hide-attributes", "repair-with",
             "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")

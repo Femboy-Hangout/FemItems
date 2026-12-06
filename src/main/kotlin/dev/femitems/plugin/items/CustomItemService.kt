@@ -92,6 +92,9 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     /** A `personal: true` item's owner (UUID) and their name when it was bound (for the lore line). */
     private val ownerKey = NamespacedKey(plugin, "owner")
     private val ownerNameKey = NamespacedKey(plugin, "owner_name")
+    /** The skin applied to a player's own item (a `skin: true` item id), and the lore line it added. */
+    private val skinKey = NamespacedKey(plugin, "skin")
+    private val skinLineKey = NamespacedKey(plugin, "skin_line")
     private val packServer = PackServer(plugin.logger)
 
     @Volatile
@@ -228,8 +231,96 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     fun idOf(item: ItemStack?): String? =
         if (item == null || item.isEmpty) null else item.persistentDataContainer.get(itemKey, PersistentDataType.STRING)
 
-    /** A `personal: true` custom item (bound or not yet). */
-    fun isPersonal(item: ItemStack?): Boolean = idOf(item)?.let { current.definitions[it]?.personal } == true
+    /** A `personal: true` custom item (bound or not yet), or any item wearing a skin. */
+    fun isPersonal(item: ItemStack?): Boolean =
+        idOf(item)?.let { current.definitions[it]?.personal } == true || skinOf(item) != null
+
+    /** Every loaded `skin: true` item, in items.yml order. */
+    fun skins(): List<CustomItemDefinition> = current.definitions.values.filter(CustomItemDefinition::skin)
+
+    /** The skin id on [item], or null. */
+    fun skinOf(item: ItemStack?): String? =
+        if (item == null || item.isEmpty) null else item.persistentDataContainer.get(skinKey, PersistentDataType.STRING)
+
+    enum class SkinResult { APPLIED, UNKNOWN_SKIN, WRONG_ITEM }
+
+    /**
+     * Puts skin [skinId] on [item] (in place): its model and worn look, a "Skin: name" lore line, and binds the item
+     * to [player] while it wears the skin (it can't be dropped or handed over; see [PersonalItemGuard]). Enchants,
+     * durability and name stay. Replaces any skin already on it. Call on the player's thread.
+     */
+    fun applySkin(item: ItemStack, skinId: String, player: Player): SkinResult {
+        val id = skinId.lowercase()
+        val definition = current.definitions[id]?.takeIf(CustomItemDefinition::skin) ?: return SkinResult.UNKNOWN_SKIN
+        val template = current.templates[id] ?: return SkinResult.UNKNOWN_SKIN
+        if (item.isEmpty || item.type != definition.material || idOf(item) == id) return SkinResult.WRONG_ITEM
+        removeSkin(item)
+        template.getData(DataComponentTypes.ITEM_MODEL)?.let { item.setData(DataComponentTypes.ITEM_MODEL, it) }
+        template.getData(DataComponentTypes.EQUIPPABLE)?.let { item.setData(DataComponentTypes.EQUIPPABLE, it) }
+        val line = Messages.skinLore(template.effectiveName())
+        item.editMeta { meta ->
+            val data = meta.persistentDataContainer
+            data.set(skinKey, PersistentDataType.STRING, id)
+            data.set(skinLineKey, PersistentDataType.STRING, plain(line))
+            data.set(ownerKey, PersistentDataType.STRING, player.uniqueId.toString())
+            data.set(ownerNameKey, PersistentDataType.STRING, player.name)
+            meta.lore((meta.lore() ?: emptyList()) + line)
+        }
+        return SkinResult.APPLIED
+    }
+
+    /** Takes the skin off [item] (in place): its own look comes back and it is no longer bound. @return false if it had none */
+    fun removeSkin(item: ItemStack): Boolean {
+        if (skinOf(item) == null) return false
+        val ownTemplate = idOf(item)?.let { current.templates[it] }
+        for (type in listOf(DataComponentTypes.ITEM_MODEL, DataComponentTypes.EQUIPPABLE)) {
+            @Suppress("UNCHECKED_CAST")
+            val own = ownTemplate?.getData(type as io.papermc.paper.datacomponent.DataComponentType.Valued<Any>)
+            if (own != null) {
+                @Suppress("UNCHECKED_CAST")
+                item.setData(type as io.papermc.paper.datacomponent.DataComponentType.Valued<Any>, own)
+            } else {
+                item.resetData(type)
+            }
+        }
+        item.editMeta { meta ->
+            val data = meta.persistentDataContainer
+            val line = data.get(skinLineKey, PersistentDataType.STRING)
+            meta.lore(meta.lore()?.filterNot { line != null && plain(it) == line }?.takeIf(List<Component>::isNotEmpty))
+            data.remove(skinKey)
+            data.remove(skinLineKey)
+            // A personal custom item stays bound to its owner; a skinned plain item is free again.
+            if (ownTemplate == null || current.definitions[idOf(item)]?.personal != true) {
+                data.remove(ownerKey)
+                data.remove(ownerNameKey)
+            }
+        }
+        return true
+    }
+
+    /** Skins that no longer exist (removed from items.yml) come off, so nothing shows a missing model. */
+    fun dropUnknownSkins(inventory: org.bukkit.inventory.Inventory) {
+        val skins = current.definitions.filterValues(CustomItemDefinition::skin).keys
+        for (slot in 0 until inventory.size) {
+            val item = inventory.getItem(slot) ?: continue
+            val skin = skinOf(item) ?: continue
+            if (skin !in skins && removeSkin(item)) inventory.setItem(slot, item)
+        }
+    }
+
+    /**
+     * The item a skin goes on (or comes off): the worn chestplate slot, then the main hand, then the off hand,
+     * whichever is of [material] (any material when null, for removing: the first one wearing a skin).
+     */
+    fun skinTarget(player: Player, material: Material?): Pair<EquipmentSlot, ItemStack>? {
+        val equipment = player.equipment
+        for (slot in listOf(EquipmentSlot.CHEST, EquipmentSlot.HAND, EquipmentSlot.OFF_HAND)) {
+            val item = equipment.getItem(slot)
+            if (item.isEmpty) continue
+            if (if (material == null) skinOf(item) != null else item.type == material) return slot to item
+        }
+        return null
+    }
 
     /** Who a personal item is bound to; null when it isn't bound (yet) or isn't personal. */
     fun ownerOf(item: ItemStack?): java.util.UUID? {
@@ -468,8 +559,16 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             // Other plugins' data stays; FemItems' own keys come from the template.
             oldData.copyTo(meta.persistentDataContainer, false)
             // A bound personal item keeps its owner line under the fresh lore.
-            if (oldData.has(ownerKey, PersistentDataType.STRING)) {
+            if (oldData.has(ownerKey, PersistentDataType.STRING) && !oldData.has(skinKey, PersistentDataType.STRING)) {
                 oldData.get(ownerNameKey, PersistentDataType.STRING)?.let { meta.lore((meta.lore() ?: emptyList()) + Messages.personalLore(it)) }
+            }
+        }
+        // A skin on a custom item survives the refresh: its look and its lore line come back.
+        oldData.get(skinKey, PersistentDataType.STRING)?.let { skin ->
+            old.getData(DataComponentTypes.ITEM_MODEL)?.let { fresh.setData(DataComponentTypes.ITEM_MODEL, it) }
+            old.getData(DataComponentTypes.EQUIPPABLE)?.let { fresh.setData(DataComponentTypes.EQUIPPABLE, it) }
+            loaded.templates[skin]?.let { skinTemplate ->
+                fresh.editMeta { meta -> meta.lore((meta.lore() ?: emptyList()) + Messages.skinLore(skinTemplate.effectiveName())) }
             }
         }
         return fresh

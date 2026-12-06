@@ -93,6 +93,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
 
     /** Item refresh, soulbound and on-hit effects. */
     private val perks = dev.femitems.plugin.items.ItemPerkService(this, customItems)
+    /** Skins for other plugins (a cosmetics menu), also behind `/femitems skin`. */
+    private val skinApi = dev.femitems.plugin.items.SkinApi(customItems)
 
     /** Armour set bonuses (`sets:` in items.yml). */
     private val setBonuses = dev.femitems.plugin.items.SetBonusService(this, customItems)
@@ -116,6 +118,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(abilities, this)
         server.pluginManager.registerEvents(perks, this)
         server.pluginManager.registerEvents(dev.femitems.plugin.items.PersonalItemGuard(customItems), this)
+        server.servicesManager.register(dev.femitems.api.FemItemsSkins::class.java, skinApi, this, org.bukkit.plugin.ServicePriority.Normal)
         server.pluginManager.registerEvents(setBonuses, this)
         server.pluginManager.registerEvents(anvilRepairs, this)
 
@@ -239,6 +242,37 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 },
             )
             .then(
+                Commands.literal("skin")
+                    .requires { source -> source.sender.hasPermission("femitems.skin") }
+                    .then(Commands.literal("list").executes { context ->
+                        val ids = customItems.skins().map(dev.femitems.plugin.items.CustomItemDefinition::id)
+                        context.source.sender.sendMessage(Messages.skinList(ids.ifEmpty { listOf("-") }.joinToString(", ")))
+                        Command.SINGLE_SUCCESS
+                    })
+                    .then(
+                        Commands.literal("apply").then(
+                            Commands.argument("player", ArgumentTypes.player()).then(
+                                Commands.argument("skin", StringArgumentType.greedyString())
+                                    .suggests { _, builder ->
+                                        val typed = builder.remainingLowerCase
+                                        customItems.skins().map { it.id }.filter { it.startsWith(typed) }.forEach(builder::suggest)
+                                        builder.buildFuture()
+                                    }
+                                    .executes { context ->
+                                        applySkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source), StringArgumentType.getString(context, "skin").trim())
+                                    },
+                            ),
+                        ),
+                    )
+                    .then(
+                        Commands.literal("remove").then(
+                            Commands.argument("player", ArgumentTypes.player()).executes { context ->
+                                removeSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source))
+                            },
+                        ),
+                    ),
+            )
+            .then(
                 Commands.literal("give")
                     .requires { source -> source.sender.hasPermission("femitems.give") }
                     .then(
@@ -277,6 +311,36 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     /** `/items` is for everyone unless a permission plugin denies `femitems.items`. */
     private fun itemsAllowed(sender: CommandSender): Boolean =
         allowedUnlessDenied(sender.isPermissionSet(ITEMS_PERMISSION), sender.hasPermission(ITEMS_PERMISSION))
+
+    /** `/femitems skin apply <player> <skin>`: onto the worn or held item the skin fits (see [skinApi]). */
+    private fun applySkin(sender: CommandSender, targets: List<Player>, skin: String): Int {
+        val id = skin.lowercase(Locale.ROOT)
+        val definition = customItems.skins().firstOrNull { it.id == id }
+        if (definition == null) {
+            sender.sendMessage(Messages.skinUnknown(id))
+            return 0
+        }
+        for (target in targets) {
+            target.scheduler.run(this, { _ ->
+                if (skinApi.applySkin(target, id)) {
+                    sender.sendMessage(Messages.skinApplied(customItems.create(id)?.effectiveName() ?: Component.text(id), target.name))
+                } else {
+                    sender.sendMessage(Messages.skinNoItem(id, target.name))
+                }
+            }, null)
+        }
+        return Command.SINGLE_SUCCESS
+    }
+
+    /** `/femitems skin remove <player>` */
+    private fun removeSkin(sender: CommandSender, targets: List<Player>): Int {
+        for (target in targets) {
+            target.scheduler.run(this, { _ ->
+                sender.sendMessage(if (skinApi.removeSkin(target)) Messages.skinRemoved(target.name) else Messages.skinNone(target.name))
+            }, null)
+        }
+        return Command.SINGLE_SUCCESS
+    }
 
     /** `/femitems give <player> <namespace:item> [amount]` — the amount is an optional trailing number. */
     private fun giveCustomItem(sender: CommandSender, targets: List<Player>, input: String): Int {

@@ -15,6 +15,9 @@ permissions:
   femitems.give:
     description: Allows /femitems give <player> <item> [amount] for custom items.
     default: op
+  femitems.skin:
+    description: Allows /femitems skin list|apply|remove (put a skin on a player's own item; also for other plugins via the console).
+    default: op
   femjukebox.admin:
     description: Allows /femjukebox give, disc, map, reload, and the admin-only Custom discs GUI page.
     default: op

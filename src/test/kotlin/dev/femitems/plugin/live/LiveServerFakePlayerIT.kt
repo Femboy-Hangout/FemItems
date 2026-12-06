@@ -1109,6 +1109,12 @@ class LiveServerFakePlayerIT {
                 equipment: star_wings
                 personal: true
                 player-menu: false
+              star_skin:
+                name: "Star Skin"
+                material: ELYTRA
+                texture: item/star_elytra
+                equipment: star_wings
+                skin: true
             """.trimIndent() + "\n",
             StandardCharsets.UTF_8,
         )
@@ -1116,7 +1122,7 @@ class LiveServerFakePlayerIT {
         writePng(personalPack.resolve("textures/armor/star_wings.png"), 64, 32, 0xFFD24A)
         val opChatBeforePersonal = op.chatCount()
         op.sendCommand("femitems reload")
-        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 5 custom items)", sinceIndex = opChatBeforePersonal)
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 6 custom items)", sinceIndex = opChatBeforePersonal)
         val personalEntries = java.util.zip.ZipInputStream(Files.newInputStream(builtPack)).use { zip ->
             generateSequence { zip.nextEntry }.map { it.name }.toSet()
         }
@@ -1163,6 +1169,31 @@ class LiveServerFakePlayerIT {
         )
         op.closeContainer(chest)
         op.sendCommand("setblock 3 -60 0 minecraft:air")
+
+        // C2j. A skin (`skin: true`) goes onto FakeOp's own plain elytra by command (what a cosmetics plugin
+        //      runs), binds it while worn (dropping is refused), and comes off again.
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        server.sendConsoleCommand("give FakeOp minecraft:elytra")
+        Thread.sleep(800)
+        val slotsBeforeSkin = op.slotUpdateCount()
+        val chatBeforeSkin = op.chatCount()
+        op.sendCommand("femitems skin apply FakeOp livepersonal:star_skin")
+        op.awaitChatContaining("Put the Star Skin skin on FakeOp's item.", sinceIndex = chatBeforeSkin)
+        op.awaitSlotUpdate("the elytra wearing the skin", sinceIndex = slotsBeforeSkin) { update ->
+            val components = update.item?.dataComponentsPatch?.toString().orEmpty()
+            components.contains("livepersonal:star_skin") && components.contains("Skin")
+        }
+        val chatBeforeSkinDrop = op.chatCount()
+        op.dropHeldStack()
+        op.awaitChatContaining("This item is personal", sinceIndex = chatBeforeSkinDrop)
+        val slotsBeforeRemove = op.slotUpdateCount()
+        val chatBeforeRemove = op.chatCount()
+        op.sendCommand("femitems skin remove FakeOp")
+        op.awaitChatContaining("Took the skin off FakeOp's item.", sinceIndex = chatBeforeRemove)
+        op.awaitSlotUpdate("the plain elytra again", sinceIndex = slotsBeforeRemove) { update ->
+            update.item != null && !update.item.dataComponentsPatch?.toString().orEmpty().contains("livepersonal:")
+        }
         server.sendConsoleCommand("clear FakeOp")
         personalPack.toFile().deleteRecursively()
         val opChatAfterGear = op.chatCount()
