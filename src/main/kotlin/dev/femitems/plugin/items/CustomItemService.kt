@@ -89,6 +89,9 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     private val versionKey = NamespacedKey(plugin, "item_version")
     /** The `name:` text it was built with, to tell an anvil rename apart from the default name. */
     private val baseNameKey = NamespacedKey(plugin, "item_base_name")
+    /** A `personal: true` item's owner (UUID) and their name when it was bound (for the lore line). */
+    private val ownerKey = NamespacedKey(plugin, "owner")
+    private val ownerNameKey = NamespacedKey(plugin, "owner_name")
     private val packServer = PackServer(plugin.logger)
 
     @Volatile
@@ -224,6 +227,35 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
 
     fun idOf(item: ItemStack?): String? =
         if (item == null || item.isEmpty) null else item.persistentDataContainer.get(itemKey, PersistentDataType.STRING)
+
+    /** A `personal: true` custom item (bound or not yet). */
+    fun isPersonal(item: ItemStack?): Boolean = idOf(item)?.let { current.definitions[it]?.personal } == true
+
+    /** Who a personal item is bound to; null when it isn't bound (yet) or isn't personal. */
+    fun ownerOf(item: ItemStack?): java.util.UUID? {
+        if (item == null || item.isEmpty) return null
+        val raw = item.persistentDataContainer.get(ownerKey, PersistentDataType.STRING) ?: return null
+        return runCatching { java.util.UUID.fromString(raw) }.getOrNull()
+    }
+
+    /** Binds an unbound personal [item] to [player] (in place) and adds the "Personal: name" lore line. @return true if it changed */
+    fun bind(item: ItemStack?, player: Player): Boolean {
+        if (!isPersonal(item) || ownerOf(item) != null) return false
+        item!!.editMeta { meta ->
+            meta.persistentDataContainer.set(ownerKey, PersistentDataType.STRING, player.uniqueId.toString())
+            meta.persistentDataContainer.set(ownerNameKey, PersistentDataType.STRING, player.name)
+            meta.lore((meta.lore() ?: emptyList()) + Messages.personalLore(player.name))
+        }
+        return true
+    }
+
+    /** Binds every unbound personal item in [inventory] to [player]. Call on the player's thread. */
+    fun bindAll(inventory: org.bukkit.inventory.Inventory, player: Player) {
+        for (slot in 0 until inventory.size) {
+            val item = inventory.getItem(slot) ?: continue
+            if (bind(item, player)) inventory.setItem(slot, item)
+        }
+    }
 
     /** Sends the custom item pack to [player] (call on the player's thread). */
     fun sendPack(player: Player) {
@@ -435,6 +467,10 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             if (oldName != null && oldBase != null && plain(oldName) != plain(legacy(oldBase))) meta.displayName(oldName)
             // Other plugins' data stays; FemItems' own keys come from the template.
             oldData.copyTo(meta.persistentDataContainer, false)
+            // A bound personal item keeps its owner line under the fresh lore.
+            if (oldData.has(ownerKey, PersistentDataType.STRING)) {
+                oldData.get(ownerNameKey, PersistentDataType.STRING)?.let { meta.lore((meta.lore() ?: emptyList()) + Messages.personalLore(it)) }
+            }
         }
         return fresh
     }

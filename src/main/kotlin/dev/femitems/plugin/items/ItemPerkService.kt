@@ -30,7 +30,9 @@ import java.util.concurrent.ThreadLocalRandom
  * - **Refresh:** copies players already have pick up items.yml changes (stats, name, lore, ability) on join,
  *   after a reload, when held, picked up, or when an inventory is closed; worn armour, the off hand, the ender
  *   chest and shulker boxes/bundles in them included. Copies stored in containers update when those are opened.
- * - **Soulbound** (`soulbound: true`): kept on death instead of dropped.
+ * - **Soulbound** (`soulbound: true`): kept on death instead of dropped; `personal: true` items too.
+ * - **Personal binding:** unbound `personal: true` items are bound to whoever holds them on join, when held and when
+ *   an inventory is closed (pickups and gives bind right away; the rest is [PersonalItemGuard]).
  * - **On-hit** (`on-hit:`): a light particle/sound touch, with an occasional small extra, on fully charged hits.
  *
  * Threading: every handler runs on the thread that owns the player (or the hit entity, which a melee attacker is
@@ -51,6 +53,8 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         if (!player.isOnline) return
         items.refreshAll(player.inventory)
         items.refreshAll(player.enderChest)
+        items.bindAll(player.inventory, player)
+        items.bindAll(player.enderChest, player)
     }
 
     @EventHandler
@@ -60,6 +64,7 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
     fun onHeld(event: PlayerItemHeldEvent) {
         val inventory = event.player.inventory
         items.refreshed(inventory.getItem(event.newSlot))?.let { inventory.setItem(event.newSlot, it) }
+        inventory.getItem(event.newSlot)?.let { if (items.bind(it, event.player)) inventory.setItem(event.newSlot, it) }
     }
 
     /** Items taken out of chests or shulkers update as soon as the chest is closed. */
@@ -67,6 +72,7 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
     fun onClose(event: InventoryCloseEvent) {
         val player = event.player as? Player ?: return
         items.refreshAll(player.inventory)
+        items.bindAll(player.inventory, player)
     }
 
     /**
@@ -95,7 +101,8 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         while (iterator.hasNext()) {
             val item = iterator.next()
             val id = items.idOf(item) ?: continue
-            if (definitions[id]?.soulbound != true) continue
+            val definition = definitions[id] ?: continue
+            if (!definition.soulbound && !definition.personal) continue
             iterator.remove()
             event.itemsToKeep.add(item)
         }

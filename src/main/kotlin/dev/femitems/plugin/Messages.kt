@@ -51,6 +51,13 @@ object Messages {
         if (player != null) render("rare-drop", value("player", player), Placeholder.component("item", item), Placeholder.component("mob", mob))
         else render("rare-drop-no-player", Placeholder.component("item", item), Placeholder.component("mob", mob))
 
+    /** The lore line under a bound `personal: true` item (never italic). */
+    fun personalLore(player: String): Component =
+        MessageTexts.render("items.personal-lore", value("player", player)).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)
+
+    /** Action bar (no prefix) when a player tries to drop, store or hand over a personal item. */
+    fun personalBlocked(): Component = MessageTexts.render("items.personal-blocked")
+
     /** Action bar (no prefix) when a set bonus turns on or off; [set] is the set's display name. */
     fun setBonus(active: Boolean, set: Component): Component =
         MessageTexts.render(if (active) "items.set-bonus-on" else "items.set-bonus-off", Placeholder.component("set", set))

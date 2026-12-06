@@ -115,6 +115,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(itemBrowser, this)
         server.pluginManager.registerEvents(abilities, this)
         server.pluginManager.registerEvents(perks, this)
+        server.pluginManager.registerEvents(dev.femitems.plugin.items.PersonalItemGuard(customItems), this)
         server.pluginManager.registerEvents(setBonuses, this)
         server.pluginManager.registerEvents(anvilRepairs, this)
 
@@ -291,6 +292,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             target.scheduler.run(this, { _ ->
                 for (stackSize in ConfigParser.splitIntoStacks(amount, template.maxStackSize)) {
                     val stack = template.clone().apply { this.amount = stackSize }
+                    customItems.bind(stack, target)
                     target.inventory.addItem(stack).values.forEach { target.world.dropItemNaturally(target.location, it) }
                 }
                 sender.sendMessage(Messages.gaveCustomItem(amount, id, target.name))

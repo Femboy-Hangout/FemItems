@@ -1090,6 +1090,81 @@ class LiveServerFakePlayerIT {
         }
         server.sendConsoleCommand("clear FakeOp")
         gear.toFile().deleteRecursively()
+
+        // C2i. A personal elytra skin (`personal: true`, equipment `wings:`): the pack gets its wings texture, the
+        //      item is bound to FakeOp when given ("Personal: FakeOp"), and FakeOp can't drop it or put it in a chest.
+        val personalPack = server.pluginDataDir().resolve("contents").resolve("livepersonal")
+        Files.createDirectories(personalPack)
+        Files.writeString(
+            personalPack.resolve("items.yml"),
+            """
+            equipment:
+              star_wings:
+                wings: armor/star_wings
+            items:
+              star_elytra:
+                name: "Star Wings"
+                material: ELYTRA
+                texture: item/star_elytra
+                equipment: star_wings
+                personal: true
+                player-menu: false
+            """.trimIndent() + "\n",
+            StandardCharsets.UTF_8,
+        )
+        writePng(personalPack.resolve("textures/item/star_elytra.png"), 16, 16, 0xFFD24A)
+        writePng(personalPack.resolve("textures/armor/star_wings.png"), 64, 32, 0xFFD24A)
+        val opChatBeforePersonal = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 5 custom items)", sinceIndex = opChatBeforePersonal)
+        val personalEntries = java.util.zip.ZipInputStream(Files.newInputStream(builtPack)).use { zip ->
+            generateSequence { zip.nextEntry }.map { it.name }.toSet()
+        }
+        for (entry in listOf("assets/livepersonal/equipment/star_wings.json", "assets/livepersonal/textures/entity/equipment/wings/star_wings.png")) {
+            assertTrue(entry in personalEntries, "[$platform] Resource pack is missing $entry: $personalEntries")
+        }
+        server.sendConsoleCommand("gamemode survival FakeOp") // creative is never limited
+        server.sendConsoleCommand("clear FakeOp")
+        op.sendCommand("tp @s 0.5 -60 0.5")
+        op.sendCommand("setblock 3 -60 0 minecraft:chest")
+        op.selectHotbarSlot(0)
+        Thread.sleep(800)
+        val opItemsBeforePersonal = op.receivedItemCount()
+        op.sendCommand("femitems give FakeOp livepersonal:star_elytra")
+        op.awaitItemMatching("the elytra skin bound to FakeOp", sinceIndex = opItemsBeforePersonal) { item ->
+            val components = item.dataComponentsPatch?.toString().orEmpty()
+            components.contains("livepersonal:star_elytra") && components.contains("Personal") && components.contains("FakeOp")
+        }
+        // Ctrl+Q: refused, nothing lands on the ground.
+        val spawnsBeforeDrop = op.spawnedEntityCount()
+        val chatBeforeDrop = op.chatCount()
+        op.dropHeldStack()
+        op.awaitChatContaining("This item is personal", sinceIndex = chatBeforeDrop)
+        Thread.sleep(1000)
+        assertTrue(
+            op.spawnedEntitiesSince(spawnsBeforeDrop).none { it.type == "ITEM" },
+            "[$platform] A personal item was dropped on the ground",
+        )
+        // Shift-click into a chest: refused, the chest stays empty.
+        val screensBeforeChest = op.openedScreenCount()
+        op.useItemOnBlock(3, -60, 0)
+        val chest = op.awaitScreenTitleContaining("container.chest", sinceIndex = screensBeforeChest)
+        Thread.sleep(500)
+        val slotsBeforeShift = op.slotUpdateCount()
+        val chatBeforeShift = op.chatCount()
+        op.shiftClickContainerSlot(chest, 27 + 27) // the hotbar's first slot below a 27-slot chest
+        op.awaitChatContaining("This item is personal", sinceIndex = chatBeforeShift)
+        Thread.sleep(800)
+        assertTrue(
+            op.slotUpdatesSince(slotsBeforeShift).none { update ->
+                update.containerId == chest.id && update.slot < 27 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("livepersonal:")
+            },
+            "[$platform] A personal item went into a chest",
+        )
+        op.closeContainer(chest)
+        op.sendCommand("setblock 3 -60 0 minecraft:air")
+        server.sendConsoleCommand("clear FakeOp")
+        personalPack.toFile().deleteRecursively()
         val opChatAfterGear = op.chatCount()
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 4 custom items)", sinceIndex = opChatAfterGear)

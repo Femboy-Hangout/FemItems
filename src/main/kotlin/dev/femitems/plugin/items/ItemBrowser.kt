@@ -583,6 +583,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val amount = if (stack) template.maxStackSize else 1
         for (size in ConfigParser.splitIntoStacks(amount, template.maxStackSize)) {
             val item = template.clone().apply { this.amount = size }
+            items.bind(item, player)
             player.inventory.addItem(item).values.forEach { player.world.dropItemNaturally(player.location, it) }
         }
         player.sendMessage(Messages.gaveCustomItem(amount, id, player.name))

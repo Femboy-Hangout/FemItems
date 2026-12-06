@@ -410,6 +410,26 @@ class FakePlayerClient(
         )
     }
 
+    /** Shift-clicks [slot] of a container screen (moves the stack to the other inventory). */
+    fun shiftClickContainerSlot(screen: OpenedScreen, slot: Int) {
+        send(
+            ServerboundContainerClickPacket(
+                screen.id,
+                containerStateIds[screen.id] ?: 0,
+                slot,
+                ContainerActionType.SHIFT_CLICK_ITEM,
+                org.geysermc.mcprotocollib.protocol.data.game.inventory.ShiftClickItemAction.LEFT_CLICK,
+                null,
+                HashMap<Int, HashedStack>() as Map<Int, HashedStack>,
+            ),
+        )
+    }
+
+    /** Drops the whole held stack (Ctrl+Q). */
+    fun dropHeldStack() {
+        send(ServerboundPlayerActionPacket(PlayerAction.DROP_ITEM_STACK, Vector3i.ZERO, Direction.DOWN, 0))
+    }
+
     private fun handlePackOffer(session: Session, packet: ClientboundResourcePackPushPacket) {
         Thread({
             session.send(ServerboundResourcePackPacket(packet.id, ResourcePackStatus.ACCEPTED))

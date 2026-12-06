@@ -284,6 +284,41 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `personal elytra skins - personal flag, elytra chest slot and a wings texture`(@TempDir contents: Path) {
+        pack(
+            contents, "custom",
+            """
+            equipment:
+              star_wings:
+                wings: armor/star_wings
+            items:
+              star_elytra:
+                material: ELYTRA
+                texture: item/star_elytra
+                equipment: star_wings
+                personal: true
+              plain:
+                material: PAPER
+            """,
+            "item/star_elytra", "armor/star_wings",
+        )
+        val packs = loader(contents).load()
+        val items = packs.single().items.associateBy(CustomItemDefinition::key)
+        assertTrue(items.getValue("star_elytra").personal)
+        assertFalse(items.getValue("plain").personal)
+        assertEquals(ArmorSlot.CHEST, items.getValue("star_elytra").armorSlot)
+        val files = ResourcePackBuilder.entries(packs).mapValues { String(it.value, StandardCharsets.UTF_8) }
+        assertEquals("""{"layers":{"wings":[{"texture":"custom:star_wings"}]}}""", files["assets/custom/equipment/star_wings.json"])
+        assertEquals("png:armor/star_wings", files["assets/custom/textures/entity/equipment/wings/star_wings.png"])
+    }
+
+    @Test
+    fun `bound and untradeable point to personal`(@TempDir contents: Path) {
+        pack(contents, "custom", "items:\n  x:\n    material: PAPER\n    bound: true\n")
+        assertContains(assertFailsWith<ContentPackException> { loader(contents).load() }.message!!, "personal")
+    }
+
+    @Test
     fun `resource pack zip is deterministic and changes when content changes`(@TempDir contents: Path) {
         val folder = platinum(contents)
         val first = ResourcePackBuilder.build(loader(contents).load())

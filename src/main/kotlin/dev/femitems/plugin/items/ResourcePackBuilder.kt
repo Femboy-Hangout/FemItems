@@ -25,7 +25,7 @@ class BuiltResourcePack(val bytes: ByteArray) {
  * - for `model-file:` items, the Blockbench model itself as `models/item/<id>.json`, and its textures under
  *   `textures/item/models/<id>/` (see [BlockbenchModel])
  * - `assets/<ns>/equipment/<name>.json` + `textures/entity/equipment/humanoid[_leggings]/<name>.png`
- *   for worn armour.
+ *   for worn armour (and `.../wings/<name>.png` for an elytra).
  *
  * Output is deterministic (sorted entries, fixed timestamps), so an unchanged config keeps the same hash and
  * players are not asked to download it again.
@@ -83,6 +83,10 @@ object ResourcePackBuilder {
                 equipment.layer2?.let { layer ->
                     files["assets/$ns/textures/entity/equipment/humanoid_leggings/${equipment.key}.png"] = Files.readAllBytes(pack.texturePath(layer))
                     layers += """"humanoid_leggings":[{"texture":${quote("$ns:${equipment.key}")}}]"""
+                }
+                equipment.wings?.let { layer ->
+                    files["assets/$ns/textures/entity/equipment/wings/${equipment.key}.png"] = Files.readAllBytes(pack.texturePath(layer))
+                    layers += """"wings":[{"texture":${quote("$ns:${equipment.key}")}}]"""
                 }
                 files["assets/$ns/equipment/${equipment.key}.json"] = json("""{"layers":{${layers.joinToString(",")}}}""")
             }

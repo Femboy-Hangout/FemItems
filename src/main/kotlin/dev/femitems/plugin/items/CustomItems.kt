@@ -17,7 +17,8 @@ enum class ArmorSlot(val configName: String, val materialSuffix: String) {
     FEET("feet", "_BOOTS");
 
     companion object {
-        fun forMaterial(material: Material): ArmorSlot? = entries.firstOrNull { material.name.endsWith(it.materialSuffix) }
+        fun forMaterial(material: Material): ArmorSlot? =
+            if (material == Material.ELYTRA) CHEST else entries.firstOrNull { material.name.endsWith(it.materialSuffix) }
         fun fromConfig(name: String): ArmorSlot? = entries.firstOrNull { it.configName == name.lowercase(Locale.ROOT) }
     }
 }
@@ -184,6 +185,11 @@ data class CustomItemDefinition(
     val onHit: OnHitEffect? = null,
     /** Kept on death instead of dropping. */
     val soulbound: Boolean = false,
+    /**
+     * Bound to the first player who gets it: they can't drop it, store it anywhere others can reach, or lose it on
+     * death, and nobody else can pick it up (see [PersonalItemGuard]).
+     */
+    val personal: Boolean = false,
     /** Listed in the players' `/items` menu (false = staff only, e.g. ores players can't get). */
     val playerMenu: Boolean = true,
     /** Announced to the whole server when a mob drops it. */
@@ -283,7 +289,7 @@ data class SetBonusDefinition(
     val id: String get() = "$namespace:$key"
 }
 
-/** Worn-armour textures: [layer1] (helmet, chestplate, boots) and [layer2] (leggings), as texture paths. */
+/** Worn textures: [layer1] (helmet, chestplate, boots), [layer2] (leggings) and [wings] (an elytra), as texture paths. */
 data class EquipmentDefinition(
     val namespace: String,
     val key: String,
@@ -293,6 +299,8 @@ data class EquipmentDefinition(
     val sound: String? = null,
     /** Closed-caption text; the resource pack then defines its own sound event ([captionedSound]) that plays [sound]. */
     val caption: String? = null,
+    /** Elytra wings (64x32, vanilla's `entity/equipment/wings/elytra.png` layout). */
+    val wings: String? = null,
 ) {
     val id: String get() = "$namespace:$key"
 
@@ -511,7 +519,8 @@ class ContentPackLoader(
         }
         val layer1 = section.getString("layer-1")?.let { checkedTexture(it, "$where.layer-1", file) }
         val layer2 = section.getString("layer-2")?.let { checkedTexture(it, "$where.layer-2", file) }
-        if (layer1 == null && layer2 == null) throw ContentPackException(file, "$where needs layer-1 and/or layer-2")
+        val wings = section.getString("wings")?.let { checkedTexture(it, "$where.wings", file) }
+        if (layer1 == null && layer2 == null && wings == null) throw ContentPackException(file, "$where needs layer-1, layer-2 and/or wings")
         val sound = section.getString("sound")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.let { raw ->
             ARMOR_SOUNDS[raw]?.let { "minecraft:item.armor.equip_$it" }
                 ?: raw.takeIf(SOUND_KEY::matches)?.let { if (':' in it) it else "minecraft:$it" }
@@ -521,7 +530,7 @@ class ContentPackLoader(
         if (caption != null && sound == null) {
             throw ContentPackException(file, "$where.caption needs a sound to play (e.g. sound: netherite)")
         }
-        return EquipmentDefinition(namespace, key, layer1, layer2, sound, caption)
+        return EquipmentDefinition(namespace, key, layer1, layer2, sound, caption, wings)
     }
 
     private fun readItem(section: ConfigurationSection?, namespace: String, key: String, where: String, file: File): CustomItemDefinition {
@@ -636,6 +645,7 @@ class ContentPackLoader(
             ability = section.get("ability")?.let { readAbility(section.getConfigurationSection("ability"), "$where.ability", file) },
             onHit = section.get("on-hit")?.let { readOnHit(section.getConfigurationSection("on-hit"), "$where.on-hit", file) },
             soulbound = flag(section, "soulbound", where, file),
+            personal = flag(section, "personal", where, file),
             playerMenu = section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: true,
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),
@@ -975,7 +985,7 @@ class ContentPackLoader(
             }
         }
         for (equipment in pack.equipment) {
-            for (layer in listOfNotNull(equipment.layer1, equipment.layer2)) {
+            for (layer in listOfNotNull(equipment.layer1, equipment.layer2, equipment.wings)) {
                 if (!Files.isRegularFile(pack.texturePath(layer))) {
                     throw ContentPackException(file, "contents/${pack.namespace} equipment.${equipment.key}: texture file textures/$layer.png not found")
                 }
@@ -1027,7 +1037,7 @@ class ContentPackLoader(
         /** Every option an item section may have; anything else is a typo and is reported. */
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
-            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "announce", "hide-attributes", "repair-with",
+            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "announce", "hide-attributes", "repair-with",
             "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
@@ -1046,6 +1056,7 @@ class ContentPackLoader(
             "stack-size" to "max-stack-size", "max_stack_size" to "max-stack-size",
             "enchantments" to "enchants", "attribute" to "attributes", "display-name" to "name",
             "onhit" to "on-hit", "on_hit" to "on-hit", "soul-bound" to "soulbound", "soulbind" to "soulbound",
+            "bound" to "personal", "bind" to "personal", "player-bound" to "personal", "account-bound" to "personal", "untradeable" to "personal",
             "repair" to "repair-with", "repair_with" to "repair-with", "repair-item" to "repair-with",
             "prior_work" to "prior-work", "repair-cost" to "prior-work", "anvil-uses" to "prior-work",
             "colour" to "color", "dye" to "color", "glint" to "glow", "enchant-glow" to "glow", "armor-trim" to "trim",
@@ -1054,7 +1065,7 @@ class ContentPackLoader(
             "3d-model" to "model-file", "model-json" to "model-file",
         )
         private val ATTRIBUTE_OPTIONS = setOf("amount", "operation", "slot")
-        private val EQUIPMENT_OPTIONS = listOf("layer-1", "layer-2", "sound", "caption")
+        private val EQUIPMENT_OPTIONS = listOf("layer-1", "layer-2", "wings", "sound", "caption")
         /** `sound:` shorthands -> the vanilla `item.armor.equip_<name>` event. */
         private val ARMOR_SOUNDS = linkedMapOf(
             "leather" to "leather", "chain" to "chain", "chainmail" to "chain", "iron" to "iron", "gold" to "gold",

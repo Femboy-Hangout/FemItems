@@ -37,6 +37,11 @@ items:
   rare-drop: "<gold>✦</gold> <color:#ff7eb6><player></color> <color:#a1a1aa>got</color> <item> <color:#a1a1aa>from</color> <white><mob></white><color:#a1a1aa>!</color>"
   rare-drop-no-player: "<gold>✦</gold> <white><mob></white> <color:#a1a1aa>dropped</color> <item><color:#a1a1aa>!</color>"
 
+  # Items with `personal: true` in items.yml: the lore line once bound (<player> = the owner), and the action
+  # bar when someone tries to drop, store or hand one over.
+  personal-lore: "<color:#a1a1aa>Personal: <white><player></white></color>"
+  personal-blocked: "<color:#ff6b81>This item is personal: it stays with you.</color>"
+
   # Action bar when a player puts on / takes off the last piece of an armour set (`sets:` in items.yml). <set>
   set-bonus-on: "<color:#7ee8a2>Set bonus active:</color> <set>"
   set-bonus-off: "<color:#a1a1aa>Set bonus lost:</color> <set>"

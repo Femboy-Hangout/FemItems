@@ -139,6 +139,22 @@ Other item options: `unbreakable: true`, `max-stack-size: 1-99` (not with durabi
 
 **Soulbound and announcements.** `soulbound: true` keeps the item on death instead of dropping it. `announce: true` tells the whole server when a mob drops it (text: `rare-drop` in `messages.yml`; hover the item name to see it), and plays a toast sound for the killer.
 
+**Personal items (cosmetics).** `personal: true` binds an item to the first player who gets it (from `/femitems give`, the item menu, a pickup, crafting or a drop), and adds a `Personal: <name>` line (`personal-lore` in `messages.yml`). After that it stays theirs: they can't drop it, put it in chests, shulker boxes, hoppers, furnaces, trades, horse or minecart inventories, bundles, item frames, allays, armour stands, decorated pots or shelves, and they keep it on death. Nobody else (and no mob) can pick it up. Their own ender chest, crafting, anvil, smithing, grindstone and enchanting tables still work. Creative mode is not limited. Good for skins you give to one player, like a custom elytra:
+
+```yaml
+equipment:
+  star_wings:
+    wings: armor/star_wings      # textures/armor/star_wings.png, 64x32 like vanilla's entity/equipment/wings/elytra.png
+items:
+  star_elytra:
+    name: "<gradient:#ffd24a:#ff7eb6>Star Wings</gradient>"
+    material: ELYTRA             # still flies like an elytra
+    texture: item/star_elytra    # the inventory icon
+    equipment: star_wings        # the wings on the player's back
+    personal: true
+    player-menu: false
+```
+
 **Hiding the attribute lines.** `hide-attributes: true` hides Minecraft's own "When on Body / When in Main Hand" lines (armour, max health in half-hearts, step height...) for an item whose lore already explains its stats in plain words, so the tooltip doesn't say the same thing twice in different units. The stats still apply.
 
 **Repair item.** `repair-with: custom:platinum_ingot` (a custom item; a bare name like `platinum_ingot` means one from the same pack) or a material such as `iron_ingot` makes that the only item that repairs it in an anvil. It works like a vanilla repair: each one restores a quarter of the durability and costs a level, and only as many as needed are used up. The material's own repair item no longer works, so Platinum gear (netherite underneath) can't be repaired with netherite ingots. A custom item also can't be repaired by combining it with a different item of the same material (a Reinforced helmet with a plain netherite helmet); two copies of the same custom item still combine.
