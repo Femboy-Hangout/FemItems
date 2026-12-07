@@ -2597,6 +2597,18 @@ class LiveServerFakePlayerIT {
         holdItem(op, """minecraft:iron_sword[minecraft:item_model="livetest:war_blade"]""")
         val aura = op.awaitParticle("END_ROD", sinceIndex = auraMark)
         assertEquals(3, aura.amount, "[$platform] The aura showed the wrong number of particles")
+        // /items particles hides them for that player (saved on them) and shows them again (2.40.0).
+        mark = op.chatCount()
+        op.sendCommand("items particles")
+        op.awaitChatContaining("hidden", sinceIndex = mark)
+        Thread.sleep(600) // a check already on its way may still arrive
+        val hiddenMark = op.particleCount()
+        Thread.sleep(2000)
+        assertTrue(op.particlesSince(hiddenMark).none { it.type == "END_ROD" }, "[$platform] Auras still showed after /items particles")
+        mark = op.chatCount()
+        op.sendCommand("items particles")
+        op.awaitChatContaining("shown", sinceIndex = mark)
+        op.awaitParticle("END_ROD", sinceIndex = op.particleCount())
         val roarMark = op.soundCount()
         val burstMark = op.particleCount()
         val strengthMark = op.effectCount()

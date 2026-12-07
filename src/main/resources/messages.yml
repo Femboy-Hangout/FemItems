@@ -31,6 +31,9 @@ items:
   unknown-item: "<color:#ff6b81>Unknown custom item: <id></color> <color:#a1a1aa>(see /femitems items)</color>"
   gave-item: "<color:#7ee8a2>Gave <amount>x <id> to <target>.</color>"
   players-only: "<color:#ff6b81>Only players can open the item browser.</color>"
+  # /items particles: a player hides (or shows again) custom item particles: auras, on-hit and ability particles.
+  particles-off: "<color:#a1a1aa>Item particles are now <color:#ff6b81>hidden</color> for you. Use /items particles to show them again.</color>"
+  particles-on: "<color:#a1a1aa>Item particles are now <color:#7ee8a2>shown</color> for you.</color>"
 
   # Sent to everyone when a mob drops an item with `announce: true` in items.yml.
   # <player>, <item> (hover it to see the item), <mob>. The second one is for drops without a player killer.

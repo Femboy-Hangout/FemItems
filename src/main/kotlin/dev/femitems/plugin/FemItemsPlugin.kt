@@ -309,7 +309,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             .build()
 
     /**
-     * `/items` (alias `/customitems`): the item browser for everyone, view only. Allowed unless `femitems.items` is
+     * `/items` (alias `/customitems`): the item browser for everyone, view only; `/items particles` hides item particles. Allowed unless `femitems.items` is
      * explicitly denied: the plugin.yml default (true) is only registered on a full start, so after a hot reload
      * (PlugMan) the permission would be unknown and only ops could use the command.
      */
@@ -325,6 +325,18 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 player.scheduler.run(this, { itemBrowser.openHome(player, staff = false) }, null)
                 Command.SINGLE_SUCCESS
             }
+            .then(
+                // `/items particles`: hide or show the particles around held and worn custom items (auras), for yourself.
+                Commands.literal("particles").executes { context ->
+                    val player = context.source.executor as? Player ?: context.source.sender as? Player
+                    if (player == null) {
+                        context.source.sender.sendMessage(Messages.playersOnly())
+                        return@executes 0
+                    }
+                    player.scheduler.run(this, { player.sendMessage(Messages.particlesToggled(auras.toggle(player))) }, null)
+                    Command.SINGLE_SUCCESS
+                },
+            )
             .build()
 
     /** `/items` is for everyone unless a permission plugin denies `femitems.items`. */

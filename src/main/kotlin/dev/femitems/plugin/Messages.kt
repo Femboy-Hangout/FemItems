@@ -77,6 +77,9 @@ object Messages {
 
     fun playersOnly(): Component = render("players-only")
 
+    /** `/items particles`: [hidden] = the player no longer sees item auras. */
+    fun particlesToggled(hidden: Boolean): Component = render(if (hidden) "particles-off" else "particles-on")
+
     fun reloadInProgress(): Component = render("reload-in-progress")
 
     fun configError(line: Int?, detail: String, source: String = "config.yml"): Component {

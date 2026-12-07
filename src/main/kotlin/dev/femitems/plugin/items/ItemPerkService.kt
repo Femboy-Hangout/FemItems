@@ -179,7 +179,7 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         val at = target.location.add(0.0, target.height * 0.6, 0.0)
         effect.particle?.let { name ->
             runCatching { Particle.valueOf(name) }.getOrNull()?.let {
-                target.world.spawnParticle(it, at, effect.particleCount, 0.3, 0.35, 0.3, 0.02)
+                ItemParticles.spawn(it, at, effect.particleCount, 0.3, 0.35, 0.3, 0.02)
             }
         }
         effect.sound?.let { target.world.playSound(at, it, SoundCategory.PLAYERS, 0.6f, 1.2f) }
@@ -205,7 +205,7 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         if (!affectsTarget && !healed) return
         effect.procParticle?.let { name ->
             runCatching { Particle.valueOf(name) }.getOrNull()?.let {
-                target.world.spawnParticle(it, at, effect.procParticleCount, 0.4, 0.5, 0.4, 0.05)
+                ItemParticles.spawn(it, at, effect.procParticleCount, 0.4, 0.5, 0.4, 0.05)
             }
         }
         effect.procSound?.let { target.world.playSound(at, it, SoundCategory.PLAYERS, 0.9f, 1.0f) }

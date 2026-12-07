@@ -284,7 +284,7 @@ class SetBonusService(private val plugin: JavaPlugin, private val items: CustomI
             val at = attacker.location.add(0.0, attacker.height * 0.6, 0.0)
             effect.particle?.let { name ->
                 runCatching { Particle.valueOf(name) }.getOrNull()?.let {
-                    attacker.world.spawnParticle(it, at, effect.particleCount, 0.3, 0.35, 0.3, 0.02)
+                    ItemParticles.spawn(it, at, effect.particleCount, 0.3, 0.35, 0.3, 0.02)
                 }
             }
             effect.sound?.let { attacker.world.playSound(at, it, SoundCategory.PLAYERS, 0.6f, 1.1f) }

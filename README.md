@@ -32,6 +32,7 @@ All commands require `femitems.reload` (operators by default). `/femi` is an ali
 | `/femitems items` | Lists all custom item IDs. |
 | `/femitems gui` | Opens a GUI of all custom items by category. With `femitems.give`, click an item to take one (shift-click for a stack). |
 | `/items` (or `/customitems`) | For every player (allowed unless `femitems.items` is set to false, so it also works right after a PlugMan reload): the same menus, view only and without item ids. Each item lists how to get it, from config.yml: "Crafting table", "Smithing table: Netherite Sword + Platinum Ingot", "Furnace: smelt Stone Platinum Ore" or "Dropped by Molten Warden (12%)". Staff see these lines in `/femitems gui` too. |
+| `/items particles` | For every player: hides custom item particles (auras, on-hit and ability particles) for them, or shows them again. Remembered across relogs. |
 | `/femitems stats` | Shows the sizes of FemItems' internal per-player stores (playbacks, bossbars, volumes, shuffle, listeners) plus custom item and recipe counts; useful to confirm nothing grows over time. |
 | `/femitems pack` | Shows the custom item resource pack status and re-checks the uploaded copy (after uploading a new version). |
 | `/femitems give <player> <namespace:item> [amount]` | Gives a custom item. Requires `femitems.give` (operators by default). |
@@ -190,7 +191,7 @@ Worn armour can't be 3D: Minecraft only draws flat armour layers on the body. A 
 
 **Placeable decorations (`placeable: true`).** Right-clicking the top of a block places the item's model there (a `model-file:` model fills the block space like a block model, facing the player); hitting it picks it back up, like breaking a block. The material must not be a block (use `PAPER`). With [Lands](https://www.spigotmc.org/resources/53313/) installed, placing needs the land's block-place permission and picking up needs block-break; in the wilderness anyone can. At most 24 per chunk. Placed ones are saved with the world. Used for the boss trophies.
 
-**Auras (`aura:`).** Faint particles around a player while they hold the item (in either hand), or wear it for armour, so crafted gear stands out in use and not just by its texture: `particle` (any particle without extra data), `particles` (1-10, default 2) and `every` (seconds, 0.5-10, default 1), or just `aura: end_rod`. A full set with the same aura on each piece shows it once. Invisible players and spectators show nothing.
+**Auras (`aura:`).** Faint particles around a player while they hold the item (in either hand), or wear it for armour, so crafted gear stands out in use and not just by its texture: `particle` (any particle without extra data), `particles` (1-10, default 2) and `every` (seconds, 0.5-10, default 1), or just `aura: end_rod`. A full set with the same aura on each piece shows it once. Invisible players and spectators show nothing. Players who find item particles distracting can hide them for themselves with `/items particles` (run it again to show them): that hides auras, `on-hit` particles and ability particles, and is remembered.
 
 ```yaml
     aura: { particle: wax_off, particles: 2 }
