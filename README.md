@@ -169,7 +169,7 @@ items:
     model-file: staffs/molten_staff    # contents/<namespace>/models/staffs/molten_staff.json
 ```
 
-FemItems puts the model in the resource pack as that item's model and copies its textures next to it. It doesn't matter where Blockbench thought the PNGs were saved: each texture is looked up by name next to the model, in `models/` and in `textures/`, and the model is pointed at the copy. Animated textures bring their `.png.mcmeta` along. Everything else in the export is kept, including the display settings for how it's held, shown in the inventory and worn on the head. Vanilla textures (`block/stone`, `minecraft:block/stone`) can be used too. `model-file` replaces `texture` and `model` (use one or the other). A missing model, a texture it can't find, or a `.bbmodel` project instead of an export is reported on load.
+FemItems puts the model in the resource pack as that item's model and copies its textures next to it. It doesn't matter where Blockbench thought the PNGs were saved: each texture is looked up by name next to the model, in `models/` and in `textures/`, and the model is pointed at the copy. Animated textures bring their `.png.mcmeta` along. Everything else in the export is kept, including the display settings for how it's held, shown in the inventory and worn on the head. Vanilla textures (`block/stone`, `minecraft:block/stone`) can be used too, but block and item textures can't be mixed in one model (Minecraft draws such a model as a missing texture); a model that uses block textures gets its own textures copied to the block atlas automatically. `model-file` replaces `texture` and `model` (use one or the other). A missing model, a texture it can't find, or a `.bbmodel` project instead of an export is reported on load.
 
 Worn armour can't be 3D: Minecraft only draws flat armour layers on the body. A hat or mask can be, though: an item that isn't armour (like `STICK` or `PAPER`) with `slot: head` is drawn on the head using the model's `head` display settings.
 
@@ -189,6 +189,12 @@ Worn armour can't be 3D: Minecraft only draws flat armour layers on the body. A 
 ```
 
 **Placeable decorations (`placeable: true`).** Right-clicking the top of a block places the item's model there (a `model-file:` model fills the block space like a block model, facing the player); hitting it picks it back up, like breaking a block. The material must not be a block (use `PAPER`). With [Lands](https://www.spigotmc.org/resources/53313/) installed, placing needs the land's block-place permission and picking up needs block-break; in the wilderness anyone can. At most 24 per chunk. Placed ones are saved with the world. Used for the boss trophies.
+
+**Auras (`aura:`).** Faint particles around a player while they hold the item (in either hand), or wear it for armour, so crafted gear stands out in use and not just by its texture: `particle` (any particle without extra data), `particles` (1-10, default 2) and `every` (seconds, 0.5-10, default 1), or just `aura: end_rod`. A full set with the same aura on each piece shows it once. Invisible players and spectators show nothing.
+
+```yaml
+    aura: { particle: wax_off, particles: 2 }
+```
 
 **Skins for other plugins (cosmetics).** An item with `skin: true` is a skin, not an item to hand out: its look (`texture:` or `model-file:`, and `equipment:` for the worn look) goes onto a player's own item of the same material, keeping its enchantments, durability and name. An elytra skin is a `material: ELYTRA` item with an `equipment:` that has `wings:`. Skins never show in `/items`.
 
@@ -298,7 +304,7 @@ Players don't see empty tabs; staff still see the Weapons and Tools entries. An 
 | `shockwave` | Knock nearby mobs away. | `power` (1.2), `damage` (0), `radius` (5) |
 | `volley` | Shoot a fan of arrows that can't be picked up. | `count` (5, max 15) |
 
-Every ability can also have `particle` (shown around the user) and `sound` (played at the user) when it's used, e.g. `particle: wax_on, sound: entity.ravager.roar`.
+Every ability can also have `particle` (shown around the user), `particles` (how many, 1-100, default 30) and `sound` (played at the user) when it's used, e.g. `particle: crit, particles: 60, sound: entity.ravager.roar`.
 
 Area abilities (`aura`, `freeze`, `drain`, `shockwave`) never affect the user or their own pets. They only affect other players with `players: true` and only where PvP is on. With nothing in range they report it and start no cooldown.
 

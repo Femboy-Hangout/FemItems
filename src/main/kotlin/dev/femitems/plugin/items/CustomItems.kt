@@ -107,6 +107,8 @@ data class ItemAbility(
     val particle: String? = null,
     /** Sound played at the user when it is used; null = none. */
     val sound: String? = null,
+    /** How many of [particle] burst out around the user. */
+    val particleCount: Int = 30,
 ) {
     companion object {
         const val DEFAULT_COOLDOWN_MESSAGE = "&cWait {seconds} seconds"
@@ -242,6 +244,8 @@ data class CustomItemDefinition(
     val consumeEffects: List<ConsumeEffectSpec>? = null,
     /** `placeable: true`: right-clicking a block places its model there as a decoration (see [DecorationService]). */
     val placeable: Boolean = false,
+    /** `aura:` faint particles around a player holding it (or wearing it, for armour); null = none. See [AuraService]. */
+    val aura: ItemAura? = null,
 ) {
     val id: String get() = "$namespace:$key"
 
@@ -311,6 +315,9 @@ data class SetBonusDefinition(
 }
 
 /** One `consume-effects:` entry: [effect] at [level] (1 = I) for [durationSeconds]. */
+/** Faint particles around whoever holds (or wears) the item: [count] of [particle] every [everyTicks] ticks. */
+data class ItemAura(val particle: String, val count: Int = 2, val everyTicks: Int = 20)
+
 data class ConsumeEffectSpec(val effect: NamespacedKey, val level: Int, val durationSeconds: Double)
 
 /** Worn textures: [layer1] (helmet, chestplate, boots), [layer2] (leggings) and [wings] (an elytra), as texture paths. */
@@ -707,6 +714,7 @@ class ContentPackLoader(
                 if (placeable && texture == null && modelFile == null) throw ContentPackException(file, "$where: a placeable item needs a texture or model-file (what is shown where it is placed)")
                 if (placeable && isBlock(material)) throw ContentPackException(file, "$where: a placeable item needs a material that isn't a block (e.g. paper), or it would place that block too")
             },
+            aura = readAura(section, "$where.aura", file),
             equipment = equipment,
             armorSlot = armorSlot,
         )
@@ -904,7 +912,7 @@ class ContentPackLoader(
         val sound = section.getString("sound")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
             if (NamespacedKey.fromString(it) == null) throw ContentPackException(file, "$where.sound: invalid sound '$it'")
         }
-        val base = ItemAbility(type, cooldown, message, particle = particle, sound = sound)
+        val base = ItemAbility(type, cooldown, message, particle = particle, sound = sound, particleCount = ranged("particles", 30.0, 1.0..100.0).toInt())
         fun effectKey(example: String): NamespacedKey {
             val name = section.getString("effect") ?: throw ContentPackException(file, "$where.effect is required (e.g. $example)")
             val key = minecraftKey(name) ?: throw ContentPackException(file, "$where.effect: invalid key '$name'")
@@ -1024,6 +1032,30 @@ class ContentPackLoader(
         )
     }
 
+    /** `aura: { particle: end_rod, particles: 2, every: 1 }` (or just `aura: end_rod`). */
+    private fun readAura(item: ConfigurationSection, where: String, file: java.io.File): ItemAura? {
+        val raw = item.get("aura") ?: return null
+        val section = item.getConfigurationSection("aura")
+        val particleName = (if (section != null) section.getString("particle") else raw.toString())?.trim()?.uppercase(Locale.ROOT)
+            ?.takeIf(String::isNotEmpty) ?: throw ContentPackException(file, "$where.particle is required (e.g. aura: { particle: end_rod })")
+        if (!particleExists(particleName)) throw ContentPackException(file, "$where: unknown particle '$particleName' (or one that needs extra data, like DUST)")
+        if (section == null) return ItemAura(particleName)
+        for (option in section.getKeys(false)) {
+            if (option !in AURA_OPTIONS) throw ContentPackException(file, "$where.$option: unknown option (options: ${AURA_OPTIONS.joinToString(", ")})")
+        }
+        fun ranged(path: String, default: Double, range: ClosedFloatingPointRange<Double>): Double {
+            val value = section.get(path) ?: return default
+            val number = number(value) ?: throw ContentPackException(file, "$where.$path must be a number")
+            if (number !in range) throw ContentPackException(file, "$where.$path must be ${fmt(range.start)} to ${fmt(range.endInclusive)}")
+            return number
+        }
+        return ItemAura(
+            particle = particleName,
+            count = ranged("particles", 2.0, 1.0..10.0).toInt(),
+            everyTicks = Math.round(ranged("every", 1.0, 0.5..10.0) * 20).toInt(),
+        )
+    }
+
     private fun validate(pack: ContentPack) {
         val file = pack.folder.resolve("items.yml").toFile()
         val equipmentIds = pack.equipment.map(EquipmentDefinition::id).toSet()
@@ -1117,16 +1149,18 @@ class ContentPackLoader(
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
             "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "announce", "hide-attributes", "repair-with",
-            "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file", "consume-effects", "placeable",
+            "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file", "consume-effects", "placeable", "aura",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")
-        private val ABILITY_OPTIONS = listOf("type", "cooldown", "cooldown-message", "particle", "sound")
+        private val ABILITY_OPTIONS = listOf("type", "cooldown", "cooldown-message", "particle", "particles", "sound")
+        private val AURA_OPTIONS = listOf("particle", "particles", "every")
         private val CATEGORY_OPTIONS = listOf("icon", "color", "pane", "description")
         private val CATEGORY_COLOR = Regex("#[0-9a-fA-F]{6}")
         private val ON_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "heal",
             "proc-particle", "proc-particles", "proc-sound", "lightning")
         private val OPTION_HINTS = mapOf(
+            "trail" to "aura", "particles" to "aura", "held-particle" to "aura", "ambient" to "aura",
             "damage" to "attack-damage", "attack_damage" to "attack-damage", "attack-dmg" to "attack-damage",
             "speed" to "attack-speed", "attack_speed" to "attack-speed",
             "armour" to "armor", "toughness" to "armor-toughness", "armor_toughness" to "armor-toughness",

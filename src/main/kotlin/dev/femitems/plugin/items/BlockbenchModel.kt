@@ -25,6 +25,11 @@ import java.util.TreeMap
  * A texture is looked up, by the path Blockbench wrote and then by its file name alone, next to the model, in
  * `models/` and in `textures/`. A namespaced texture of another namespace (`minecraft:block/stone`) or a vanilla
  * path (`block/stone`) that isn't in the pack is left alone, so models can use vanilla textures.
+ *
+ * Since 26.x block and item textures sit on separate atlases, and the client refuses an item model whose
+ * textures come from both ("Multiple atlases used in model") and draws it as a missing model. So when the model
+ * also uses vanilla block textures (`minecraft:block/...`), its own textures go to `textures/block/models/<id>/`
+ * instead, on the block atlas with them. A model using vanilla block and item textures together can't work.
  */
 object BlockbenchModel {
     /** The rewritten model JSON plus the texture files it needs, as pack path -> bytes. */
@@ -53,24 +58,31 @@ object BlockbenchModel {
             require(textures is JsonObject) { "models/$modelFile.json: \"textures\" must be an object" }
             val modelsFolder = pack.folder.resolve("models")
             val searchIn = listOf(path.parent, modelsFolder, pack.folder.resolve("textures")).distinct()
+            // First where each texture comes from: a PNG in the pack (copied), or kept as written (vanilla's).
+            val own = LinkedHashMap<String, Path>()
+            val kept = ArrayList<String>()
             for ((slot, value) in textures.entrySet().toList()) {
                 val raw = (value as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.asString
                     ?: throw IllegalArgumentException("models/$modelFile.json: texture \"$slot\" must be a text path")
                 if (raw.startsWith("#")) continue // points at another texture slot of the same model
                 val namespace = raw.substringBefore(':', "").lowercase(Locale.ROOT)
-                if (namespace.isNotEmpty() && namespace != ns) continue // another pack's or vanilla's texture
                 val name = raw.substringAfter(':').replace('\\', '/').trim('/').removeSuffix(".png")
+                if (namespace.isNotEmpty() && namespace != ns) { kept += name; continue } // another pack's or vanilla's
                 val baseName = name.substringAfterLast('/')
                 val found = searchIn.flatMap { folder -> listOf(folder.resolve("$name.png"), folder.resolve("$baseName.png")) }
                     .firstOrNull { safeInside(it, pack.folder) && Files.isRegularFile(it) }
                 if (found == null) {
                     // A vanilla path (block/stone, item/stick) is fine; a bare name has nowhere else to come from.
-                    if ('/' in name && namespace.isEmpty()) continue
+                    if ('/' in name && namespace.isEmpty()) { kept += name; continue }
                     throw IllegalArgumentException(
                         "models/$modelFile.json uses texture \"$raw\", but $baseName.png is not next to the model, in models/ or in textures/",
                     )
                 }
-                val target = "item/models/${item.key}/${cleanName(found.fileName.toString().removeSuffix(".png"))}"
+                own[slot] = found
+            }
+            val folder = atlasFolder(kept, modelFile)
+            for ((slot, found) in own) {
+                val target = "$folder/models/${item.key}/${cleanName(found.fileName.toString().removeSuffix(".png"))}"
                 files["assets/$ns/textures/$target.png"] = Files.readAllBytes(found)
                 val animation = found.resolveSibling("${found.fileName}.mcmeta")
                 if (Files.isRegularFile(animation)) files["assets/$ns/textures/$target.png.mcmeta"] = Files.readAllBytes(animation)
@@ -78,6 +90,20 @@ object BlockbenchModel {
             }
         }
         return Converted(gson.toJson(root).toByteArray(StandardCharsets.UTF_8), files)
+    }
+
+    /**
+     * Where the model's own textures go: `block` when it also uses vanilla block textures (one atlas per model),
+     * else `item`. [kept] are the texture paths left as written (vanilla's or another pack's).
+     */
+    private fun atlasFolder(kept: List<String>, modelFile: String): String {
+        val usesBlock = kept.any { it.startsWith("block/") }
+        val usesItem = kept.any { it.startsWith("item/") }
+        require(!(usesBlock && usesItem)) {
+            "models/$modelFile.json uses both block textures and item textures; Minecraft can't draw an item model " +
+                "that mixes the two atlases. Use only block/ or only item/ textures (or copy the PNGs next to the model)"
+        }
+        return if (usesBlock) "block" else "item"
     }
 
     /** Resource paths are lowercase a-z, 0-9, `_ . -`; Blockbench keeps whatever the PNG was called. */

@@ -98,6 +98,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     /** Item refresh, soulbound and on-hit effects. */
     private val perks = dev.femitems.plugin.items.ItemPerkService(this, customItems)
     private val decorations = dev.femitems.plugin.items.DecorationService(this, customItems)
+    /** `aura:` particles around players holding or wearing such items. */
+    private val auras = dev.femitems.plugin.items.AuraService(this, customItems)
     /** Skins for other plugins (a cosmetics menu), also behind `/femitems skin`. */
     private val skinApi = dev.femitems.plugin.items.SkinApi(customItems)
 
@@ -129,6 +131,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(setBonuses, this)
         server.pluginManager.registerEvents(anvilRepairs, this)
         server.pluginManager.registerEvents(decorations, this)
+        server.pluginManager.registerEvents(auras, this)
+        auras.startOnline()
         dev.femitems.plugin.items.LandsProtection.create(this, logger)?.let { lands ->
             decorations.protection = lands
             logger.info("Lands found: placeable items follow its claims.")

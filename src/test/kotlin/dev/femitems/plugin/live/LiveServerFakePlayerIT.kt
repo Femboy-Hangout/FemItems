@@ -1983,7 +1983,7 @@ class LiveServerFakePlayerIT {
         // C19. Set bonus: wearing both Forged pieces gives +3 hearts and Regeneration I and says so in the action
         //      bar; a cleared effect comes back; a reload's new numbers apply; taking a piece off ends it all.
         server.sendConsoleCommand("clear FakeOp")
-        Thread.sleep(500)
+        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
         // Put on like a player: right-click the piece in hand (Folia has no /item command).
         fun wear(id: String) {
             giveCustom(id) // hotbar 0
@@ -2459,7 +2459,7 @@ class LiveServerFakePlayerIT {
         Files.createDirectories(pack.resolve("models/staffs"))
         Files.writeString(
             pack.resolve("models/staffs/ruby_staff.json"),
-            """{"credit":"Made with Blockbench","textures":{"0":"Ruby Staff Tex","particle":"Ruby Staff Tex"},""" +
+            """{"credit":"Made with Blockbench","textures":{"0":"Ruby Staff Tex","particle":"minecraft:block/redstone_block"},""" +
                 """"elements":[{"from":[7,0,7],"to":[9,16,9],"faces":{"north":{"uv":[0,0,2,16],"texture":"#0"}}}],""" +
                 """"display":{"head":{"scale":[1.5,1.5,1.5]}}}""",
         )
@@ -2470,10 +2470,10 @@ class LiveServerFakePlayerIT {
         val staffPackFiles = java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(Files.readAllBytes(builtPack))).use { zip ->
             generateSequence { zip.nextEntry }.associate { it.name to String(zip.readAllBytes(), StandardCharsets.UTF_8) }
         }
-        assertTrue("assets/livetest/textures/item/models/ruby_staff/ruby_staff_tex.png" in staffPackFiles, "[$platform] The model's texture is not in the pack: ${staffPackFiles.keys}")
+        assertTrue("assets/livetest/textures/block/models/ruby_staff/ruby_staff_tex.png" in staffPackFiles, "[$platform] The model's texture is not in the pack: ${staffPackFiles.keys}")
         val staffModel = staffPackFiles["assets/livetest/models/item/ruby_staff.json"].orEmpty()
         assertTrue(
-            staffModel.contains("\"livetest:item/models/ruby_staff/ruby_staff_tex\"") && staffModel.contains("\"elements\"") && staffModel.contains("\"display\""),
+            staffModel.contains("\"livetest:block/models/ruby_staff/ruby_staff_tex\"") && staffModel.contains("\"elements\"") && staffModel.contains("\"display\""),
             "[$platform] The Blockbench model was not put in the pack as expected: $staffModel",
         )
         assertTrue("assets/livetest/items/ruby_staff.json" in staffPackFiles, "[$platform] The staff has no item model definition")
@@ -2509,7 +2509,8 @@ class LiveServerFakePlayerIT {
               war_blade:
                 material: IRON_SWORD
                 texture: item/ruby
-                ability: { type: effect, effect: strength, duration: 3, cooldown: 1, particle: wax_on, sound: entity.ravager.roar }
+                ability: { type: effect, effect: strength, duration: 3, cooldown: 1, particle: crit, particles: 60, sound: entity.ravager.roar }
+                aura: { particle: end_rod, particles: 3, every: 0.5 }
               thorn_bow:
                 material: BOW
                 texture: item/ruby
@@ -2590,14 +2591,19 @@ class LiveServerFakePlayerIT {
         Thread.sleep(500)
         assertTrue(op.effectsSince(appleMark).none { it.uppercase().contains("REGENERATION") }, "[$platform] The Sun Apple kept the golden apple's own Regeneration")
 
-        // An ability's sound plays with it (the particles are sent the same way).
+        // An ability's particles and sound play with it; holding an aura item shows its aura (2.39.0).
+        val auraMark = op.particleCount()
         op.sendCommand("femitems give FakeOp livetest:war_blade")
         holdItem(op, """minecraft:iron_sword[minecraft:item_model="livetest:war_blade"]""")
+        val aura = op.awaitParticle("END_ROD", sinceIndex = auraMark)
+        assertEquals(3, aura.amount, "[$platform] The aura showed the wrong number of particles")
         val roarMark = op.soundCount()
+        val burstMark = op.particleCount()
         val strengthMark = op.effectCount()
         op.useHeldItem()
         op.awaitEffect("Strength from War Cry", sinceIndex = strengthMark) { it.uppercase().contains("STRENGTH") }
         op.awaitSoundContaining("ravager.roar", sinceIndex = roarMark)
+        assertEquals(60, op.awaitParticle("CRIT", sinceIndex = burstMark).amount, "[$platform] The ability's particle burst has the wrong size")
 
         // A bow's on-hit lands through its arrow: a fully drawn shot at a zombie 6 blocks south plays the sound.
         server.sendConsoleCommand("""execute at FakeOp run summon minecraft:zombie 0.5 -60 6.5 {Tags:["femitems.target"],NoAI:1b,Silent:1b,Health:100f,attributes:[{id:"minecraft:max_health",base:100}]}""")

@@ -23,7 +23,7 @@ class BuiltResourcePack(val bytes: ByteArray) {
  * - `assets/<ns>/models/item/<id>.json` flat 2D model using the item's texture
  * - `assets/<ns>/textures/item/...`    item textures (kept under `item/` so they land in the item atlas)
  * - for `model-file:` items, the Blockbench model itself as `models/item/<id>.json`, and its textures under
- *   `textures/item/models/<id>/` (see [BlockbenchModel])
+ *   `textures/item/models/<id>/` (`textures/block/models/<id>/` when it uses block textures; see [BlockbenchModel])
  * - `assets/<ns>/equipment/<name>.json` + `textures/entity/equipment/humanoid[_leggings]/<name>.png`
  *   for worn armour (and `.../wings/<name>.png` for an elytra).
  *

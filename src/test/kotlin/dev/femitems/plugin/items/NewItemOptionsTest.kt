@@ -106,6 +106,48 @@ class NewItemOptionsTest {
     }
 
     @Test
+    fun `auras are read in short and long form and checked`(@TempDir contents: Path) {
+        pack(
+            contents,
+            "items:\n  pick:\n    material: DIAMOND_PICKAXE\n    texture: item/pick\n    aura: wax_off\n" +
+                "  helm:\n    material: IRON_HELMET\n    texture: item/pick\n    aura: { particle: glow, particles: 1, every: 2 }\n" +
+                "  blade:\n    material: IRON_SWORD\n    texture: item/pick\n    ability: { type: effect, effect: strength, duration: 5, cooldown: 60, particle: crit, particles: 60 }\n",
+            "item/pick",
+        )
+        assertEquals(ItemAura("WAX_OFF", 2, 20), item(contents, "pick").aura)
+        assertEquals(ItemAura("GLOW", 1, 40), item(contents, "helm").aura)
+        assertEquals(60, item(contents, "blade").ability!!.particleCount)
+
+        fun error(aura: String): String {
+            val root = Files.createTempDirectory(contents, "bad")
+            pack(root, "items:\n  x:\n    material: STICK\n    texture: item/x\n    aura: $aura\n", "item/x")
+            return assertFailsWith<ContentPackException> { loader(root).load() }.message!!
+        }
+        assertContains(error("{ particles: 2 }"), "particle is required")
+        assertContains(error("{ particle: glow, particles: 11 }"), "1 to 10")
+        assertContains(error("{ particle: glow, every: 0.1 }"), "0.5 to 10")
+        assertContains(error("{ particle: glow, colour: red }"), "unknown option")
+    }
+
+    @Test
+    fun `held items and worn armour show their auras, a full set only once`() {
+        fun def(key: String, material: Material, aura: ItemAura?, armor: Boolean) =
+            CustomItemDefinition(
+                "t", key, material, null, emptyList(), null, modelParent = "minecraft:item/generated", maxDurability = null,
+                maxStackSize = null, unbreakable = false, enchants = emptyMap(), attributes = emptyList(), equipment = null,
+                armorSlot = if (armor) ArmorSlot.HEAD else null, aura = aura,
+            )
+        val pick = def("pick", Material.DIAMOND_PICKAXE, ItemAura("WAX_OFF"), armor = false)
+        val helm = def("helm", Material.IRON_HELMET, ItemAura("GLOW", 1, 40), armor = true)
+        val boots = def("boots", Material.IRON_BOOTS, ItemAura("GLOW", 2, 20), armor = true)
+        assertEquals(listOf(ItemAura("WAX_OFF")), Auras.active(held = listOf(pick, null), worn = emptyList()))
+        // Armour held in a hand shows nothing; worn, the same particle twice merges into the busiest.
+        assertTrue(Auras.active(held = listOf(helm), worn = emptyList()).isEmpty())
+        assertEquals(listOf(ItemAura("GLOW", 2, 20)), Auras.active(held = emptyList(), worn = listOf(helm, boots)))
+        assertTrue(Auras.due(20, 20, 10) && !Auras.due(30, 20, 10) && Auras.due(10, 10, 10))
+    }
+
+    @Test
     fun `a crossbow with all five frames gets vanilla's loading and loaded looks`(@TempDir contents: Path) {
         val frames = ResourcePackBuilder.crossbowFrames("item/thornwhip")
         pack(contents, "items:\n  thornwhip:\n    material: CROSSBOW\n    texture: item/thornwhip\n", "item/thornwhip", *frames.toTypedArray())
