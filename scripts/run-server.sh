@@ -4,7 +4,7 @@ set -euo pipefail
 PLATFORM="paper"
 MC_VERSION="26.3"
 PORT=25565
-MEMORY="2G"
+MEMORY="4G"
 SKIP_BUILD="false"
 
 while [[ $# -gt 0 ]]; do
@@ -31,7 +31,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo "Unknown argument: $1" >&2
-      echo "Usage: $0 [--platform paper|folia] [--mc-version 26.3] [--port 25565] [--memory 2G] [--skip-build]" >&2
+      echo "Usage: $0 [--platform paper|folia] [--mc-version 26.3] [--port 25565] [--memory 4G] [--skip-build]" >&2
       exit 2
       ;;
   esac

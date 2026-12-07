@@ -3,7 +3,7 @@ param(
     [string]$Platform = "paper",
     [string]$McVersion = "26.3",
     [int]$Port = 25565,
-    [string]$Memory = "2G",
+    [string]$Memory = "4G",
     [switch]$SkipBuild
 )
 

@@ -178,7 +178,7 @@ EOF
   exec 3<>"$fifo"
   (
     cd "$server_dir"
-    exec java -Xms512M -Xmx1536M -jar "$server_jar" --nogui < "$fifo" > "${server_dir}/smoke-stdout.log" 2> "${server_dir}/smoke-stderr.log"
+    exec java -Xms512M -Xmx4G -jar "$server_jar" --nogui < "$fifo" > "${server_dir}/smoke-stdout.log" 2> "${server_dir}/smoke-stderr.log"
   ) &
   server_pid=$!
 

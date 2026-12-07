@@ -117,7 +117,7 @@ settings:
 
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
     $psi.FileName = "java"
-    $psi.Arguments = "-Xms512M -Xmx1536M -jar `"$serverJar`" --nogui"
+    $psi.Arguments = "-Xms512M -Xmx4G -jar `"$serverJar`" --nogui"
     $psi.WorkingDirectory = $serverDir
     $psi.UseShellExecute = $false
     $psi.RedirectStandardInput = $true
