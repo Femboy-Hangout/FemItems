@@ -69,6 +69,25 @@ object ResourcePackBuilder {
                     files.putAll(bow(ns, item.key, textureRef))
                     continue
                 }
+                if (item.material == org.bukkit.Material.CROSSBOW && crossbowFrames(item.texture).all { Files.isRegularFile(pack.texturePath(it)) }) {
+                    for (frame in crossbowFrames(item.texture)) {
+                        files["assets/$ns/textures/${itemTexturePath(frame)}.png"] = Files.readAllBytes(pack.texturePath(frame))
+                    }
+                    files.putAll(crossbow(ns, item.key, textureRef))
+                    continue
+                }
+                if (item.material.name.endsWith("_SPEAR") && Files.isRegularFile(pack.texturePath(spearInHand(item.texture)))) {
+                    val inHand = spearInHand(item.texture)
+                    files["assets/$ns/textures/${itemTexturePath(inHand)}.png"] = Files.readAllBytes(pack.texturePath(inHand))
+                    files.putAll(spear(ns, item.key, textureRef))
+                    continue
+                }
+                if (item.material == org.bukkit.Material.FISHING_ROD && Files.isRegularFile(pack.texturePath(rodCast(item.texture)))) {
+                    val cast = rodCast(item.texture)
+                    files["assets/$ns/textures/${itemTexturePath(cast)}.png"] = Files.readAllBytes(pack.texturePath(cast))
+                    files.putAll(fishingRod(ns, item.key, textureRef))
+                    continue
+                }
                 files["assets/$ns/items/${item.key}.json"] =
                     json("""{"model":{"type":"minecraft:model","model":${quote("$ns:item/${item.key}")}}}""")
                 files["assets/$ns/models/item/${item.key}.json"] =
@@ -112,6 +131,65 @@ object ResourcePackBuilder {
 
     /** A bow's three draw frames: `<texture>_pulling_0`, `_1` and `_2`, next to its texture. */
     fun bowFrames(texture: String): List<String> = (0..2).map { "${texture}_pulling_$it" }
+
+    /**
+     * A crossbow's frames: `<texture>_pulling_0`, `_1`, `_2` while loading, then `_arrow` / `_firework` when loaded.
+     */
+    fun crossbowFrames(texture: String): List<String> = (0..2).map { "${texture}_pulling_$it" } + listOf("${texture}_arrow", "${texture}_firework")
+
+    /** Like vanilla's crossbow: the loading frames while it is pulled, then the loaded look by what is in it. */
+    private fun crossbow(ns: String, key: String, textureRef: String): Map<String, ByteArray> {
+        fun model(name: String) = """{"type":"minecraft:model","model":${quote("$ns:item/$name")}}"""
+        val files = TreeMap<String, ByteArray>()
+        files["assets/$ns/items/$key.json"] = json(
+            """{"model":{"type":"minecraft:condition","property":"minecraft:using_item",""" +
+                """"on_false":{"type":"minecraft:select","property":"minecraft:charge_type","cases":[""" +
+                """{"when":"arrow","model":${model("${key}_arrow")}},{"when":"rocket","model":${model("${key}_firework")}}],"fallback":${model(key)}},""" +
+                """"on_true":{"type":"minecraft:range_dispatch","property":"minecraft:crossbow/pull",""" +
+                """"entries":[{"threshold":0.58,"model":${model("${key}_pulling_1")}},{"threshold":1.0,"model":${model("${key}_pulling_2")}}],""" +
+                """"fallback":${model("${key}_pulling_0")}}}}""",
+        )
+        files["assets/$ns/models/item/$key.json"] = json("""{"parent":"minecraft:item/crossbow","textures":{"layer0":${quote(textureRef)}}}""")
+        for (suffix in listOf("pulling_0", "pulling_1", "pulling_2", "arrow", "firework")) {
+            files["assets/$ns/models/item/${key}_$suffix.json"] =
+                json("""{"parent":"minecraft:item/crossbow","textures":{"layer0":${quote("${textureRef}_$suffix")}}}""")
+        }
+        return files
+    }
+
+    /** A spear's held look (vanilla draws spears with a long in-hand texture): `<texture>_in_hand`. */
+    fun spearInHand(texture: String): String = "${texture}_in_hand"
+
+    /** Like vanilla's spears: the flat icon in menus, on the ground and in frames; the long in-hand model when held. */
+    private fun spear(ns: String, key: String, textureRef: String): Map<String, ByteArray> {
+        fun model(name: String) = """{"type":"minecraft:model","model":${quote("$ns:item/$name")}}"""
+        return mapOf(
+            "assets/$ns/items/$key.json" to json(
+                """{"model":{"type":"minecraft:select","property":"minecraft:display_context",""" +
+                    """"cases":[{"when":["gui","ground","fixed","on_shelf"],"model":${model(key)}}],"fallback":${model("${key}_in_hand")}},""" +
+                    """"swap_animation_scale":1.95}""",
+            ),
+            "assets/$ns/models/item/$key.json" to json("""{"parent":"minecraft:item/generated","textures":{"layer0":${quote(textureRef)}}}"""),
+            "assets/$ns/models/item/${key}_in_hand.json" to
+                json("""{"parent":"minecraft:item/spear_in_hand","textures":{"layer0":${quote("${textureRef}_in_hand")}}}"""),
+        )
+    }
+
+    /** A fishing rod's look while its line is out: `<texture>_cast`. */
+    fun rodCast(texture: String): String = "${texture}_cast"
+
+    /** Like vanilla's fishing rod: the cast look while the line is out. */
+    private fun fishingRod(ns: String, key: String, textureRef: String): Map<String, ByteArray> {
+        fun model(name: String) = """{"type":"minecraft:model","model":${quote("$ns:item/$name")}}"""
+        return mapOf(
+            "assets/$ns/items/$key.json" to json(
+                """{"model":{"type":"minecraft:condition","property":"minecraft:fishing_rod/cast","on_false":${model(key)},"on_true":${model("${key}_cast")}}}""",
+            ),
+            "assets/$ns/models/item/$key.json" to json("""{"parent":"minecraft:item/handheld_rod","textures":{"layer0":${quote(textureRef)}}}"""),
+            "assets/$ns/models/item/${key}_cast.json" to
+                json("""{"parent":"minecraft:item/handheld_rod","textures":{"layer0":${quote("${textureRef}_cast")}}}"""),
+        )
+    }
 
     /** Like vanilla's bow: the drawn frames while it is being pulled (0.65 s and 0.9 s switch to the next one). */
     private fun bow(ns: String, key: String, textureRef: String): Map<String, ByteArray> {

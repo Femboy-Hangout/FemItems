@@ -944,7 +944,7 @@ class CustomItemsTest {
         assertContains(error("{ type: effect, effect: flying }"), "unknown effect 'flying'")
         assertContains(error("{ type: effect, effect: speed, level: 0 }"), "ability.level must be 1 to 255")
         assertContains(error("{ type: leap, power: 9 }"), "ability.power must be 0.1 to 4")
-        assertContains(error("{ type: heal, distance: 3 }"), "ability.distance: not an option for heal (options: type, cooldown, cooldown-message, amount)")
+        assertContains(error("{ type: heal, distance: 3 }"), "ability.distance: not an option for heal (options: type, cooldown, cooldown-message, particle, sound, amount)")
         assertContains(error("{ type: nuke }"), "(teleport, leap, heal, effect, fireball, lightning, aura, freeze, drain, shockwave, volley)")
     }
 

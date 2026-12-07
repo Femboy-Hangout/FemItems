@@ -148,6 +148,13 @@ class AbilityService(private val plugin: org.bukkit.plugin.java.JavaPlugin, priv
             AbilityType.SHOCKWAVE -> shockwave(player, ability)
             AbilityType.VOLLEY -> volley(player, ability.count)
         }
+        if (used) {
+            val at = player.location.add(0.0, 1.0, 0.0)
+            ability.particle?.let { name ->
+                runCatching { Particle.valueOf(name) }.getOrNull()?.let { player.world.spawnParticle(it, at, 30, 0.6, 0.8, 0.6, 0.05) }
+            }
+            ability.sound?.let { player.world.playSound(at, it, SoundCategory.PLAYERS, 1.0f, 1.0f) }
+        }
         if (used && ability.cooldownSeconds > 0) {
             state.readyAt[id] = now + (ability.cooldownSeconds * 1_000_000_000).toLong()
         }

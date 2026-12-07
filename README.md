@@ -175,6 +175,21 @@ Worn armour can't be 3D: Minecraft only draws flat armour layers on the body. A 
 
 **Bows and shields.** A textured `BOW` keeps its draw animation when its three draw frames sit next to the texture: for `texture: item/soulpiercer`, add `item/soulpiercer_pulling_0.png`, `_pulling_1.png` and `_pulling_2.png` (vanilla's frames, from slightly to fully drawn). Without them the bow keeps one icon; only some of them is a load error. A textured `SHIELD` takes a 64x64 sheet in vanilla's shield layout (copy `assets/minecraft/textures/entity/shield/base.png` from the game jar and paint over it): the front is the 12x22 area at the top left, the back next to it, the handle to the right. FemItems builds the shield as a 3D model with vanilla's held and blocking poses.
 
+**Crossbows, spears and fishing rods.** A textured `CROSSBOW` keeps vanilla's loading and loaded looks when five frames sit next to its texture: `_pulling_0`, `_pulling_1`, `_pulling_2` (loading), `_arrow` and `_firework` (loaded); only some of them is a load error. A spear (`IRON_SPEAR` and so on) with a `<texture>_in_hand.png` (vanilla's 32x32 long held texture) shows that when held and the flat icon in menus, on the ground and in frames. A `FISHING_ROD` with a `<texture>_cast.png` shows it while the line is out.
+
+**Food effects (`consume-effects:`).** For an item you can eat or drink, this replaces what eating it gives (an enchanted golden apple's own effects are gone): each effect with `level` (1-10, default 1) and `duration` in seconds.
+
+```yaml
+  radiant_apple:
+    material: ENCHANTED_GOLDEN_APPLE
+    texture: item/radiant_apple
+    consume-effects:
+      absorption: { level: 5, duration: 120 }
+      regeneration: { level: 2, duration: 30 }
+```
+
+**Placeable decorations (`placeable: true`).** Right-clicking the top of a block places the item's model there (a `model-file:` model fills the block space like a block model, facing the player); hitting it picks it back up, like breaking a block. The material must not be a block (use `PAPER`). With [Lands](https://www.spigotmc.org/resources/53313/) installed, placing needs the land's block-place permission and picking up needs block-break; in the wilderness anyone can. At most 24 per chunk. Placed ones are saved with the world. Used for the boss trophies.
+
 **Skins for other plugins (cosmetics).** An item with `skin: true` is a skin, not an item to hand out: its look (`texture:` or `model-file:`, and `equipment:` for the worn look) goes onto a player's own item of the same material, keeping its enchantments, durability and name. An elytra skin is a `material: ELYTRA` item with an `equipment:` that has `wings:`. Skins never show in `/items`.
 
 - `/femitems skin list`, `/femitems skin apply <player> <skin>` (onto the elytra or other matching item they wear in the chest slot, else hold), `/femitems skin remove <player>`. Permission `femitems.skin` (op). A cosmetics plugin can run these from the console.
@@ -234,7 +249,7 @@ A set can also give these (any mix; the boss armour sets use them):
 
 The `/femitems gui` set row describes all of these in plain words. Players with a weapon bonus or freezing immunity are counted as `set_extras` in `/femitems stats`.
 
-**On-hit effects.** `on-hit:` adds a light touch to every fully charged melee hit (spam-clicking adds nothing): `particle` (any particle without extra data), `particles` (count), `sound`, and with `chance` (percent) a small extra: `effect` on the target (`level` max 5, `duration` max 10 s), `fire` seconds, or `heal` for the attacker (max 4). The limits keep it a style touch rather than a big boost. So players can see when the extra lands, it can also have its own look, shown only then: `proc-particle`, `proc-particles` (count, default 20), `proc-sound`, and `lightning: true` (a harmless flash on the target). Against a player with `item-effects.affect-players` off, nothing lands, so only the normal particle and sound show.
+**On-hit effects.** `on-hit:` adds a light touch to every fully charged melee hit (spam-clicking adds nothing), and on a bow or crossbow to every arrow or bolt it shoots (bows: fully drawn only): `particle` (any particle without extra data), `particles` (count), `sound`, and with `chance` (percent) a small extra: `effect` on the target (`level` max 5, `duration` max 10 s), `fire` seconds, or `heal` for the attacker (max 4). The limits keep it a style touch rather than a big boost. So players can see when the extra lands, it can also have its own look, shown only then: `proc-particle`, `proc-particles` (count, default 20), `proc-sound`, and `lightning: true` (a harmless flash on the target). Against a player with `item-effects.affect-players` off, nothing lands, so only the normal particle and sound show.
 
 ```yaml
     on-hit: { particle: electric_spark, sound: item.trident.hit, chance: 20, effect: weakness, duration: 2,
@@ -283,6 +298,8 @@ Players don't see empty tabs; staff still see the Weapons and Tools entries. An 
 | `shockwave` | Knock nearby mobs away. | `power` (1.2), `damage` (0), `radius` (5) |
 | `volley` | Shoot a fan of arrows that can't be picked up. | `count` (5, max 15) |
 
+Every ability can also have `particle` (shown around the user) and `sound` (played at the user) when it's used, e.g. `particle: wax_on, sound: entity.ravager.roar`.
+
 Area abilities (`aura`, `freeze`, `drain`, `shockwave`) never affect the user or their own pets. They only affect other players with `players: true` and only where PvP is on. With nothing in range they report it and start no cooldown.
 
 Abilities trigger on right-click in the air or on an ordinary block. Doors, chests and other usable blocks keep working, and sneaking uses the ability on them instead. When an ability can't work (no room, full health, nothing in range), the player is told why and the cooldown doesn't start. Cooldowns are per player and per item, are cleared when a player leaves, and their count shows in `/femitems stats`. On Folia, an ability only touches the blocks of the region it runs in.
@@ -330,6 +347,8 @@ recipes:
     result:
       item: custom:reinforced_platinum_chestplate
 ```
+
+**First-kill drops.** A custom-item drop can have `first-kill-chance` (0 to 1): the chance the first time a player gets that item from these mobs; after that `chance` applies. The boss trophies use `chance: 0.10, first-kill-chance: 1.0`: sure on a player's first kill of each boss, then 10%. With FemMobs, the player is the one who gets the boss's loot (most damage), else the killer. Who already got one is saved in `first-kills.yml`.
 
 The base can be a custom item too (`base: custom:platinum_chestplate`), for upgrade chains like netherite → Platinum → Reinforced Platinum. Any copy of that item fits, enchanted, worn or renamed. Two recipes with the same base material need different additions, or the first one found wins.
 

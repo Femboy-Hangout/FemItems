@@ -459,6 +459,11 @@ class FakePlayerClient(
         send(ServerboundUseItemPacket(Hand.MAIN_HAND, blockSequence.incrementAndGet(), yaw, pitch))
     }
 
+    /** Lets go of the right button while using an item (shoots a drawn bow). */
+    fun releaseUsedItem() {
+        send(ServerboundPlayerActionPacket(PlayerAction.RELEASE_USE_ITEM, Vector3i.ZERO, Direction.DOWN, 0))
+    }
+
     fun offeredPackCount(): Int = offeredPacks.count()
 
     /** Waits until the client has handled a resource pack offer (downloaded and hash-checked it). */

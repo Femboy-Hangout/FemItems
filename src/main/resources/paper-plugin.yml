@@ -5,6 +5,13 @@ api-version: '26.3'
 folia-supported: true
 authors: [FemItems]
 description: Custom items with resource-pack textures, reloadable mob drops and recipes, and NBS jukebox music for Paper and Folia.
+dependencies:
+  server:
+    # Optional: placeable items (trophies) respect Lands claims when it is installed.
+    Lands:
+      load: BEFORE
+      required: false
+      join-classpath: true
 permissions:
   femitems.reload:
     description: Allows /femitems (info), /femitems reload, /femitems debug, /femitems items, and /femitems gui (view only without femitems.give).

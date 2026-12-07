@@ -77,6 +77,10 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     /** `max-per-hour` per player and drop rule. */
     private val dropLimiter = HourlyLimiter()
 
+    /** Who already got each `first-kill-chance` drop (boss trophies). */
+    private val firstKills = FirstKillStore(dataFolder.toPath().resolve("first-kills.yml"))
+    private var firstKillSaver: io.papermc.paper.threadedregions.scheduler.ScheduledTask? = null
+
     /** Clears [dropLimiter] entries with nothing in the last hour, every few minutes. */
     private var dropLimiterPrune: io.papermc.paper.threadedregions.scheduler.ScheduledTask? = null
 
@@ -93,6 +97,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
 
     /** Item refresh, soulbound and on-hit effects. */
     private val perks = dev.femitems.plugin.items.ItemPerkService(this, customItems)
+    private val decorations = dev.femitems.plugin.items.DecorationService(this, customItems)
     /** Skins for other plugins (a cosmetics menu), also behind `/femitems skin`. */
     private val skinApi = dev.femitems.plugin.items.SkinApi(customItems)
 
@@ -112,6 +117,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         saveDefaultConfig()
         recipeLogFilter = RecipeLogFilter.install(name.lowercase())
         dropLimiterPrune = server.asyncScheduler.runAtFixedRate(this, { _ -> dropLimiter.prune() }, 10L, 10L, java.util.concurrent.TimeUnit.MINUTES)
+        runCatching { firstKills.load() }.onFailure { logger.warning("first-kills.yml could not be read: ${it.message}") }
+        firstKillSaver = server.asyncScheduler.runAtFixedRate(this, { _ -> saveFirstKills() }, 30L, 30L, java.util.concurrent.TimeUnit.SECONDS)
         server.pluginManager.registerEvents(this, this)
         server.pluginManager.registerEvents(customItems, this)
         server.pluginManager.registerEvents(itemBrowser, this)
@@ -121,6 +128,11 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.servicesManager.register(dev.femitems.api.FemItemsSkins::class.java, skinApi, this, org.bukkit.plugin.ServicePriority.Normal)
         server.pluginManager.registerEvents(setBonuses, this)
         server.pluginManager.registerEvents(anvilRepairs, this)
+        server.pluginManager.registerEvents(decorations, this)
+        dev.femitems.plugin.items.LandsProtection.create(this, logger)?.let { lands ->
+            decorations.protection = lands
+            logger.info("Lands found: placeable items follow its claims.")
+        }
 
         val platform = if (isFolia()) "Folia" else "Paper"
         logger.info("Initializing FemItems ${pluginMeta.version} on $platform.")
@@ -141,6 +153,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         recipeLogFilter = null
         dropLimiterPrune?.cancel()
         dropLimiterPrune = null
+        firstKillSaver?.cancel()
+        firstKillSaver = null
+        saveFirstKills()
     }
 
     private fun enableJukebox() {
@@ -741,8 +756,13 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             event.drops.removeIf { it.type in blocked }
         }
 
+        // The player who gets the drops: FemMobs marks a boss's top damage dealer (it hands them the loot), else the killer.
+        val receiver = entity.persistentDataContainer.get(LOOT_WINNER_KEY, PersistentDataType.STRING)
+            ?.let { runCatching { java.util.UUID.fromString(it) }.getOrNull() } ?: killer?.uniqueId
         val drops = allowed.flatMap { rule ->
-            val rolled = ConfigParser.rollDrops(listOf(rule), entity.type, customNamePlain, scoreboardTags = entity.scoreboardTags)
+            val rolled = ConfigParser.rollDrops(listOf(rule), entity.type, customNamePlain, scoreboardTags = entity.scoreboardTags) { drop ->
+                receiver != null && drop.customItem != null && !firstKills.has(receiver, drop.customItem)
+            }
             // The hourly limit counts kills that actually gave this rule's drops.
             if (rolled.isNotEmpty() && rule.maxPerHour != null && killer != null && !dropLimiter.tryTake(killer.uniqueId, rule.id, rule.maxPerHour)) {
                 emptyList()
@@ -751,6 +771,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             }
         }
         for (drop in drops) {
+            if (drop.firstKill && receiver != null && drop.customItem != null) firstKills.mark(receiver, drop.customItem)
             val template = if (drop.customItem != null) {
                 val item = customItems.create(drop.customItem) ?: continue
                 if (drop.enchants.isNotEmpty()) addEnchants(item, drop.enchants)
@@ -769,6 +790,10 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 event.drops.add(template.clone().apply { amount = stackSize })
             }
         }
+    }
+
+    private fun saveFirstKills() {
+        runCatching { firstKills.save() }.onFailure { logger.warning("first-kills.yml could not be saved: ${it.message}") }
     }
 
     /** blocked-loot in structure chests (and chest minecarts), filled when first opened. */
@@ -884,6 +909,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
 
     companion object {
         const val ITEMS_PERMISSION = "femitems.items"
+
+        /** Set by FemMobs on a dying boss: the UUID of the player with the most damage, who gets its loot. */
+        val LOOT_WINNER_KEY = NamespacedKey("femmobs", "loot_winner")
 
         /** A permission that is on unless something sets it to false (not even registered still allows). */
         internal fun allowedUnlessDenied(isSet: Boolean, has: Boolean): Boolean = !isSet || has

@@ -17,6 +17,11 @@ data class DropRule(
     val enchants: Map<NamespacedKey, Int> = emptyMap(),
     /** Potion contents for potions and tipped arrows (`potion: swiftness`), as the PotionType name. */
     val potion: String? = null,
+    /**
+     * `first-kill-chance`: the chance the first time a player gets this custom item from these mobs (e.g. 1.0 for a
+     * sure boss trophy); after that [chance] applies. Null = always [chance].
+     */
+    val firstKillChance: Double? = null,
 )
 
 /**
@@ -123,4 +128,6 @@ data class RolledDrop(
     val customItem: String? = null,
     val enchants: Map<NamespacedKey, Int> = emptyMap(),
     val potion: String? = null,
+    /** Rolled with the drop's first-kill chance: the receiver now has their first one. */
+    val firstKill: Boolean = false,
 )

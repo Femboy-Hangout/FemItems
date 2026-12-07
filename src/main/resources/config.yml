@@ -35,16 +35,16 @@ mobs:
     entity-tag: "forsaken.champion"
     name-contains: "Champion"
     drops:
+      # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+      - { item: custom:champion_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
       # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
       - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
       - { material: GOLD_INGOT, min: 5, max: 8, chance: 1.0 }
       - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
       - { material: EMERALD, min: 4, max: 8, chance: 0.65 }
       - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
-      - { material: DIAMOND_SWORD, min: 1, max: 1, chance: 0.12, name: "&6Champion's Blade",
-          enchants: { sharpness: 4, unbreaking: 3, looting: 2 } }
+      - { item: custom:champion_greatsword, min: 1, max: 1, chance: 0.15 }   # boss weapon
       - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
-      - { material: ECHO_SHARD, min: 1, max: 1, chance: 0.10, name: "&6&lChampion's Trophy" }
       - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
   dreadbound:
     entity: HUSK
@@ -81,6 +81,8 @@ mobs:
     entity-tag: "forsaken.molten_warden"
     name-contains: "Molten Warden"
     drops:
+      # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+      - { item: custom:molten_warden_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
       # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
       - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
       # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
@@ -98,6 +100,18 @@ mobs:
       - { material: ANCIENT_DEBRIS, min: 1, max: 1, chance: 0.10 }
       - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
 
+  cinder_thrall:
+    entity: ANY
+    entity-tag: "forsaken.cinder_thrall"
+    name-contains: ""
+    drops:
+      - { item: custom:phoenix_feather, min: 1, max: 1, chance: 0.03 }
+  ember_blaze:
+    entity: ANY
+    entity-tag: "forsaken.ember_blaze"
+    name-contains: ""
+    drops:
+      - { item: custom:phoenix_feather, min: 1, max: 1, chance: 0.03 }
   molten_spawn:
     entity: MAGMA_CUBE
     entity-tag: "forsaken.molten_spawn"
@@ -110,6 +124,8 @@ mobs:
     entity-tag: "forsaken.cosmic_wraith"
     name-contains: "Cosmic Wraith"
     drops:
+      # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+      - { item: custom:cosmic_wraith_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
       # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
       - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
       # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
@@ -139,6 +155,8 @@ mobs:
     entity-tag: "forsaken.hollow_reaper"
     name-contains: "Hollow Reaper"
     drops:
+      # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+      - { item: custom:hollow_reaper_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
       # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
       - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
       # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
@@ -168,6 +186,8 @@ mobs:
     entity-tag: "forsaken.frost_jarl"
     name-contains: "Frost Jarl"
     drops:
+      # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+      - { item: custom:frost_jarl_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
       # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
       - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
       # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
@@ -196,6 +216,8 @@ mobs:
     entity-tag: "forsaken.storm_ronin"
     name-contains: "Storm Ronin"
     drops:
+      # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+      - { item: custom:storm_ronin_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
       # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
       - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
       # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
@@ -217,6 +239,8 @@ mobs:
     entity-tag: "forsaken.venom_stalker"
     name-contains: "Venom Stalker"
     drops:
+      # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+      - { item: custom:venom_stalker_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
       # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
       - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
       # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
@@ -821,6 +845,143 @@ recipes:
     result:
       item: custom:windrunner_boots
       amount: 1
+
+  # ---- 2.38.0 crafted items. Basic: harvester's sickle, excavator's spade, angler's rod; middle: sunsteel glaive,
+  # ---- thornwhip crossbow, Deepdweller set; special: blink shard (needs the End), radiant apple.
+  harvesters_sickle_craft:
+    type: shaped
+    shape:
+    - 'DI '
+    - ' H '
+    - ' S '
+    ingredients:
+      D: DIAMOND
+      I: IRON_INGOT
+      H: HAY_BLOCK
+      S: STICK
+    result:
+      item: custom:harvesters_sickle
+  excavators_spade_upgrade:
+    type: smithing
+    template: none
+    base: IRON_SHOVEL
+    addition: COPPER_BLOCK
+    result:
+      item: custom:excavators_spade
+  anglers_rod_craft:
+    type: shaped
+    shape:
+    - '  B'
+    - ' RS'
+    - 'T S'
+    ingredients:
+      B: BAMBOO
+      R: FISHING_ROD
+      S: STRING
+      T: TROPICAL_FISH
+    result:
+      item: custom:anglers_rod
+  sunsteel_glaive_craft:
+    type: shaped
+    shape:
+    - '  G'
+    - ' B '
+    - 'D  '
+    ingredients:
+      G: GOLD_BLOCK
+      B: BLAZE_ROD
+      D: DIAMOND
+    result:
+      item: custom:sunsteel_glaive
+  thornwhip_crossbow_craft:
+    type: shaped
+    shape:
+    - 'VDV'
+    - 'FCF'
+    - 'VDV'
+    ingredients:
+      V: VINE
+      D: DIAMOND
+      F: FERMENTED_SPIDER_EYE
+      C: CROSSBOW
+    result:
+      item: custom:thornwhip_crossbow
+  blink_shard_craft:
+    type: shaped
+    shape:
+    - 'ACA'
+    - 'CEC'
+    - 'ACA'
+    ingredients:
+      A: AMETHYST_SHARD
+      C: CHORUS_FRUIT
+      E: ENDER_PEARL
+    result:
+      item: custom:blink_shard
+  radiant_apple_craft:
+    type: shaped
+    shape:
+    - 'GTG'
+    - 'TET'
+    - 'GTG'
+    ingredients:
+      G: GOLD_BLOCK
+      T: GHAST_TEAR
+      E: ENCHANTED_GOLDEN_APPLE
+    result:
+      item: custom:radiant_apple
+  deepdweller_helmet_craft:
+    type: shaped
+    shape:
+    - 'AGA'
+    - 'AHA'
+    - ' D '
+    ingredients:
+      A: AMETHYST_SHARD
+      G: GLOW_INK_SAC
+      H: IRON_HELMET
+      D: DIAMOND
+    result:
+      item: custom:deepdweller_helmet
+  deepdweller_chestplate_craft:
+    type: shaped
+    shape:
+    - 'AGA'
+    - 'ACA'
+    - 'ADA'
+    ingredients:
+      A: AMETHYST_SHARD
+      G: GLOW_INK_SAC
+      C: IRON_CHESTPLATE
+      D: DIAMOND
+    result:
+      item: custom:deepdweller_chestplate
+  deepdweller_leggings_craft:
+    type: shaped
+    shape:
+    - 'AGA'
+    - 'ALA'
+    - 'ADA'
+    ingredients:
+      A: AMETHYST_SHARD
+      G: GLOW_INK_SAC
+      L: IRON_LEGGINGS
+      D: DIAMOND
+    result:
+      item: custom:deepdweller_leggings
+  deepdweller_boots_craft:
+    type: shaped
+    shape:
+    - 'AGA'
+    - 'ABA'
+    - ' D '
+    ingredients:
+      A: AMETHYST_SHARD
+      G: GLOW_INK_SAC
+      B: IRON_BOOTS
+      D: DIAMOND
+    result:
+      item: custom:deepdweller_boots
 
 # Vanilla items taken out of vanilla loot: a creeper killed by a skeleton, structure chests, and brushing
 # suspicious sand or gravel. Drops from the mobs: rules above are not affected. These four are the discs the

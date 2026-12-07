@@ -3,6 +3,7 @@ package dev.femitems.plugin.items
 import dev.femitems.plugin.Messages
 import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.datacomponent.item.ItemAttributeModifiers
+import io.papermc.paper.datacomponent.item.consumable.ConsumeEffect
 import io.papermc.paper.datacomponent.item.TooltipDisplay
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
@@ -500,6 +501,17 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             val equippable = item.getData(DataComponentTypes.EQUIPPABLE)
             if (sound != null && equippable != null) {
                 item.setData(DataComponentTypes.EQUIPPABLE, equippable.toBuilder().equipSound(sound).build())
+            }
+        }
+        // consume-effects: what eating it gives replaces the base food's own effects (an enchanted golden apple's).
+        definition.consumeEffects?.let { specs ->
+            val registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT)
+            val effects = specs.mapNotNull { spec ->
+                registry.get(spec.effect)?.let { org.bukkit.potion.PotionEffect(it, (spec.durationSeconds * 20).toInt().coerceAtLeast(1), spec.level - 1) }
+            }
+            val consumable = item.getData(DataComponentTypes.CONSUMABLE)
+            if (consumable != null) {
+                item.setData(DataComponentTypes.CONSUMABLE, consumable.toBuilder().effects(listOf(ConsumeEffect.applyStatusEffects(effects, 1f))).build())
             }
         }
         // repair-with: the anvil no longer takes the material's own repair item (AnvilRepairService does the repair).

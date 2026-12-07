@@ -63,7 +63,7 @@ class ConfigParserTest {
         // With the content pack installed, everything loads.
         val full = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator, customItems = customIds.associateWith { Material.DIAMOND_SWORD })
         assertEquals(emptyList(), full.skipped)
-        assertEquals(28, full.mobRules.size)
+        assertEquals(30, full.mobRules.size)
         assertEquals(
             listOf("soulpiercer_bow", "emberblade", "warlords_axe", "aegis_shield", "prospectors_pick", "cloudstep_boots", "wayfarers_saddle"),
             full.recipes.map(RecipeDefinition::id).take(7),
@@ -82,13 +82,20 @@ class ConfigParserTest {
         val dreadNuggets = full.mobRules.first { it.id == "dreadbound" }.drops.first { it.customItem == "custom:platinum_nugget" }
         assertEquals(Triple(0.25, 2, 4), Triple(dreadNuggets.chance, dreadNuggets.min, dreadNuggets.max))
         assertTrue(full.mobRules.flatMap { it.drops }.none { it.customItem == "custom:platinum_ingot" })
+        // Every boss drops its trophy: sure on a player's first kill, then 10%. The Champion's sword is the Greatsword.
+        val championRule = full.mobRules.first { it.id == "champion" }
+        val championTrophy = championRule.drops.first { it.customItem == "custom:champion_trophy" }
+        assertEquals(0.10 to 1.0, championTrophy.chance to championTrophy.firstKillChance)
+        assertEquals(0.15, championRule.drops.first { it.customItem == "custom:champion_greatsword" }.chance)
+        assertTrue(championRule.drops.none { it.name?.contains("Champion's") == true }, "The old vanilla Champion's Blade/Trophy drops are gone")
+        assertEquals(7, full.mobRules.count { rule -> rule.drops.any { it.firstKillChance != null } })
         val creeper = full.mobRules.first { it.id == "vanilla_creeper" }
         assertEquals(EntityType.CREEPER, creeper.type)
         assertTrue(creeper.drops.none { it.material == Material.MUSIC_DISC_STAL || it.material == Material.MUSIC_DISC_WARD })
 
         // A fresh install without the pack: the custom: drops and recipes are skipped, the rest still loads.
         val fresh = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator)
-        assertEquals(28, fresh.mobRules.size)
+        assertEquals(30, fresh.mobRules.size)
         assertTrue(fresh.skipped.isNotEmpty())
         assertTrue(fresh.mobRules.flatMap { it.drops }.none { it.customItem != null })
 
@@ -100,8 +107,7 @@ class ConfigParserTest {
         val champion = full.mobRules.first { it.id == "champion" }
         assertNull(champion.type)
         assertEquals("Champion", champion.nameContains)
-        val trophy = champion.drops.first { it.material == Material.ECHO_SHARD }
-        assertEquals("&6&lChampion's Trophy", trophy.name)
+        assertEquals("custom:champion_trophy", champion.drops.first().customItem)
 
         val soulpiercer = full.recipes.first { it.id == "soulpiercer_bow" } as ShapedRecipeDefinition
         assertEquals("custom:soulpiercer", soulpiercer.result.customItem)
