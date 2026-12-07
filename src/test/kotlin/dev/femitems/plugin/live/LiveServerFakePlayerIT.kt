@@ -205,7 +205,7 @@ class LiveServerFakePlayerIT {
                         sinceIndex = opChatBeforeReload,
                     )
                     server.awaitLog(Regex("""Loaded 1 mob rules and 3 recipes\."""), fromOffset = logBeforeReload)
-                    // That config has no resource-pack section, blocked-loot list or item-effects section: the console names each once.
+                    // That config has no resource-pack section, blocked-loot list, item-effects section or advancements setting: the console names each once.
                     // The default mobs and recipes it left out are the server's own lists and are never reported.
                     val reloadLog = server.readLog().substring(logBeforeReload)
                     assertTrue(
@@ -221,8 +221,12 @@ class LiveServerFakePlayerIT {
                         "[$platform] Expected the missing item-effects section to be reported on reload:\n$reloadLog",
                     )
                     assertTrue(
-                        reloadLog.contains("[config.yml] 3 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
-                        "[$platform] Expected exactly three missing settings (own lists skipped):\n$reloadLog",
+                        reloadLog.contains("[config.yml] 'custom-items-count-for-advancements' is missing"),
+                        "[$platform] Expected the missing custom-items-count-for-advancements setting to be reported on reload:\n$reloadLog",
+                    )
+                    assertTrue(
+                        reloadLog.contains("[config.yml] 4 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
+                        "[$platform] Expected exactly four missing settings (own lists skipped):\n$reloadLog",
                     )
 
                     // Every recipe-manager change makes the server re-send advancements, tags and the full recipe
@@ -2515,6 +2519,9 @@ class LiveServerFakePlayerIT {
                 material: BOW
                 texture: item/ruby
                 on-hit: { sound: entity.blaze.shoot, chance: 100 }
+              deep_cap:
+                material: IRON_HELMET
+                texture: item/ruby
             """.trimIndent() + "\n",
         )
         val configBeforeTrophy = Files.readString(configFile)
@@ -2616,6 +2623,26 @@ class LiveServerFakePlayerIT {
         op.awaitEffect("Strength from War Cry", sinceIndex = strengthMark) { it.uppercase().contains("STRENGTH") }
         op.awaitSoundContaining("ravager.roar", sinceIndex = roarMark)
         assertEquals(60, op.awaitParticle("CRIT", sinceIndex = burstMark).amount, "[$platform] The ability's particle burst has the wrong size")
+
+        // A custom item made from iron armour doesn't give "Suit Up"; a real iron piece still does (2.41.0).
+        for (piece in listOf("helmet", "chestplate", "leggings", "boots")) server.sendConsoleCommand("clear FakeOp minecraft:iron_$piece")
+        server.sendConsoleCommand("advancement revoke FakeOp only minecraft:story/obtain_armor")
+        Thread.sleep(700)
+        val suitUp = "execute if entity @s[advancements={minecraft:story/obtain_armor=true}]"
+        op.sendCommand("femitems give FakeOp livetest:deep_cap")
+        val helmetDeadline = System.currentTimeMillis() + 10_000
+        while (!conditional(op, "execute if items entity @s container.* minecraft:iron_helmet")) {
+            if (System.currentTimeMillis() > helmetDeadline) throw AssertionError("[$platform] The custom iron helmet never arrived")
+            Thread.sleep(250)
+        }
+        Thread.sleep(500)
+        assertFalse(conditional(op, suitUp), "[$platform] A custom iron helmet gave the Suit Up advancement")
+        server.sendConsoleCommand("give FakeOp minecraft:iron_boots")
+        val suitUpDeadline = System.currentTimeMillis() + 10_000
+        while (!conditional(op, suitUp)) {
+            if (System.currentTimeMillis() > suitUpDeadline) throw AssertionError("[$platform] Vanilla iron boots didn't give Suit Up")
+            Thread.sleep(250)
+        }
 
         // A bow's on-hit lands through its arrow: a fully drawn shot at a zombie 6 blocks south plays the sound.
         server.sendConsoleCommand("""execute at FakeOp run summon minecraft:zombie 0.5 -60 6.5 {Tags:["femitems.target"],NoAI:1b,Silent:1b,Health:100f,attributes:[{id:"minecraft:max_health",base:100}]}""")

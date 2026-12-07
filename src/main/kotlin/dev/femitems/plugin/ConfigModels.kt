@@ -118,6 +118,8 @@ data class ParsedConfig(
     val blockedLoot: Set<Material> = emptySet(),
     /** `item-effects.affect-players`: false = weapon `on-hit` and set `when-hit` effects only land on mobs. */
     val effectsAffectPlayers: Boolean = false,
+    /** `custom-items-count-for-advancements`: false = custom items don't earn vanilla item advancements. */
+    val customItemsCountForAdvancements: Boolean = false,
 )
 
 data class RolledDrop(

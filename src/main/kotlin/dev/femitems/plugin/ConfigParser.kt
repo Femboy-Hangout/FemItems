@@ -38,7 +38,18 @@ object ConfigParser {
         val skipped = ArrayList<String>()
         val mobRules = readMobRules(config, customItems, enchantmentValidator, skipped)
         val recipes = readRecipes(config, maxStackSizeProvider, enchantmentValidator, customItems, customStackSize, skipped)
-        return ParsedConfig(mobRules = mobRules, recipes = recipes, skipped = skipped, blockedLoot = readBlockedLoot(config), effectsAffectPlayers = readEffectsAffectPlayers(config))
+        return ParsedConfig(mobRules = mobRules, recipes = recipes, skipped = skipped, blockedLoot = readBlockedLoot(config), effectsAffectPlayers = readEffectsAffectPlayers(config), customItemsCountForAdvancements = readCustomItemsCountForAdvancements(config))
+    }
+
+    /**
+     * `custom-items-count-for-advancements`: whether a custom item made from e.g. iron armour earns the vanilla
+     * advancement for that item ("Suit Up"). Default false: only real vanilla items do.
+     */
+    fun readCustomItemsCountForAdvancements(config: YamlConfiguration): Boolean {
+        val path = "custom-items-count-for-advancements"
+        if (!config.contains(path)) return false
+        if (!config.isBoolean(path)) throw IllegalArgumentException("$path must be true or false")
+        return config.getBoolean(path)
     }
 
     /**

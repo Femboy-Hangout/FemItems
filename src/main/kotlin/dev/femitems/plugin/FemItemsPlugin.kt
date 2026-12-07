@@ -100,6 +100,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     private val decorations = dev.femitems.plugin.items.DecorationService(this, customItems)
     /** `aura:` particles around players holding or wearing such items. */
     private val auras = dev.femitems.plugin.items.AuraService(this, customItems)
+    private val advancementGuard = dev.femitems.plugin.items.AdvancementGuard(customItems)
     /** Skins for other plugins (a cosmetics menu), also behind `/femitems skin`. */
     private val skinApi = dev.femitems.plugin.items.SkinApi(customItems)
 
@@ -132,6 +133,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(anvilRepairs, this)
         server.pluginManager.registerEvents(decorations, this)
         server.pluginManager.registerEvents(auras, this)
+        server.pluginManager.registerEvents(advancementGuard, this)
         auras.startOnline()
         dev.femitems.plugin.items.LandsProtection.create(this, logger)?.let { lands ->
             decorations.protection = lands
@@ -422,6 +424,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val skipped: List<String> = emptyList(),
         val blockedLoot: Set<Material> = emptySet(),
         val effectsAffectPlayers: Boolean = false,
+        val customItemsCountForAdvancements: Boolean = false,
         /** "How to get" lines per custom item, for the item browser. */
         val sources: Map<String, List<String>> = emptyMap(),
         /** The recipes that make each custom item, for the item browser's recipe pages. */
@@ -528,7 +531,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                     definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key
                 }
             }
-            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, sources, dev.femitems.plugin.items.RecipeLayout.byResult(parsed.recipes)))
+            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, parsed.customItemsCountForAdvancements, sources, dev.femitems.plugin.items.RecipeLayout.byResult(parsed.recipes)))
         } catch (exception: ContentPackException) {
             val line = ConfigParser.findErrorLine(exception, exception.file).takeIf { it > 0 }
             val detail = ConfigParser.conciseError(exception)
@@ -551,6 +554,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         blockedLoot = content.blockedLoot
         perks.effectsAffectPlayers = content.effectsAffectPlayers
         setBonuses.effectsAffectPlayers = content.effectsAffectPlayers
+        advancementGuard.customItemsCount = content.customItemsCountForAdvancements
         itemBrowser.sources = content.sources
         itemBrowser.recipes = content.recipesByResult
         val swap = replaceRegisteredRecipes(content.recipes)

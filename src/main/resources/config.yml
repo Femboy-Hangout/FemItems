@@ -996,6 +996,11 @@ item-effects:
   # true  = players get them too.
   affect-players: false
 
+# Vanilla advancements for getting an item ("Suit Up" for iron armour, "Cover Me in Debris", "Sky's the Limit",
+# "Serious Dedication", ...) only look at the item type, so a custom item made from iron armour would count.
+# false = only real vanilla items earn them; true = custom items count too (vanilla behaviour).
+custom-items-count-for-advancements: false
+
 # Custom items (ItemsAdder-style) live in plugins/FemItems/contents/<namespace>/ — see the README.
 # Recipes, smelting and mob drops can use them with "item: <namespace>:<id>" (results/drops) or
 # "<namespace>:<id>" (ingredients). FemItems builds a resource pack with their textures and sends it to players.

@@ -471,6 +471,8 @@ item-effects:
   affect-players: false
 ```
 
+**Vanilla advancements.** Advancements for getting an item only check the item type, so a custom set made from iron armour would give "Suit Up", boss armour made from netherite "Cover Me in Debris", a custom elytra "Sky's the Limit", and so on. With `custom-items-count-for-advancements: false` (the default) custom items don't count toward these; a real vanilla item still does. Set it to `true` for the vanilla behaviour. Players who already got one from a custom item keep it (`/advancement revoke` takes it back).
+
 Drops can also carry fixed enchantments with `enchants`, in the same format recipe results use. Levels above the vanilla maximum are allowed. On an `ENCHANTED_BOOK` they're stored in the book, and on a custom `item` they're added to its own enchantments:
 
 ```yaml
