@@ -2566,6 +2566,7 @@ class LiveServerFakePlayerIT {
                 texture: item/ruby
                 ability: { type: effect, effect: strength, duration: 3, cooldown: 1, particle: crit, particles: 60, sound: entity.ravager.roar }
                 aura: { particle: end_rod, particles: 3, every: 0.5 }
+                held-scale: 1.25
               thorn_bow:
                 material: BOW
                 texture: item/ruby
@@ -2587,6 +2588,14 @@ class LiveServerFakePlayerIT {
         mark = op.chatCount()
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+        // held-scale (2.43.0): the War Blade is drawn 1.25x in the hands; its icon keeps vanilla's size.
+        val bladeModel = java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(Files.readAllBytes(builtPack))).use { zip ->
+            generateSequence { zip.nextEntry }.firstOrNull { it.name == "assets/livetest/models/item/war_blade.json" }?.let { String(zip.readAllBytes(), StandardCharsets.UTF_8) }
+        }.orEmpty()
+        assertTrue(
+            bladeModel.contains("\"thirdperson_righthand\"") && bladeModel.contains("[1.063,1.063,1.063]") && !bladeModel.contains("\"gui\""),
+            "[$platform] held-scale didn't give the War Blade bigger hand poses: $bladeModel",
+        )
         server.sendConsoleCommand("gamemode survival FakeOp")
         server.sendConsoleCommand("clear FakeOp")
         Thread.sleep(700) // the console runs it on its own; let it finish before the next give

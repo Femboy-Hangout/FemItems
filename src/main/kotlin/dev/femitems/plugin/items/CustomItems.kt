@@ -246,6 +246,8 @@ data class CustomItemDefinition(
     val placeable: Boolean = false,
     /** `aura:` faint particles around a player holding it (or wearing it, for armour); null = none. See [AuraService]. */
     val aura: ItemAura? = null,
+    /** `held-scale: 1.25`: drawn this much bigger in the hands (first and third person); the icon stays the same. */
+    val heldScale: Double? = null,
 ) {
     val id: String get() = "$namespace:$key"
 
@@ -715,6 +717,15 @@ class ContentPackLoader(
                 if (placeable && isBlock(material)) throw ContentPackException(file, "$where: a placeable item needs a material that isn't a block (e.g. paper), or it would place that block too")
             },
             aura = readAura(section, "$where.aura", file),
+            heldScale = section.get("held-scale")?.let { raw ->
+                val scale = number(raw) ?: throw ContentPackException(file, "$where.held-scale must be a number, e.g. 1.25")
+                if (scale !in 1.0..2.0) throw ContentPackException(file, "$where.held-scale must be 1 to 2")
+                if (texture == null) throw ContentPackException(file, "$where: held-scale needs a texture (a flat icon); scale a model-file in Blockbench instead")
+                if (material in HELD_SCALE_EXCLUDED || material.name.endsWith("_SPEAR")) {
+                    throw ContentPackException(file, "$where: held-scale isn't for ${material.name.lowercase(Locale.ROOT)}s (they have their own held models)")
+                }
+                scale
+            },
             equipment = equipment,
             armorSlot = armorSlot,
         )
@@ -1139,6 +1150,8 @@ class ContentPackLoader(
     }
 
     companion object {
+        /** Items with their own held models in the pack (bow and crossbow frames, shield, fishing rod). */
+        private val HELD_SCALE_EXCLUDED = setOf(Material.BOW, Material.CROSSBOW, Material.SHIELD, Material.FISHING_ROD)
         const val HANDHELD = "minecraft:item/handheld"
         const val GENERATED = "minecraft:item/generated"
         private val NAMESPACE = Regex("[a-z0-9_.-]+")
@@ -1150,6 +1163,7 @@ class ContentPackLoader(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
             "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "announce", "hide-attributes", "repair-with",
             "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file", "consume-effects", "placeable", "aura",
+            "held-scale",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")

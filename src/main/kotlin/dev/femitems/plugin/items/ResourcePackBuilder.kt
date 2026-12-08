@@ -90,8 +90,9 @@ object ResourcePackBuilder {
                 }
                 files["assets/$ns/items/${item.key}.json"] =
                     json("""{"model":{"type":"minecraft:model","model":${quote("$ns:item/${item.key}")}}}""")
+                val display = item.heldScale?.let { ""","display":${HeldScale.display(item.modelParent == ContentPackLoader.HANDHELD, it)}""" }.orEmpty()
                 files["assets/$ns/models/item/${item.key}.json"] =
-                    json("""{"parent":${quote(item.modelParent)},"textures":{"layer0":${quote(textureRef)}}}""")
+                    json("""{"parent":${quote(item.modelParent)},"textures":{"layer0":${quote(textureRef)}}$display}""")
             }
             for (equipment in pack.equipment) {
                 val layers = ArrayList<String>()
@@ -347,4 +348,58 @@ class IncludedFiles(val folder: Path?, val files: Map<String, ByteArray>, val ig
             return IncludedFiles(folder, files, ignored)
         }
     }
+}
+
+/**
+ * `held-scale`: the item drawn bigger in the hands. Display poses scale around the model's centre, so each pose
+ * also moves by how far the grip (the bottom-left of a sword or tool texture) would drift, keeping it in the hand.
+ * The base poses are vanilla's `item/handheld` (or `item/generated`) ones.
+ */
+object HeldScale {
+    private class Pose(val rotation: DoubleArray, val translation: DoubleArray, val scale: Double, val leftHand: Boolean)
+
+    private fun pose(rx: Double, ry: Double, rz: Double, tx: Double, ty: Double, tz: Double, scale: Double, left: Boolean) =
+        Pose(doubleArrayOf(rx, ry, rz), doubleArrayOf(tx, ty, tz), scale, left)
+
+    private val HANDHELD_POSES = linkedMapOf(
+        "thirdperson_righthand" to pose(0.0, -90.0, 55.0, 0.0, 4.0, 0.5, 0.85, false),
+        "thirdperson_lefthand" to pose(0.0, 90.0, -55.0, 0.0, 4.0, 0.5, 0.85, true),
+        "firstperson_righthand" to pose(0.0, -90.0, 25.0, 1.13, 3.2, 1.13, 0.68, false),
+        "firstperson_lefthand" to pose(0.0, 90.0, -25.0, 1.13, 3.2, 1.13, 0.68, true),
+    )
+    private val GENERATED_POSES = linkedMapOf(
+        "thirdperson_righthand" to pose(0.0, 0.0, 0.0, 0.0, 3.0, 1.0, 0.55, false),
+        "thirdperson_lefthand" to pose(0.0, 0.0, 0.0, 0.0, 3.0, 1.0, 0.55, true),
+        "firstperson_righthand" to pose(0.0, -90.0, 25.0, 1.13, 3.2, 1.13, 0.68, false),
+        "firstperson_lefthand" to pose(0.0, 90.0, -25.0, 1.13, 3.2, 1.13, 0.68, true),
+    )
+
+    /** Where a sword or tool is held: texture pixel (2, 13), in model units from the model's centre. */
+    private val GRIP = doubleArrayOf(-5.5, -5.5, 0.0)
+
+    /** The `display` block for the four hand poses, [scale] times vanilla's size. */
+    fun display(handheld: Boolean, scale: Double): String =
+        (if (handheld) HANDHELD_POSES else GENERATED_POSES).entries.joinToString(",", "{", "}") { (name, pose) ->
+            val newScale = pose.scale * scale
+            // The client mirrors a left-hand pose (negates its y and z rotation and x translation) before using it.
+            val sign = if (pose.leftHand) -1.0 else 1.0
+            val rotation = doubleArrayOf(pose.rotation[0], sign * pose.rotation[1], sign * pose.rotation[2])
+            val drift = rotate(rotation, DoubleArray(3) { GRIP[it] * (newScale - pose.scale) })
+            val t = doubleArrayOf(
+                (pose.translation[0] - sign * drift[0]).coerceIn(-80.0, 80.0),
+                (pose.translation[1] - drift[1]).coerceIn(-80.0, 80.0),
+                (pose.translation[2] - drift[2]).coerceIn(-80.0, 80.0),
+            )
+            """"$name":{"rotation":[${fmt(pose.rotation)}],"translation":[${fmt(t)}],"scale":[${fmt(doubleArrayOf(newScale, newScale, newScale))}]}"""
+        }
+
+    /** Rotates [v] like the client's `rotationXYZ(x, y, z)` (Z first, then Y, then X), angles in degrees. */
+    internal fun rotate(degrees: DoubleArray, v: DoubleArray): DoubleArray {
+        val (x, y, z) = degrees.map(Math::toRadians)
+        var a = doubleArrayOf(v[0] * Math.cos(z) - v[1] * Math.sin(z), v[0] * Math.sin(z) + v[1] * Math.cos(z), v[2])
+        a = doubleArrayOf(a[0] * Math.cos(y) + a[2] * Math.sin(y), a[1], -a[0] * Math.sin(y) + a[2] * Math.cos(y))
+        return doubleArrayOf(a[0], a[1] * Math.cos(x) - a[2] * Math.sin(x), a[1] * Math.sin(x) + a[2] * Math.cos(x))
+    }
+
+    private fun fmt(values: DoubleArray) = values.joinToString(",") { String.format(java.util.Locale.ROOT, "%.3f", it).trimEnd('0').trimEnd('.').ifEmpty { "0" }.let { s -> if (s == "-0") "0" else s } }
 }
