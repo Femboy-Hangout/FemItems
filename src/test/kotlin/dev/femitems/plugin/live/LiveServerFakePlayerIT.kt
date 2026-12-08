@@ -1557,13 +1557,23 @@ class LiveServerFakePlayerIT {
         assertTrue(Regex("""Wait [12] seconds?$""").containsMatchIn(wait), "[$platform] Unexpected cooldown message: $wait")
         Thread.sleep(500)
         assertEquals(teleportsBefore, op.teleportCount(), "[$platform] The ability teleported during its cooldown")
-        op.sendCommand("fill 0 -60 8 1 -59 8 minecraft:stone") // a wall 2.5 blocks ahead
+        op.sendCommand("fill 0 -60 8 1 -57 8 minecraft:stone") // a wall 2.5 blocks ahead, too tall to blink on top of
         Thread.sleep(2500) // cooldown over
         teleportsBefore = op.teleportCount()
         op.useHeldItem()
         val stopped = op.awaitTeleport("a dash stopped by the wall", sinceIndex = teleportsBefore) { (_, _, z) -> z > 5.6 }
         assertEquals(7.5, stopped[2], 0.01, "[$platform] The dash did not stop right in front of the wall (wall starts at z=8)")
+        assertEquals(-60.0, stopped[1], 0.01, "[$platform] The dash went up a wall too tall to stand on")
+        // Blink where you look (2.44.0): the wall cut down to a 2-block ledge; aiming at it lands on top.
+        op.sendCommand("fill 0 -58 8 1 -57 8 minecraft:air")
+        Thread.sleep(2500) // cooldown over
+        teleportsBefore = op.teleportCount()
+        op.useHeldItem()
+        val climbed = op.awaitTeleport("a blink onto the 2-block ledge", sinceIndex = teleportsBefore) { (_, y, _) -> y > -58.5 }
+        assertEquals(-58.0, climbed[1], 0.01, "[$platform] The blink didn't land on top of the ledge")
+        assertEquals(8.3, climbed[2], 0.01, "[$platform] The blink didn't land just inside the ledge's edge")
         op.sendCommand("fill 0 -60 8 1 -59 8 minecraft:air")
+        op.sendCommand("tp @s 0.5 -60 7.5 0 0") // where the next steps expect FakeOp
 
         // C11. The other abilities, each swapped onto the sword with a reload (the held stack picks it up).
         fun swordAbility(ability: String) {

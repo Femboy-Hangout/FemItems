@@ -301,7 +301,7 @@ Players don't see empty tabs; staff still see the Weapons and Tools entries. An 
 
 | `type` | What it does | Options (default) |
 |---|---|---|
-| `teleport` | Dash forward horizontally. The whole path is checked, so it stops in front of walls and never passes through blocks. | `distance` (5, max 32) |
+| `teleport` | Blink to where you look: onto the top of the block you aim at within `distance`, if there's room to stand and it's at most 3 blocks up (onto a ledge, not up a wall). The look ray stops at the first block and a block's underside never counts, so it can't go through walls or ceilings. Aiming at open air, or at a wall too tall to stand on, dashes straight ahead instead; the whole path is checked, so that stops in front of walls. | `distance` (5, max 32) |
 | `leap` | Launch forward and up the way you look. | `power` (1.5, 0.1–4) |
 | `heal` | Restore health instantly. | `amount` (6; 2 = one heart) |
 | `effect` | Give yourself a potion effect. | `effect` (required, e.g. `speed`), `level` (1), `duration` (10 s) |
