@@ -50,6 +50,10 @@ items:
   skin-lore: "<color:#a1a1aa>Skin: <skin></color>"
   skin-applied: "<color:#7ee8a2>Put the <skin> skin on <target>'s item.</color>"
   skin-removed: "<color:#7ee8a2>Took the skin off <target>'s item.</color>"
+  # Selected skins (/femitems skin select): shown on whatever matching item the player wears until deselected.
+  skin-selected: "<color:#7ee8a2><target> now wears the <skin> skin on any matching item.</color>"
+  skin-deselected: "<color:#7ee8a2>Took off <target>'s selected skin.</color>"
+  skin-none-selected: "<color:#ff6b81><target> has no selected skin like that.</color>"
   skin-no-item: "<color:#ff6b81><target> isn't wearing or holding an item the <skin> skin fits.</color>"
   skin-locked: "<color:#ff6b81><target> doesn't have the <skin> skin</color> <color:#a1a1aa>(permission <permission>)</color>"
   skin-unknown: "<color:#ff6b81>Unknown skin: <skin></color> <color:#a1a1aa>(see /femitems skin list)</color>"

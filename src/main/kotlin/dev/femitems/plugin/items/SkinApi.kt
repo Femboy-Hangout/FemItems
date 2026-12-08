@@ -6,7 +6,7 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 
 /** [FemItemsSkins] for other plugins, registered with Bukkit's ServicesManager. */
-class SkinApi(private val items: CustomItemService) : FemItemsSkins {
+class SkinApi(private val items: CustomItemService, private val selections: SkinSelectionService) : FemItemsSkins {
     override fun skinIds(): List<String> = items.skins().map(CustomItemDefinition::id)
 
     override fun skinPermission(skinId: String): String? = items.skins().firstOrNull { it.id == skinId.lowercase() }?.skinPermission
@@ -35,4 +35,11 @@ class SkinApi(private val items: CustomItemService) : FemItemsSkins {
     }
 
     override fun skinOf(item: ItemStack?): String? = items.skinOf(item)
+
+    override fun selectSkin(player: Player, skinId: String): Boolean =
+        selections.select(player, skinId) == SkinSelectionService.SelectResult.SELECTED
+
+    override fun deselectSkin(player: Player, skinId: String?): Boolean = selections.deselect(player, skinId)
+
+    override fun selectedSkins(player: Player): List<String> = selections.selected(player)
 }

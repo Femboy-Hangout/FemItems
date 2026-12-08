@@ -13,7 +13,12 @@ import org.bukkit.inventory.ItemStack
  * enchantments, durability and name. While it wears the skin the item is bound to that player: it can't be
  * dropped, stored or handed over, and the skin comes off if they die with it. Skins are ids like `custom:star_wings`.
  *
- * Folia: [applySkin] and [removeSkin] change the player's inventory, so call them on the player's own thread
+ * Selected skins ([selectSkin]) work the other way round: the player picks a skin once and it shows on whatever
+ * matching item they wear (an elytra skin on any elytra in the chest slot) until [deselectSkin]. The choice is saved
+ * on the player, and the item itself stays free (the skin comes off when it leaves the slot). This is what a
+ * cosmetics menu usually wants.
+ *
+ * Folia: [applySkin], [removeSkin], [selectSkin] and [deselectSkin] change the player's inventory, so call them on the player's own thread
  * (`player.getScheduler().run(...)`). The other methods can be called from any thread.
  */
 interface FemItemsSkins {
@@ -51,4 +56,18 @@ interface FemItemsSkins {
 
     /** The skin id on [item], or null. */
     fun skinOf(item: ItemStack?): String?
+
+    /**
+     * Selects [skinId] for [player]: from now on it shows on whatever matching item they wear (an elytra skin on any
+     * elytra in the chest slot; other skins on the item in hand), saved on the player, until [deselectSkin]. Replaces
+     * their selected skin for the same item type. @return false if the skin doesn't exist or the player lacks its
+     * permission. If the permission is taken away later, the skin stops showing (and comes back if it is given again).
+     */
+    fun selectSkin(player: Player, skinId: String): Boolean
+
+    /** Deselects [skinId] (or every selected skin when null) and takes it off. @return false if it wasn't selected. */
+    fun deselectSkin(player: Player, skinId: String?): Boolean
+
+    /** The skins [player] has selected, e.g. to mark them as equipped in a menu. */
+    fun selectedSkins(player: Player): List<String>
 }

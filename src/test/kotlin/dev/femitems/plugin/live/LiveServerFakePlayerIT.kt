@@ -1202,6 +1202,57 @@ class LiveServerFakePlayerIT {
         op.awaitSlotUpdate("the plain elytra again", sinceIndex = slotsBeforeRemove) { update ->
             update.item != null && !update.item.dataComponentsPatch?.toString().orEmpty().contains("livepersonal:")
         }
+
+        // C2k. A selected skin (2.42.0) shows on whatever elytra is worn until deselected. FakeOp puts elytras on
+        //      by right-clicking them, like a player. A spare elytra, or one taken off again, stays plain.
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(700)
+        fun awaitCheck(command: String, expected: Boolean, what: String) {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (conditional(op, command) != expected) {
+                if (System.currentTimeMillis() > deadline) throw AssertionError("[$platform] $what")
+                Thread.sleep(250)
+            }
+        }
+        val skinnedChest = """execute if items entity @s armor.chest minecraft:elytra[minecraft:item_model="livepersonal:star_skin"]"""
+        op.selectHotbarSlot(0)
+        server.sendConsoleCommand("give FakeOp minecraft:elytra")
+        holdItem(op, "minecraft:elytra")
+        op.useHeldItem()
+        awaitCheck("execute if items entity @s armor.chest minecraft:elytra", true, "Right-clicking the elytra didn't put it on")
+        server.sendConsoleCommand("""give FakeOp minecraft:elytra[minecraft:custom_name="Fresh"]""")
+        awaitCheck("""execute if items entity @s weapon.mainhand minecraft:elytra[minecraft:custom_name="Fresh"]""", true, "The spare elytra never arrived")
+        val lockedMark = op.chatCount()
+        op.sendCommand("femitems skin select FakeGuest livepersonal:star_skin")
+        op.awaitChatContaining("FakeGuest doesn't have the livepersonal:star_skin skin", sinceIndex = lockedMark)
+        val selectMark = op.chatCount()
+        op.sendCommand("femitems skin select FakeOp livepersonal:star_skin")
+        op.awaitChatContaining("FakeOp now wears the Star Skin skin on any matching item.", sinceIndex = selectMark)
+        awaitCheck(skinnedChest, true, "The selected skin never showed on the worn elytra")
+        assertFalse(
+            conditional(op, """execute if items entity @s weapon.mainhand minecraft:elytra[minecraft:item_model="livepersonal:star_skin"]"""),
+            "[$platform] The spare elytra in the hand got the selected skin",
+        )
+        // Right-clicking the spare swaps it on: it gets the skin and the one taken off comes back plain.
+        op.useHeldItem()
+        awaitCheck(
+            """execute if items entity @s armor.chest minecraft:elytra[minecraft:custom_name="Fresh",minecraft:item_model="livepersonal:star_skin"]""",
+            true, "The selected skin didn't follow to the newly worn elytra",
+        )
+        awaitCheck(
+            """execute if items entity @s weapon.mainhand minecraft:elytra[minecraft:item_model="livepersonal:star_skin"]""",
+            false, "The elytra taken off kept the selected skin",
+        )
+        // It isn't bound either: FakeOp can drop it (no "personal" refusal).
+        val dropMark = op.chatCount()
+        op.dropHeldStack()
+        Thread.sleep(800)
+        op.assertNoChatContaining("This item is personal", sinceIndex = dropMark)
+        server.sendConsoleCommand("kill @e[type=minecraft:item]") // so FakeOp doesn't pick it back up later
+        val deselectMark = op.chatCount()
+        op.sendCommand("femitems skin deselect FakeOp")
+        op.awaitChatContaining("Took off FakeOp's selected skin.", sinceIndex = deselectMark)
+        awaitCheck(skinnedChest.replace("armor.chest minecraft:elytra[", "armor.chest *["), false, "Deselecting didn't take the skin off")
         server.sendConsoleCommand("clear FakeOp")
         personalPack.toFile().deleteRecursively()
         val opChatAfterGear = op.chatCount()

@@ -102,7 +102,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     private val auras = dev.femitems.plugin.items.AuraService(this, customItems)
     private val advancementGuard = dev.femitems.plugin.items.AdvancementGuard(customItems)
     /** Skins for other plugins (a cosmetics menu), also behind `/femitems skin`. */
-    private val skinApi = dev.femitems.plugin.items.SkinApi(customItems)
+    private val skinSelections = dev.femitems.plugin.items.SkinSelectionService(this, customItems)
+    private val skinApi = dev.femitems.plugin.items.SkinApi(customItems, skinSelections)
 
     /** Armour set bonuses (`sets:` in items.yml). */
     private val setBonuses = dev.femitems.plugin.items.SetBonusService(this, customItems)
@@ -134,7 +135,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(decorations, this)
         server.pluginManager.registerEvents(auras, this)
         server.pluginManager.registerEvents(advancementGuard, this)
+        server.pluginManager.registerEvents(skinSelections, this)
         auras.startOnline()
+        skinSelections.startOnline()
         dev.femitems.plugin.items.LandsProtection.create(this, logger)?.let { lands ->
             decorations.protection = lands
             logger.info("Lands found: placeable items follow its claims.")
@@ -291,6 +294,40 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                                 removeSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source))
                             },
                         ),
+                    )
+                    .then(
+                        Commands.literal("select").then(
+                            Commands.argument("player", ArgumentTypes.players()).then(
+                                Commands.argument("skin", StringArgumentType.greedyString())
+                                    .suggests { _, builder ->
+                                        val typed = builder.remainingLowerCase
+                                        customItems.skins().map { it.id }.filter { it.startsWith(typed) }.forEach(builder::suggest)
+                                        builder.buildFuture()
+                                    }
+                                    .executes { context ->
+                                        selectSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source), StringArgumentType.getString(context, "skin").trim())
+                                    },
+                            ),
+                        ),
+                    )
+                    .then(
+                        Commands.literal("deselect").then(
+                            Commands.argument("player", ArgumentTypes.players())
+                                .executes { context ->
+                                    deselectSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source), null)
+                                }
+                                .then(
+                                    Commands.argument("skin", StringArgumentType.greedyString())
+                                        .suggests { _, builder ->
+                                            val typed = builder.remainingLowerCase
+                                            customItems.skins().map { it.id }.filter { it.startsWith(typed) }.forEach(builder::suggest)
+                                            builder.buildFuture()
+                                        }
+                                        .executes { context ->
+                                            deselectSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source), StringArgumentType.getString(context, "skin").trim())
+                                        },
+                                ),
+                        ),
                     ),
             )
             .then(
@@ -362,6 +399,38 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 } else {
                     sender.sendMessage(Messages.skinNoItem(id, target.name))
                 }
+            }, null)
+        }
+        return Command.SINGLE_SUCCESS
+    }
+
+    /** `/femitems skin select <player> <skin>`: shows on whatever matching item they wear, until deselected. */
+    private fun selectSkin(sender: CommandSender, targets: List<Player>, skin: String): Int {
+        val id = skin.lowercase(Locale.ROOT)
+        val definition = customItems.skins().firstOrNull { it.id == id }
+        if (definition == null) {
+            sender.sendMessage(Messages.skinUnknown(id))
+            return 0
+        }
+        val name = customItems.create(id)?.effectiveName() ?: Component.text(id)
+        for (target in targets) {
+            target.scheduler.run(this, { _ ->
+                when (skinSelections.select(target, id)) {
+                    dev.femitems.plugin.items.SkinSelectionService.SelectResult.SELECTED -> sender.sendMessage(Messages.skinSelected(name, target.name))
+                    dev.femitems.plugin.items.SkinSelectionService.SelectResult.LOCKED -> sender.sendMessage(Messages.skinLocked(id, target.name, definition.skinPermission))
+                    dev.femitems.plugin.items.SkinSelectionService.SelectResult.UNKNOWN_SKIN -> sender.sendMessage(Messages.skinUnknown(id))
+                }
+            }, null)
+        }
+        return Command.SINGLE_SUCCESS
+    }
+
+    /** `/femitems skin deselect <player> [skin]`: every selected skin when no skin is given. */
+    private fun deselectSkin(sender: CommandSender, targets: List<Player>, skin: String?): Int {
+        val id = skin?.lowercase(Locale.ROOT)
+        for (target in targets) {
+            target.scheduler.run(this, { _ ->
+                sender.sendMessage(if (skinSelections.deselect(target, id)) Messages.skinDeselected(target.name) else Messages.skinNoneSelected(target.name))
             }, null)
         }
         return Command.SINGLE_SUCCESS
