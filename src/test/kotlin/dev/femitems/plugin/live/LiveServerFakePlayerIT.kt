@@ -1798,6 +1798,17 @@ class LiveServerFakePlayerIT {
         guest.awaitChatContaining(announcement, sinceIndex = guestMark)
         op.awaitSoundContaining("toast.challenge_complete", sinceIndex = toastMark)
 
+        // C15b. A boss's loot goes to its top damage dealer (FemMobs marks them as femmobs:loot_winner), not the
+        // last hit: the announcement and the toast name that player.
+        mark = op.chatCount()
+        val winnerToast = guest.soundCount()
+        val guestId = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:FakeGuest".toByteArray(Charsets.UTF_8))
+        server.sendConsoleCommand("""execute at FakeOp run summon minecraft:zombie ~ ~ ~2 {Tags:["femitems.test_ruby","femitems.announce2"],CustomName:"Ruby Golem",NoAI:1b,Silent:1b,BukkitValues:{"femmobs:loot_winner":"$guestId"}}""")
+        Thread.sleep(800)
+        server.sendConsoleCommand("damage @e[type=minecraft:zombie,tag=femitems.announce2,limit=1] 1000 minecraft:player_attack by FakeOp")
+        op.awaitChatContaining("[FemItems] ✦ FakeGuest got [Raw Ruby] from Ruby Golem!", sinceIndex = mark)
+        guest.awaitSoundContaining("toast.challenge_complete", sinceIndex = winnerToast)
+
         // C16. Soulbound: the ruby sword stays through death; ordinary items still drop.
         server.sendConsoleCommand("give FakeOp minecraft:dirt 3")
         Thread.sleep(500)

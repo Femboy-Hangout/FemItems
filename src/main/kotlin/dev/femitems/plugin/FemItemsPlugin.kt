@@ -852,8 +852,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             val rolled = ConfigParser.rollDrops(listOf(rule), entity.type, customNamePlain, scoreboardTags = entity.scoreboardTags) { drop ->
                 receiver != null && drop.customItem != null && !firstKills.has(receiver, drop.customItem)
             }
-            // The hourly limit counts kills that actually gave this rule's drops.
-            if (rolled.isNotEmpty() && rule.maxPerHour != null && killer != null && !dropLimiter.tryTake(killer.uniqueId, rule.id, rule.maxPerHour)) {
+            // The hourly limit counts kills that actually gave this rule's drops, for the player who gets them.
+            if (rolled.isNotEmpty() && rule.maxPerHour != null && receiver != null && !dropLimiter.tryTake(receiver, rule.id, rule.maxPerHour)) {
                 emptyList()
             } else {
                 rolled
@@ -864,7 +864,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             val template = if (drop.customItem != null) {
                 val item = customItems.create(drop.customItem) ?: continue
                 if (drop.enchants.isNotEmpty()) addEnchants(item, drop.enchants)
-                if (customItems.current.definitions[drop.customItem]?.announce == true) announceDrop(entity, item)
+                if (customItems.current.definitions[drop.customItem]?.announce == true) announceDrop(entity, item, receiver)
                 item
             } else if (drop.randomEnchantment) {
                 createRandomEnchantedBook(drop.name)
@@ -931,10 +931,13 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         data.set(playerDamageKey, PersistentDataType.DOUBLE, (data.get(playerDamageKey, PersistentDataType.DOUBLE) ?: 0.0) + dealt)
     }
 
-    /** `announce: true` items: tells the whole server who got it, and plays a sound for the killer. */
-    private fun announceDrop(entity: org.bukkit.entity.LivingEntity, item: ItemStack) {
+    /**
+     * `announce: true` items: tells the whole server who got it, and plays a sound for them. That's [receiver] (a
+     * boss's top damage dealer, who FemMobs hands the loot to), else the killer.
+     */
+    private fun announceDrop(entity: org.bukkit.entity.LivingEntity, item: ItemStack, receiver: java.util.UUID?) {
         val mob = entity.customName() ?: Component.translatable(entity.type.translationKey())
-        val killer = entity.killer
+        val killer = receiver?.let(server::getPlayer) ?: entity.killer
         // "[Name]" with the item on hover. Built here: ItemStack.displayName() is a translatable wrapper.
         val name = Component.text().append(Component.text("[")).append(item.effectiveName()).append(Component.text("]"))
             .hoverEvent(item.asHoverEvent()).build()
