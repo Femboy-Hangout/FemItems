@@ -819,7 +819,11 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         }
     }
 
-    @EventHandler
+    /**
+     * LOWEST: the drops are added before other plugins look at them, so FemMobs (LOW) can hand a boss's loot to its
+     * top damage dealer before item-grabbing enchants (Telekinesis) give it all to the last hit.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
     fun onMobDeath(event: EntityDeathEvent) {
         val entity = event.entity
         val rules = mobRules
