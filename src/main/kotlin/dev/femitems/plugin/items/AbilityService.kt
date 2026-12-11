@@ -1,5 +1,6 @@
 package dev.femitems.plugin.items
 
+import io.papermc.paper.entity.TeleportFlag
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
 import org.bukkit.Bukkit
@@ -205,10 +206,21 @@ class AbilityService(private val plugin: org.bukkit.plugin.java.JavaPlugin, priv
         return target
     }
 
+    /**
+     * Moves [player] to [destination] keeping their momentum: the velocity flags are relative, so the client keeps
+     * the speed it had (an elytra flight carries on instead of stopping), and a glide is kept going. Folia's
+     * teleportAsync ignores those flags, so there the velocity from before the blink is set again afterwards.
+     */
     private fun blinkTo(player: Player, destination: Location): Boolean {
         player.world.playSound(player.location, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 1.2f)
-        player.teleportAsync(destination, PlayerTeleportEvent.TeleportCause.PLUGIN).thenAccept { moved ->
-            if (moved) player.scheduler.run(plugin, { player.world.playSound(player.location, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 1.2f) }, null)
+        val gliding = player.isGliding
+        val velocity = player.velocity
+        player.teleportAsync(destination, PlayerTeleportEvent.TeleportCause.PLUGIN, *KEEP_VELOCITY).thenAccept { moved ->
+            if (moved) player.scheduler.run(plugin, {
+                if (FOLIA) player.velocity = velocity
+                if (gliding && !player.isGliding) player.isGliding = true
+                player.world.playSound(player.location, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 1.2f)
+            }, null)
         }
         return true
     }
@@ -407,6 +419,10 @@ class AbilityService(private val plugin: org.bukkit.plugin.java.JavaPlugin, priv
     companion object {
         private const val DOUBLE_CLICK_NANOS = 150_000_000L
         const val NO_ROOM_MESSAGE = "&cNo room to teleport there."
+
+        /** Teleport flags that leave the player's velocity as it was. */
+        private val FOLIA = dev.femitems.plugin.FemItemsPlugin.isFolia()
+        private val KEEP_VELOCITY = arrayOf<TeleportFlag>(TeleportFlag.Relative.VELOCITY_X, TeleportFlag.Relative.VELOCITY_Y, TeleportFlag.Relative.VELOCITY_Z)
         const val FULL_HEALTH_MESSAGE = "&cYou're already at full health."
         const val NO_TARGET_MESSAGE = "&cLook at a block within range."
         const val NOTHING_IN_RANGE_MESSAGE = "&cNothing in range."

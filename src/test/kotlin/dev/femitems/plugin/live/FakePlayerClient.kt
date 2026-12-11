@@ -180,6 +180,8 @@ class FakePlayerClient(
     private val entityFrozen = BoundedEventBuffer<Pair<Int, Int>>(MAX_CAPTURED_EVENTS)
     /** Absolute positions the server moved this player to (teleports), as x/y/z. */
     private val teleports = BoundedEventBuffer<List<Double>>(MAX_CAPTURED_EVENTS)
+    /** Which parts of each teleport were relative (e.g. DELTA_X: the velocity was kept), same order as [teleports]. */
+    private val teleportRelatives = BoundedEventBuffer<Set<String>>(MAX_CAPTURED_EVENTS)
     /** Velocities the server gave this player (x, y, z), e.g. from a leap. */
     private val ownMotion = BoundedEventBuffer<List<Double>>(MAX_CAPTURED_EVENTS)
     private val ownHealth = BoundedEventBuffer<Float>(MAX_CAPTURED_EVENTS)
@@ -220,6 +222,7 @@ class FakePlayerClient(
 
                     is ClientboundPlayerPositionPacket -> {
                         val pos = packet.position
+                        teleportRelatives.add(packet.relatives.map { it.name }.toSet())
                         teleports.add(listOf(pos.x, pos.y, pos.z))
                         session.send(
                             ServerboundAcceptTeleportationPacket(
@@ -544,6 +547,9 @@ class FakePlayerClient(
     }
 
     fun teleportCount(): Int = teleports.count()
+
+    /** The relative parts of the most recent teleport (position packet), e.g. DELTA_X when the velocity was kept. */
+    fun lastTeleportRelatives(): Set<String> = teleportRelatives.snapshot().lastOrNull() ?: emptySet()
 
     fun motionCount(): Int = ownMotion.count()
 

@@ -1549,6 +1549,10 @@ class LiveServerFakePlayerIT {
         op.useHeldItem()
         val dashed = op.awaitTeleport("a 5-block dash south", sinceIndex = teleportsBefore) { (x, _, z) -> abs(x - 0.5) < 0.01 && abs(z - 5.5) < 0.01 }
         assertEquals(-60.0, dashed[1], 0.01, "[$platform] The dash changed height")
+        // 2.47.0: the blink keeps your momentum (velocity relative, so an elytra flight carries on). Folia's
+        // teleportAsync drops relative flags; there the plugin sets the old velocity again instead.
+        if (platform == "paper") assertTrue(op.lastTeleportRelatives().containsAll(setOf("DELTA_X", "DELTA_Y", "DELTA_Z")),
+            "[$platform] The dash reset the player's velocity: relatives ${op.lastTeleportRelatives()}")
         Thread.sleep(300)
         val chatBeforeCooldown = op.chatCount()
         teleportsBefore = op.teleportCount()
