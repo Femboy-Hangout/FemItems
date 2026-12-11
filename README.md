@@ -41,7 +41,7 @@ Everything is in YAML and reloads live with `/femitems reload`.
 4. Set up the resource pack so players see the textures: [Resource pack](docs/resource-pack.md). Behind Velocity, keep `mode: external`.
 5. After editing any file, run `/femitems reload`. A config with a mistake is rejected with its line number, and the previous config stays active.
 
-**Updating.** Replace the jar and restart. Your files are never rewritten. If the new version added settings your files don't have, the console lists each one with its default, e.g. `[config.yml] 'resource-pack.required' is missing - the default is: false`. Copy the ones you want to change from the jar's defaults.
+**Updating.** Replace the jar, then `plm reload FemItems` (or restart). Your files are never rewritten. If the new version added settings your files don't have, the console lists each one with its default, e.g. `[config.yml] 'resource-pack.required' is missing - the default is: false`. Copy the ones you want to change from the jar's defaults.
 
 ## Quick start: your first custom item
 
