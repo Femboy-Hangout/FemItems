@@ -1,0 +1,89 @@
+# FemItems architecture
+
+[Back to the README](../README.md) · [Contributing](../CONTRIBUTING.md) · [How the plugins fit together](plugin-ecosystem.md)
+
+A map of the code for developers. All source is in `src/main/kotlin/dev/femitems/`.
+
+## The big picture
+
+```text
+config.yml ──▶ ConfigParser (pure) ──▶ ParsedConfig ──▶ FemItemsPlugin
+                                        mob rules, recipes   │  @Volatile snapshots,
+                                                             │  recipe registration,
+contents/<ns>/*.yml ──▶ ContentPackLoader (pure) ──▶ CustomItemService
+textures, models                                       │   │   item stacks, keeping old copies up to date
+                                                       │   └─▶ ResourcePackBuilder (pure) ──▶ zip + SHA-1
+                                                       │           └─▶ PackServer / ExternalPackVerifier ──▶ players
+                                                       └─▶ feature services (perks, sets, abilities, skins, menus, ...)
+jukebox/ ──▶ SongCatalog, NbsReader, GnbsReader ──▶ MusicService, JukeboxMenu, JukeboxCommands
+```
+
+Parsing and building are **pure** (no server needed), so they're unit-tested directly. Everything that touches the world lives in the services, which hold the last good snapshot in a `@Volatile` field. A reload builds a complete new snapshot and swaps it in only when everything parsed, so a broken file never leaves the plugin half-loaded.
+
+## Entry point: `plugin/FemItemsPlugin.kt`
+
+- `onEnable`: saves default files, loads config and content packs, registers listeners, services (`FemItemsSkins`, FemCore settings page) and the Brigadier commands (`/femitems`, `/femi`, `/items`, `/femjukebox`).
+- `reload`: `/femitems reload`. Parses everything first, then swaps snapshots and re-registers recipes on the global region scheduler.
+- `onMobDeath` (`LOWEST`): matches `mobs:` rules, applies farm safeguards (`farmCheck`), removes `blocked-loot`, rolls drops (`ConfigParser.rollDrops`), handles first-kill drops (`FirstKillStore`), the hourly limit (`HourlyLimiter`) and announcements. The receiver is the FemMobs loot winner when the boss carries `femmobs:loot_winner`, else the killer.
+- `onPlayerDamagesMob`: records how much damage players dealt (PDC `player_damage` on the mob) for `min-player-damage`.
+
+## Config: drops and recipes
+
+| File | What |
+| --- | --- |
+| `ConfigModels.kt` | Immutable data classes: `MobRule`, `DropRule`, the recipe definitions, `ParsedConfig`, `RolledDrop` |
+| `ConfigParser.kt` | YAML → `ParsedConfig`, with line numbers in errors and suggestions for misspelt keys; also `matchesRule` and `rollDrops` |
+| `MissingKeys.kt` | Reports settings the jar's defaults have and the server's file doesn't |
+| `Messages.kt`, `MessageTexts.kt` | All chat output. Keep each message's plain text stable: tests match on it |
+| `FirstKillStore.kt`, `HourlyLimiter.kt` | `first-kills.yml`; per-player per-rule hourly counters |
+| `RecipeLogFilter.kt` | Hides vanilla's harmless "unrecognized recipe" error for removed recipes |
+
+## Custom items: `plugin/items/`
+
+| File | What |
+| --- | --- |
+| `CustomItems.kt` | The item model (`CustomItemDefinition`, sets, abilities, auras, equipment) and `ContentPackLoader`, which reads `contents/<namespace>/` and checks textures and models |
+| `CustomItemService.kt` | Holds `LoadedItems`; builds item stacks (`item_model`, equippable, attributes, PDC `femitems:item`), updates players' existing copies, sends the pack on join and on change, blocks custom items in vanilla recipes |
+| `ResourcePackBuilder.kt`, `BlockbenchModel.kt` | Builds the deterministic pack zip and SHA-1; Blockbench model import |
+| `PackServer.kt` | `ResourcePackSettings` (external, self-host, off), `ExternalPackVerifier` (downloads the uploaded pack off-thread and compares SHA-1), the optional built-in HTTP host |
+| `ItemPerkService.kt`, `AuraService.kt` | On-hit effects and auras |
+| `AbilityService.kt` | Right-click abilities; pure helpers (target finding, blink path) are unit-tested |
+| `SetBonusService.kt` | Armour set bonuses: effects, immunities, when-hit, heal-on-kill, weapon bonus |
+| `AnvilRepairService.kt` | `repair-with` |
+| `PersonalItemGuard.kt`, `SkinSelectionService.kt`, `SkinApi.kt` | Personal items, skins, selected skins, and the public API in `dev/femitems/api/FemItemsSkins.kt` |
+| `DecorationService.kt` | `placeable: true` items (boss trophies), with Lands checks |
+| `ItemBrowser.kt`, `ItemSources.kt`, `RecipeLayout.kt` | `/items` and `/femitems gui` menus, and the "how to get it" lines |
+| `AdvancementGuard.kt` | Keeps custom items from granting vanilla item advancements |
+
+## Jukebox: `plugin/jukebox/`
+
+Formerly the FemJukebox plugin; its PDC keys keep the `femjukebox:` namespace so old blocks and discs still work.
+
+| File | What |
+| --- | --- |
+| `NbsReader.kt`, `GnbsReader.kt`, `NbsToGnbsConverter.kt`, `SongCatalog.kt`, `Songs.kt` | Pure song reading and the song list |
+| `MusicService.kt` | Playback state (changed only on the global region thread); sounds and boss bars through each player's entity scheduler |
+| `JukeboxMenu.kt`, `JukeboxItems.kt` | Custom Jukebox blocks and the GUI (block data through the region scheduler) |
+| `JukeboxCommands.kt`, `JukeboxSettings.kt`, `JukeboxMessages.kt`, `JukeboxFeature.kt` | `/femjukebox`, settings, messages, wiring |
+
+## Other
+
+- `plugin/settings/`: the Music page in FemCore's `/settings`. The interface shape must match FemCore's exactly.
+- `src/main/resources/`: `paper-plugin.yml` (version filtered from `pom.xml`), default `config.yml`, `messages.yml`, `jukebox/`.
+
+## Tests
+
+| Where | What |
+| --- | --- |
+| `src/test/kotlin/dev/femitems/plugin/` (and `items/`, `jukebox/`) | JUnit 5 unit tests for the pure parts: config parsing, pack building, abilities, song readers, messages |
+| `src/test/kotlin/dev/femitems/plugin/live/` | `LiveServerFakePlayerIT`: boots real Paper and Folia 26.3 servers and drives them with MCProtocolLib fake players (`FakePlayerClient`, `LiveServerHarness`) |
+
+How to add a live test, and the pitfalls already hit, are in [AGENTS.md section 5](../AGENTS.md#5-offline-fake-player-testing-procedure-standard-for-every-feature).
+
+## Adding a new item option (typical change)
+
+1. Add the field to `CustomItemDefinition` (`CustomItems.kt`) and parse it in `ContentPackLoader.readItem`. Add the key to `ITEM_OPTIONS`, or the loader rejects it as an unknown option (`OPTION_HINTS` maps common misspellings to a "did you mean").
+2. Apply it where the stack is built (`CustomItemService`) or in the service that handles the behaviour.
+3. If it changes the pack (models, textures), do it in `ResourcePackBuilder` and keep the output deterministic.
+4. Unit test the parsing; add a live fake-player check for what players see.
+5. Document it in [Custom items](custom-items.md) (including the options table) and bump the version.

@@ -28,6 +28,10 @@ Everything is in YAML and reloads live with `/femitems reload`.
   - [Resource pack](docs/resource-pack.md): hosting the pack and updating it
   - [Jukebox and music](docs/jukebox.md): songs, Custom Jukeboxes and discs
   - [Development](docs/development.md): building, tests and CI
+- For developers:
+  - [Contributing](CONTRIBUTING.md): setup, tests, rules and workflow
+  - [Architecture](docs/architecture.md): where things are in the code
+  - [How the plugins fit together](docs/plugin-ecosystem.md): FemItems, FemMobs and FemQuests hooks, mob-death order, deploying
 
 ## Install
 
