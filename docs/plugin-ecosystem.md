@@ -79,7 +79,7 @@ If FemItems rolled later than `LOW`, or Telekinesis ran before it, the killer wo
 1. Bump the version, commit, push to `main`. CI builds and tests; when it's green, a GitHub Release with the jar appears.
 2. On the live server's panel, **back up first**: copy the plugin's `config.yml` and `messages.yml` (e.g. `config-before-2.4.yml.bak`).
 3. Upload the new jar to `plugins/` and remove the old one.
-4. Load it: `plm reload FemItems` / `plm reload FemMobs` works for these two without a restart. FemQuests needs a restart. Restarts are planned with the team; never restart the live server on your own.
+4. Load it: `plm reload FemItems`, `plm reload FemMobs` or `plm reload FemQuests` loads the new jar without a restart. Restarts are planned with the team; never restart the live server on your own.
 5. Watch the console: config upgrades (FemMobs lists what changed), missing keys (FemItems), errors.
 6. **FemItems and textures:** if items or textures changed, upload the new `resourcepack/femitems-items.zip` to the FemItems-pack repo, wait for GitHub's raw cache (about 5 minutes), then `femitems pack` until it says the pack is verified.
 7. Post the changelog for players.
