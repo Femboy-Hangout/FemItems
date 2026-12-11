@@ -125,6 +125,22 @@ jukebox:
   reloaded: "<color:#7ee8a2>Loaded <count> song(s).</color> <color:#a1a1aa>File changes also reload automatically.</color>"
   reload-failed: "<color:#ff6b81>Song reload failed; see console.</color>"
 
+  # FemCore's /settings: the Music page. <volume> is a percentage, without the % sign.
+  settings:
+    category-name: "<gradient:#ff7eb6:#c084fc><bold>Music</bold></gradient>"
+    category-lore: "<gray>Shuffle and your playback volume.</gray>"
+    open: "<yellow>➜</yellow> <gray>Click to open.</gray>"
+    shuffle-name: "<white>Shuffle</white>"
+    shuffle-lore: "<gray>A random next song when one ends.</gray>"
+    now-on: "<gray>Now:</gray> <green><bold>ON</bold></green>"
+    now-off: "<gray>Now:</gray> <red><bold>OFF</bold></red>"
+    click-on: "<yellow>➜</yellow> <gray>Click to turn it on.</gray>"
+    click-off: "<yellow>➜</yellow> <gray>Click to turn it off.</gray>"
+    volume-name: "<white>Volume</white>"
+    volume-lore: "<gray>How loud songs you play are for you.</gray>"
+    volume-now: "<gray>Now:</gray> <white><volume>%</white>"
+    volume-click: "<yellow>➜</yellow> <gray>Click: louder, right-click: quieter.</gray>"
+
   # /femjukebox help: the header line (with the prefix), then one command-line per command.
   help:
     header: "<color:#c084fc>Jukebox commands</color>"

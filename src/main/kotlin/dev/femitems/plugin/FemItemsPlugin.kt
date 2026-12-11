@@ -157,6 +157,14 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             logger.log(Level.SEVERE, "Could not enable the jukebox feature", exception)
             null
         }
+        // A Music page in FemCore's /settings (found there by the interface's name; nothing if FemCore isn't installed).
+        // Bukkit drops it again when FemItems disables.
+        jukebox?.let {
+            server.servicesManager.register(
+                dev.femitems.plugin.settings.FemSettings::class.java,
+                dev.femitems.plugin.settings.MusicSettings(it.music), this, org.bukkit.plugin.ServicePriority.Normal,
+            )
+        }
     }
 
     private fun registerCommands() {
