@@ -38,7 +38,18 @@ object ConfigParser {
         val skipped = ArrayList<String>()
         val mobRules = readMobRules(config, customItems, enchantmentValidator, skipped)
         val recipes = readRecipes(config, maxStackSizeProvider, enchantmentValidator, customItems, customStackSize, skipped)
-        return ParsedConfig(mobRules = mobRules, recipes = recipes, skipped = skipped, blockedLoot = readBlockedLoot(config), effectsAffectPlayers = readEffectsAffectPlayers(config))
+        return ParsedConfig(mobRules = mobRules, recipes = recipes, skipped = skipped, blockedLoot = readBlockedLoot(config), effectsAffectPlayers = readEffectsAffectPlayers(config), customItemsCountForAdvancements = readCustomItemsCountForAdvancements(config))
+    }
+
+    /**
+     * `custom-items-count-for-advancements`: whether a custom item made from e.g. iron armour earns the vanilla
+     * advancement for that item ("Suit Up"). Default false: only real vanilla items do.
+     */
+    fun readCustomItemsCountForAdvancements(config: YamlConfiguration): Boolean {
+        val path = "custom-items-count-for-advancements"
+        if (!config.contains(path)) return false
+        if (!config.isBoolean(path)) throw IllegalArgumentException("$path must be true or false")
+        return config.getBoolean(path)
     }
 
     /**
@@ -147,6 +158,12 @@ object ConfigParser {
                     if (min < 1 || max < min || chance < 0.0 || chance > 1.0) {
                         throw IllegalArgumentException("Invalid count/chance in mobs.$id")
                     }
+                    val firstKillChance = raw["first-kill-chance"]?.let { value ->
+                        if (customItem == null) throw IllegalArgumentException("mobs.$id.drops.first-kill-chance needs a custom item (item: namespace:key)")
+                        doubleValue(value, 1.0, "mobs.$id.drops.first-kill-chance").also {
+                            if (it !in 0.0..1.0) throw IllegalArgumentException("mobs.$id.drops.first-kill-chance must be 0 to 1")
+                        }
+                    }
                     val customName = if (raw.containsKey("name") && raw["name"] != null) {
                         raw["name"].toString()
                     } else {
@@ -180,7 +197,7 @@ object ConfigParser {
                             throw IllegalArgumentException("mobs.$id.drops.potion: unknown potion '$name' (e.g. healing, swiftness, fire_resistance)")
                         }
                     }
-                    drops.add(DropRule(material, min, max, chance, customName, randomEnchantment, customItem, enchants, potion))
+                    drops.add(DropRule(material, min, max, chance, customName, randomEnchantment, customItem, enchants, potion, firstKillChance))
                 } catch (missing: MissingCustomItemException) {
                     skipped?.add("mobs.$id: a drop was skipped: ${missing.message}") ?: throw missing
                 }
@@ -432,12 +449,15 @@ object ConfigParser {
         customNamePlain: String?,
         random: Random = Random.Default,
         scoreboardTags: Set<String> = emptySet(),
+        /** Whether the player getting the drops has never had this drop's custom item from a first-kill roll. */
+        isFirstKill: (DropRule) -> Boolean = { false },
     ): List<RolledDrop> {
         val rolled = ArrayList<RolledDrop>()
         for (rule in rules) {
             if (!matchesRule(rule, entityType, customNamePlain, scoreboardTags)) continue
             for (drop in rule.drops) {
-                if (random.nextDouble() >= drop.chance) continue
+                val firstKill = drop.firstKillChance != null && isFirstKill(drop)
+                if (random.nextDouble() >= (if (firstKill) drop.firstKillChance!! else drop.chance)) continue
                 val amount = random.nextInt(drop.min, drop.max + 1)
                 rolled.add(
                     RolledDrop(
@@ -448,6 +468,7 @@ object ConfigParser {
                         customItem = drop.customItem,
                         enchants = drop.enchants,
                         potion = drop.potion,
+                        firstKill = firstKill,
                     ),
                 )
             }

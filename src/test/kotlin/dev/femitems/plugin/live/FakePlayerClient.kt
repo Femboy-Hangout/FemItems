@@ -47,6 +47,7 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.inventory.C
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.inventory.ClientboundContainerSetSlotPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.inventory.ClientboundOpenScreenPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundSoundPacket
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundLevelParticlesPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundChatCommandPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundClientTickEndPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.ServerboundPlayerLoadedPacket
@@ -78,6 +79,9 @@ data class OfferedPack(val url: String, val hash: String, val required: Boolean,
 
 /** An item seen in a container slot ([containerId] 0 is the player's own inventory; armour head is slot 5). */
 data class SlotUpdate(val containerId: Int, val slot: Int, val item: ItemStack?)
+
+/** Particles the client was told to show: the type's name (e.g. `END_ROD`), how many, and where. */
+data class CapturedParticle(val type: String, val amount: Int, val x: Double, val y: Double, val z: Double)
 
 /** A sound the client was told to play. */
 data class CapturedSound(val name: String, val volume: Float, val pitch: Float)
@@ -157,6 +161,7 @@ class FakePlayerClient(
     private val receivedItems = BoundedEventBuffer<ItemStack>(MAX_CAPTURED_EVENTS)
     private val recipeResyncs = AtomicInteger(0)
     private val sounds = BoundedEventBuffer<CapturedSound>(MAX_CAPTURED_EVENTS)
+    private val particles = BoundedEventBuffer<CapturedParticle>(MAX_CAPTURED_EVENTS)
     private val stoppedSounds = BoundedEventBuffer<String>(MAX_CAPTURED_EVENTS)
     private val openedScreens = BoundedEventBuffer<OpenedScreen>(MAX_CAPTURED_EVENTS)
     private val containerStateIds = ConcurrentHashMap<Int, Int>()
@@ -285,6 +290,9 @@ class FakePlayerClient(
                         removedEffects.add(packet.effect.toString())
                     }
 
+                    is ClientboundLevelParticlesPacket -> particles.add(
+                        CapturedParticle(packet.particle.type.name, packet.amount, packet.x, packet.y, packet.z),
+                    )
                     is ClientboundSoundPacket -> sounds.add(CapturedSound(packet.sound.name, packet.volume, packet.pitch))
 
                     // A stop without a sound key stops every sound (in the category).
@@ -459,6 +467,11 @@ class FakePlayerClient(
         send(ServerboundUseItemPacket(Hand.MAIN_HAND, blockSequence.incrementAndGet(), yaw, pitch))
     }
 
+    /** Lets go of the right button while using an item (shoots a drawn bow). */
+    fun releaseUsedItem() {
+        send(ServerboundPlayerActionPacket(PlayerAction.RELEASE_USE_ITEM, Vector3i.ZERO, Direction.DOWN, 0))
+    }
+
     fun offeredPackCount(): Int = offeredPacks.count()
 
     /** Waits until the client has handled a resource pack offer (downloaded and hash-checked it). */
@@ -594,6 +607,14 @@ class FakePlayerClient(
     /** Waits for a health update of [entityId] matching [predicate]. */
     fun awaitEntityHealth(entityId: Int, sinceIndex: Int = 0, timeout: Duration = Duration.ofSeconds(15), predicate: (Float) -> Boolean): EntityHealth =
         awaitEvent(entityHealth, "health update of entity $entityId", sinceIndex, timeout) { it.entityId == entityId && predicate(it.health) }
+
+    fun particleCount(): Int = particles.count()
+
+    fun particlesSince(index: Int): List<CapturedParticle> = particles.snapshotSince(index)
+
+    /** Waits for particles of [type] (e.g. `END_ROD`). */
+    fun awaitParticle(type: String, sinceIndex: Int = 0, timeout: Duration = Duration.ofSeconds(10)): CapturedParticle =
+        awaitEvent(particles, "particles of type $type", sinceIndex, timeout) { it.type == type }
 
     fun soundCount(): Int = sounds.count()
 

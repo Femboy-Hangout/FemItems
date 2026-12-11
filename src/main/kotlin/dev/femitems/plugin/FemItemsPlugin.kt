@@ -77,6 +77,10 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     /** `max-per-hour` per player and drop rule. */
     private val dropLimiter = HourlyLimiter()
 
+    /** Who already got each `first-kill-chance` drop (boss trophies). */
+    private val firstKills = FirstKillStore(dataFolder.toPath().resolve("first-kills.yml"))
+    private var firstKillSaver: io.papermc.paper.threadedregions.scheduler.ScheduledTask? = null
+
     /** Clears [dropLimiter] entries with nothing in the last hour, every few minutes. */
     private var dropLimiterPrune: io.papermc.paper.threadedregions.scheduler.ScheduledTask? = null
 
@@ -93,8 +97,13 @@ class FemItemsPlugin : JavaPlugin(), Listener {
 
     /** Item refresh, soulbound and on-hit effects. */
     private val perks = dev.femitems.plugin.items.ItemPerkService(this, customItems)
+    private val decorations = dev.femitems.plugin.items.DecorationService(this, customItems)
+    /** `aura:` particles around players holding or wearing such items. */
+    private val auras = dev.femitems.plugin.items.AuraService(this, customItems)
+    private val advancementGuard = dev.femitems.plugin.items.AdvancementGuard(customItems)
     /** Skins for other plugins (a cosmetics menu), also behind `/femitems skin`. */
-    private val skinApi = dev.femitems.plugin.items.SkinApi(customItems)
+    private val skinSelections = dev.femitems.plugin.items.SkinSelectionService(this, customItems)
+    private val skinApi = dev.femitems.plugin.items.SkinApi(customItems, skinSelections)
 
     /** Armour set bonuses (`sets:` in items.yml). */
     private val setBonuses = dev.femitems.plugin.items.SetBonusService(this, customItems)
@@ -112,6 +121,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         saveDefaultConfig()
         recipeLogFilter = RecipeLogFilter.install(name.lowercase())
         dropLimiterPrune = server.asyncScheduler.runAtFixedRate(this, { _ -> dropLimiter.prune() }, 10L, 10L, java.util.concurrent.TimeUnit.MINUTES)
+        runCatching { firstKills.load() }.onFailure { logger.warning("first-kills.yml could not be read: ${it.message}") }
+        firstKillSaver = server.asyncScheduler.runAtFixedRate(this, { _ -> saveFirstKills() }, 30L, 30L, java.util.concurrent.TimeUnit.SECONDS)
         server.pluginManager.registerEvents(this, this)
         server.pluginManager.registerEvents(customItems, this)
         server.pluginManager.registerEvents(itemBrowser, this)
@@ -121,6 +132,16 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.servicesManager.register(dev.femitems.api.FemItemsSkins::class.java, skinApi, this, org.bukkit.plugin.ServicePriority.Normal)
         server.pluginManager.registerEvents(setBonuses, this)
         server.pluginManager.registerEvents(anvilRepairs, this)
+        server.pluginManager.registerEvents(decorations, this)
+        server.pluginManager.registerEvents(auras, this)
+        server.pluginManager.registerEvents(advancementGuard, this)
+        server.pluginManager.registerEvents(skinSelections, this)
+        auras.startOnline()
+        skinSelections.startOnline()
+        dev.femitems.plugin.items.LandsProtection.create(this, logger)?.let { lands ->
+            decorations.protection = lands
+            logger.info("Lands found: placeable items follow its claims.")
+        }
 
         val platform = if (isFolia()) "Folia" else "Paper"
         logger.info("Initializing FemItems ${pluginMeta.version} on $platform.")
@@ -141,6 +162,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         recipeLogFilter = null
         dropLimiterPrune?.cancel()
         dropLimiterPrune = null
+        firstKillSaver?.cancel()
+        firstKillSaver = null
+        saveFirstKills()
     }
 
     private fun enableJukebox() {
@@ -278,6 +302,40 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                                 removeSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source))
                             },
                         ),
+                    )
+                    .then(
+                        Commands.literal("select").then(
+                            Commands.argument("player", ArgumentTypes.players()).then(
+                                Commands.argument("skin", StringArgumentType.greedyString())
+                                    .suggests { _, builder ->
+                                        val typed = builder.remainingLowerCase
+                                        customItems.skins().map { it.id }.filter { it.startsWith(typed) }.forEach(builder::suggest)
+                                        builder.buildFuture()
+                                    }
+                                    .executes { context ->
+                                        selectSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source), StringArgumentType.getString(context, "skin").trim())
+                                    },
+                            ),
+                        ),
+                    )
+                    .then(
+                        Commands.literal("deselect").then(
+                            Commands.argument("player", ArgumentTypes.players())
+                                .executes { context ->
+                                    deselectSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source), null)
+                                }
+                                .then(
+                                    Commands.argument("skin", StringArgumentType.greedyString())
+                                        .suggests { _, builder ->
+                                            val typed = builder.remainingLowerCase
+                                            customItems.skins().map { it.id }.filter { it.startsWith(typed) }.forEach(builder::suggest)
+                                            builder.buildFuture()
+                                        }
+                                        .executes { context ->
+                                            deselectSkin(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source), StringArgumentType.getString(context, "skin").trim())
+                                        },
+                                ),
+                        ),
                     ),
             )
             .then(
@@ -298,7 +356,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             .build()
 
     /**
-     * `/items` (alias `/customitems`): the item browser for everyone, view only. Allowed unless `femitems.items` is
+     * `/items` (alias `/customitems`): the item browser for everyone, view only; `/items particles` hides item particles. Allowed unless `femitems.items` is
      * explicitly denied: the plugin.yml default (true) is only registered on a full start, so after a hot reload
      * (PlugMan) the permission would be unknown and only ops could use the command.
      */
@@ -314,6 +372,18 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 player.scheduler.run(this, { itemBrowser.openHome(player, staff = false) }, null)
                 Command.SINGLE_SUCCESS
             }
+            .then(
+                // `/items particles`: hide or show the particles around held and worn custom items (auras), for yourself.
+                Commands.literal("particles").executes { context ->
+                    val player = context.source.executor as? Player ?: context.source.sender as? Player
+                    if (player == null) {
+                        context.source.sender.sendMessage(Messages.playersOnly())
+                        return@executes 0
+                    }
+                    player.scheduler.run(this, { player.sendMessage(Messages.particlesToggled(auras.toggle(player))) }, null)
+                    Command.SINGLE_SUCCESS
+                },
+            )
             .build()
 
     /** `/items` is for everyone unless a permission plugin denies `femitems.items`. */
@@ -337,6 +407,38 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 } else {
                     sender.sendMessage(Messages.skinNoItem(id, target.name))
                 }
+            }, null)
+        }
+        return Command.SINGLE_SUCCESS
+    }
+
+    /** `/femitems skin select <player> <skin>`: shows on whatever matching item they wear, until deselected. */
+    private fun selectSkin(sender: CommandSender, targets: List<Player>, skin: String): Int {
+        val id = skin.lowercase(Locale.ROOT)
+        val definition = customItems.skins().firstOrNull { it.id == id }
+        if (definition == null) {
+            sender.sendMessage(Messages.skinUnknown(id))
+            return 0
+        }
+        val name = customItems.create(id)?.effectiveName() ?: Component.text(id)
+        for (target in targets) {
+            target.scheduler.run(this, { _ ->
+                when (skinSelections.select(target, id)) {
+                    dev.femitems.plugin.items.SkinSelectionService.SelectResult.SELECTED -> sender.sendMessage(Messages.skinSelected(name, target.name))
+                    dev.femitems.plugin.items.SkinSelectionService.SelectResult.LOCKED -> sender.sendMessage(Messages.skinLocked(id, target.name, definition.skinPermission))
+                    dev.femitems.plugin.items.SkinSelectionService.SelectResult.UNKNOWN_SKIN -> sender.sendMessage(Messages.skinUnknown(id))
+                }
+            }, null)
+        }
+        return Command.SINGLE_SUCCESS
+    }
+
+    /** `/femitems skin deselect <player> [skin]`: every selected skin when no skin is given. */
+    private fun deselectSkin(sender: CommandSender, targets: List<Player>, skin: String?): Int {
+        val id = skin?.lowercase(Locale.ROOT)
+        for (target in targets) {
+            target.scheduler.run(this, { _ ->
+                sender.sendMessage(if (skinSelections.deselect(target, id)) Messages.skinDeselected(target.name) else Messages.skinNoneSelected(target.name))
             }, null)
         }
         return Command.SINGLE_SUCCESS
@@ -399,6 +501,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val skipped: List<String> = emptyList(),
         val blockedLoot: Set<Material> = emptySet(),
         val effectsAffectPlayers: Boolean = false,
+        val customItemsCountForAdvancements: Boolean = false,
         /** "How to get" lines per custom item, for the item browser. */
         val sources: Map<String, List<String>> = emptyMap(),
         /** The recipes that make each custom item, for the item browser's recipe pages. */
@@ -505,7 +608,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                     definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key
                 }
             }
-            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, sources, dev.femitems.plugin.items.RecipeLayout.byResult(parsed.recipes)))
+            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, parsed.customItemsCountForAdvancements, sources, dev.femitems.plugin.items.RecipeLayout.byResult(parsed.recipes)))
         } catch (exception: ContentPackException) {
             val line = ConfigParser.findErrorLine(exception, exception.file).takeIf { it > 0 }
             val detail = ConfigParser.conciseError(exception)
@@ -528,6 +631,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         blockedLoot = content.blockedLoot
         perks.effectsAffectPlayers = content.effectsAffectPlayers
         setBonuses.effectsAffectPlayers = content.effectsAffectPlayers
+        advancementGuard.customItemsCount = content.customItemsCountForAdvancements
         itemBrowser.sources = content.sources
         itemBrowser.recipes = content.recipesByResult
         val swap = replaceRegisteredRecipes(content.recipes)
@@ -723,7 +827,11 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         }
     }
 
-    @EventHandler
+    /**
+     * LOWEST: the drops are added before other plugins look at them, so FemMobs (LOW) can hand a boss's loot to its
+     * top damage dealer before item-grabbing enchants (Telekinesis) give it all to the last hit.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
     fun onMobDeath(event: EntityDeathEvent) {
         val entity = event.entity
         val rules = mobRules
@@ -749,20 +857,26 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             event.drops.removeIf { it.type in blocked }
         }
 
+        // The player who gets the drops: FemMobs marks a boss's top damage dealer (it hands them the loot), else the killer.
+        val receiver = entity.persistentDataContainer.get(LOOT_WINNER_KEY, PersistentDataType.STRING)
+            ?.let { runCatching { java.util.UUID.fromString(it) }.getOrNull() } ?: killer?.uniqueId
         val drops = allowed.flatMap { rule ->
-            val rolled = ConfigParser.rollDrops(listOf(rule), entity.type, customNamePlain, scoreboardTags = entity.scoreboardTags)
-            // The hourly limit counts kills that actually gave this rule's drops.
-            if (rolled.isNotEmpty() && rule.maxPerHour != null && killer != null && !dropLimiter.tryTake(killer.uniqueId, rule.id, rule.maxPerHour)) {
+            val rolled = ConfigParser.rollDrops(listOf(rule), entity.type, customNamePlain, scoreboardTags = entity.scoreboardTags) { drop ->
+                receiver != null && drop.customItem != null && !firstKills.has(receiver, drop.customItem)
+            }
+            // The hourly limit counts kills that actually gave this rule's drops, for the player who gets them.
+            if (rolled.isNotEmpty() && rule.maxPerHour != null && receiver != null && !dropLimiter.tryTake(receiver, rule.id, rule.maxPerHour)) {
                 emptyList()
             } else {
                 rolled
             }
         }
         for (drop in drops) {
+            if (drop.firstKill && receiver != null && drop.customItem != null) firstKills.mark(receiver, drop.customItem)
             val template = if (drop.customItem != null) {
                 val item = customItems.create(drop.customItem) ?: continue
                 if (drop.enchants.isNotEmpty()) addEnchants(item, drop.enchants)
-                if (customItems.current.definitions[drop.customItem]?.announce == true) announceDrop(entity, item)
+                if (customItems.current.definitions[drop.customItem]?.announce == true) announceDrop(entity, item, receiver)
                 item
             } else if (drop.randomEnchantment) {
                 createRandomEnchantedBook(drop.name)
@@ -777,6 +891,10 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 event.drops.add(template.clone().apply { amount = stackSize })
             }
         }
+    }
+
+    private fun saveFirstKills() {
+        runCatching { firstKills.save() }.onFailure { logger.warning("first-kills.yml could not be saved: ${it.message}") }
     }
 
     /** blocked-loot in structure chests (and chest minecarts), filled when first opened. */
@@ -825,10 +943,13 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         data.set(playerDamageKey, PersistentDataType.DOUBLE, (data.get(playerDamageKey, PersistentDataType.DOUBLE) ?: 0.0) + dealt)
     }
 
-    /** `announce: true` items: tells the whole server who got it, and plays a sound for the killer. */
-    private fun announceDrop(entity: org.bukkit.entity.LivingEntity, item: ItemStack) {
+    /**
+     * `announce: true` items: tells the whole server who got it, and plays a sound for them. That's [receiver] (a
+     * boss's top damage dealer, who FemMobs hands the loot to), else the killer.
+     */
+    private fun announceDrop(entity: org.bukkit.entity.LivingEntity, item: ItemStack, receiver: java.util.UUID?) {
         val mob = entity.customName() ?: Component.translatable(entity.type.translationKey())
-        val killer = entity.killer
+        val killer = receiver?.let(server::getPlayer) ?: entity.killer
         // "[Name]" with the item on hover. Built here: ItemStack.displayName() is a translatable wrapper.
         val name = Component.text().append(Component.text("[")).append(item.effectiveName()).append(Component.text("]"))
             .hoverEvent(item.asHoverEvent()).build()
@@ -892,6 +1013,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
 
     companion object {
         const val ITEMS_PERMISSION = "femitems.items"
+
+        /** Set by FemMobs on a dying boss: the UUID of the player with the most damage, who gets its loot. */
+        val LOOT_WINNER_KEY = NamespacedKey("femmobs", "loot_winner")
 
         /** A permission that is on unless something sets it to false (not even registered still allows). */
         internal fun allowedUnlessDenied(isSet: Boolean, has: Boolean): Boolean = !isSet || has

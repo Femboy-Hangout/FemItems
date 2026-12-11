@@ -3,6 +3,7 @@ package dev.femitems.plugin.items
 import dev.femitems.plugin.Messages
 import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.datacomponent.item.ItemAttributeModifiers
+import io.papermc.paper.datacomponent.item.consumable.ConsumeEffect
 import io.papermc.paper.datacomponent.item.TooltipDisplay
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
@@ -95,6 +96,9 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     /** The skin applied to a player's own item (a `skin: true` item id), and the lore line it added. */
     private val skinKey = NamespacedKey(plugin, "skin")
     private val skinLineKey = NamespacedKey(plugin, "skin_line")
+
+    /** On an item wearing a player's selected skin ([SkinSelectionService]): not bound, comes off when it leaves them. */
+    private val skinAutoKey = NamespacedKey(plugin, "skin_auto")
     private val packServer = PackServer(plugin.logger)
 
     @Volatile
@@ -232,9 +236,13 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
     fun idOf(item: ItemStack?): String? =
         if (item == null || item.isEmpty) null else item.persistentDataContainer.get(itemKey, PersistentDataType.STRING)
 
-    /** A `personal: true` custom item (bound or not yet), or any item wearing a skin. */
+    /** A `personal: true` custom item (bound or not yet), or any item wearing a skin put on with `skin apply`. */
     fun isPersonal(item: ItemStack?): Boolean =
-        idOf(item)?.let { current.definitions[it]?.personal } == true || skinOf(item) != null
+        idOf(item)?.let { current.definitions[it]?.personal } == true || (skinOf(item) != null && !isAutoSkin(item))
+
+    /** Whether [item] wears a selected skin ([SkinSelectionService]), which follows the player and isn't bound. */
+    fun isAutoSkin(item: ItemStack?): Boolean =
+        item != null && !item.isEmpty && item.persistentDataContainer.has(skinAutoKey, PersistentDataType.BYTE)
 
     /** Every loaded `skin: true` item, in items.yml order. */
     fun skins(): List<CustomItemDefinition> = current.definitions.values.filter(CustomItemDefinition::skin)
@@ -270,7 +278,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
      * to [player] while it wears the skin (it can't be dropped or handed over; see [PersonalItemGuard]). Enchants,
      * durability and name stay. Replaces any skin already on it. Call on the player's thread.
      */
-    fun applySkin(item: ItemStack, skinId: String, player: Player): SkinResult {
+    fun applySkin(item: ItemStack, skinId: String, player: Player, auto: Boolean = false): SkinResult {
         val id = skinId.lowercase()
         val definition = current.definitions[id]?.takeIf(CustomItemDefinition::skin) ?: return SkinResult.UNKNOWN_SKIN
         if (!player.hasPermission(definition.skinPermission)) return SkinResult.LOCKED
@@ -284,8 +292,13 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             val data = meta.persistentDataContainer
             data.set(skinKey, PersistentDataType.STRING, id)
             data.set(skinLineKey, PersistentDataType.STRING, plain(line))
-            data.set(ownerKey, PersistentDataType.STRING, player.uniqueId.toString())
-            data.set(ownerNameKey, PersistentDataType.STRING, player.name)
+            if (auto) {
+                // A selected skin follows the player instead: the item stays free and loses the skin when it leaves them.
+                data.set(skinAutoKey, PersistentDataType.BYTE, 1)
+            } else {
+                data.set(ownerKey, PersistentDataType.STRING, player.uniqueId.toString())
+                data.set(ownerNameKey, PersistentDataType.STRING, player.name)
+            }
             meta.lore((meta.lore() ?: emptyList()) + line)
         }
         return SkinResult.APPLIED
@@ -311,8 +324,10 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             meta.lore(meta.lore()?.filterNot { line != null && plain(it) == line }?.takeIf(List<Component>::isNotEmpty))
             data.remove(skinKey)
             data.remove(skinLineKey)
+            val auto = data.has(skinAutoKey, PersistentDataType.BYTE)
+            data.remove(skinAutoKey)
             // A personal custom item stays bound to its owner; a skinned plain item is free again.
-            if (ownTemplate == null || current.definitions[idOf(item)]?.personal != true) {
+            if (!auto && (ownTemplate == null || current.definitions[idOf(item)]?.personal != true)) {
                 data.remove(ownerKey)
                 data.remove(ownerNameKey)
             }
@@ -500,6 +515,17 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             val equippable = item.getData(DataComponentTypes.EQUIPPABLE)
             if (sound != null && equippable != null) {
                 item.setData(DataComponentTypes.EQUIPPABLE, equippable.toBuilder().equipSound(sound).build())
+            }
+        }
+        // consume-effects: what eating it gives replaces the base food's own effects (an enchanted golden apple's).
+        definition.consumeEffects?.let { specs ->
+            val registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT)
+            val effects = specs.mapNotNull { spec ->
+                registry.get(spec.effect)?.let { org.bukkit.potion.PotionEffect(it, (spec.durationSeconds * 20).toInt().coerceAtLeast(1), spec.level - 1) }
+            }
+            val consumable = item.getData(DataComponentTypes.CONSUMABLE)
+            if (consumable != null) {
+                item.setData(DataComponentTypes.CONSUMABLE, consumable.toBuilder().effects(listOf(ConsumeEffect.applyStatusEffects(effects, 1f))).build())
             }
         }
         // repair-with: the anvil no longer takes the material's own repair item (AnvilRepairService does the repair).

@@ -62,6 +62,19 @@ object Abilities {
         return reached
     }
 
+    /** A blink lands at most this many blocks above where the player stands (onto a ledge, not up a wall). */
+    const val MAX_CLIMB = 3.0
+
+    /**
+     * Where to stand on top of an aimed-at block: where the look ray hit it, kept 0.3 inside the block's edges
+     * so the player's feet are on it. Returns x and z.
+     */
+    fun landingXZ(hitX: Double, hitZ: Double, blockX: Int, blockZ: Int): Pair<Double, Double> =
+        hitX.coerceIn(blockX + 0.3, blockX + 0.7) to hitZ.coerceIn(blockZ + 0.3, blockZ + 0.7)
+
+    /** Whether a blink may land [targetY] when the player's feet are at [originY]: at most [MAX_CLIMB] up. */
+    fun climbAllowed(originY: Double, targetY: Double): Boolean = targetY - originY <= MAX_CLIMB + 1e-9
+
     /** Leap: the look direction times [power], lifted so it is never below 0.4 upwards (works on flat ground). */
     fun leapVelocity(look: Vector, power: Double): Vector {
         val velocity = look.clone().normalize().multiply(power)
@@ -148,13 +161,60 @@ class AbilityService(private val plugin: org.bukkit.plugin.java.JavaPlugin, priv
             AbilityType.SHOCKWAVE -> shockwave(player, ability)
             AbilityType.VOLLEY -> volley(player, ability.count)
         }
+        if (used) {
+            val at = player.location.add(0.0, 1.0, 0.0)
+            ability.particle?.let { name ->
+                runCatching { Particle.valueOf(name) }.getOrNull()?.let { ItemParticles.spawn(it, at, ability.particleCount, 0.6, 0.8, 0.6, 0.05) }
+            }
+            ability.sound?.let { player.world.playSound(at, it, SoundCategory.PLAYERS, 1.0f, 1.0f) }
+        }
         if (used && ability.cooldownSeconds > 0) {
             state.readyAt[id] = now + (ability.cooldownSeconds * 1_000_000_000).toLong()
         }
     }
 
-    /** Dashes up to [distance] blocks the way [player] faces (horizontally); false if there was no room. */
+    /**
+     * Blinks onto the block [player] is aiming at (within [distance]), when there's room to stand on it and it is
+     * at most [Abilities.MAX_CLIMB] blocks up; otherwise dashes straight ahead. False if there was no room.
+     */
     private fun teleport(player: Player, distance: Double): Boolean {
+        aimedLanding(player, distance)?.let { return blinkTo(player, it) }
+        return dash(player, distance)
+    }
+
+    /**
+     * The spot on top of the block the look ray hits first, or null: nothing hit, the underside of a block (that
+     * would go through a ceiling), too high, or no room for the player there. The ray stops at the first solid
+     * block, so the spot is always in plain sight.
+     */
+    private fun aimedLanding(player: Player, distance: Double): Location? {
+        val origin = player.location
+        val eye = player.eyeLocation
+        val world = player.world
+        val hit = world.rayTraceBlocks(eye, eye.direction, distance, FluidCollisionMode.NEVER, true) ?: return null
+        val block = hit.hitBlock ?: return null
+        if (hit.hitBlockFace == org.bukkit.block.BlockFace.DOWN) return null
+        val top = block.boundingBox.maxY
+        if (!Abilities.climbAllowed(origin.y, top)) return null
+        val (x, z) = Abilities.landingXZ(hit.hitPosition.x, hit.hitPosition.z, block.x, block.z)
+        val target = Location(world, x, top, z, origin.yaw, origin.pitch)
+        if (target.distanceSquared(origin) < Abilities.MIN_DISTANCE * Abilities.MIN_DISTANCE) return null
+        if (!Bukkit.isOwnedByCurrentRegion(target) || !world.worldBorder.isInside(target)) return null
+        val shifted = player.boundingBox.clone().shift(target.x - origin.x, target.y - origin.y, target.z - origin.z)
+        if (world.hasCollisionsIn(shifted)) return null
+        return target
+    }
+
+    private fun blinkTo(player: Player, destination: Location): Boolean {
+        player.world.playSound(player.location, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 1.2f)
+        player.teleportAsync(destination, PlayerTeleportEvent.TeleportCause.PLUGIN).thenAccept { moved ->
+            if (moved) player.scheduler.run(plugin, { player.world.playSound(player.location, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 1.2f) }, null)
+        }
+        return true
+    }
+
+    /** Dashes up to [distance] blocks the way [player] faces (horizontally); false if there was no room. */
+    private fun dash(player: Player, distance: Double): Boolean {
         val origin = player.location
         val direction = origin.direction.setY(0)
         if (direction.lengthSquared() < 1e-6) return noRoom(player) // looking straight up or down
@@ -168,12 +228,7 @@ class AbilityService(private val plugin: org.bukkit.plugin.java.JavaPlugin, priv
             Bukkit.isOwnedByCurrentRegion(target) && border.isInside(target) && !world.hasCollisionsIn(box.clone().shift(offset))
         }
         if (reached < Abilities.MIN_DISTANCE) return noRoom(player)
-        val destination: Location = origin.clone().add(direction.multiply(reached))
-        world.playSound(origin, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 1.2f)
-        player.teleportAsync(destination, PlayerTeleportEvent.TeleportCause.PLUGIN).thenAccept { moved ->
-            if (moved) player.scheduler.run(plugin, { player.world.playSound(player.location, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 1.2f) }, null)
-        }
-        return true
+        return blinkTo(player, origin.clone().add(direction.multiply(reached)))
     }
 
     private fun noRoom(player: Player): Boolean = fail(player, NO_ROOM_MESSAGE)

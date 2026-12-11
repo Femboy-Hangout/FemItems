@@ -944,7 +944,7 @@ class CustomItemsTest {
         assertContains(error("{ type: effect, effect: flying }"), "unknown effect 'flying'")
         assertContains(error("{ type: effect, effect: speed, level: 0 }"), "ability.level must be 1 to 255")
         assertContains(error("{ type: leap, power: 9 }"), "ability.power must be 0.1 to 4")
-        assertContains(error("{ type: heal, distance: 3 }"), "ability.distance: not an option for heal (options: type, cooldown, cooldown-message, amount)")
+        assertContains(error("{ type: heal, distance: 3 }"), "ability.distance: not an option for heal (options: type, cooldown, cooldown-message, particle, particles, sound, amount)")
         assertContains(error("{ type: nuke }"), "(teleport, leap, heal, effect, fireball, lightning, aura, freeze, drain, shockwave, volley)")
     }
 
@@ -1579,16 +1579,16 @@ class CustomItemsTest {
         )
         val model = com.google.gson.JsonParser.parseString(String(files.getValue("assets/shop/models/item/magic_staff.json"), StandardCharsets.UTF_8)).asJsonObject
         val textures = model.getAsJsonObject("textures")
-        assertEquals("shop:item/models/magic_staff/staff_head", textures["0"].asString)
-        assertEquals("shop:item/models/magic_staff/staff_handle", textures["particle"].asString)
+        assertEquals("shop:block/models/magic_staff/staff_head", textures["0"].asString)
+        assertEquals("shop:block/models/magic_staff/staff_handle", textures["particle"].asString)
         assertEquals("#0", textures["1"].asString, "slot references stay")
         assertEquals("minecraft:block/stone", textures["2"].asString, "vanilla textures stay")
         assertEquals("block/oak_planks", textures["3"].asString, "vanilla paths stay")
         assertEquals(0.8, model.getAsJsonObject("display").getAsJsonObject("firstperson_righthand").getAsJsonArray("scale")[0].asDouble)
         assertEquals(1, model.getAsJsonArray("elements").size())
-        assertEquals("png:head", String(files.getValue("assets/shop/textures/item/models/magic_staff/staff_head.png"), StandardCharsets.UTF_8))
-        assertTrue("assets/shop/textures/item/models/magic_staff/staff_head.png.mcmeta" in files, "the animation file comes along")
-        assertEquals("png:handle", String(files.getValue("assets/shop/textures/item/models/magic_staff/staff_handle.png"), StandardCharsets.UTF_8))
+        assertEquals("png:head", String(files.getValue("assets/shop/textures/block/models/magic_staff/staff_head.png"), StandardCharsets.UTF_8))
+        assertTrue("assets/shop/textures/block/models/magic_staff/staff_head.png.mcmeta" in files, "the animation file comes along")
+        assertEquals("png:handle", String(files.getValue("assets/shop/textures/block/models/magic_staff/staff_handle.png"), StandardCharsets.UTF_8))
         // Nothing is generated from a flat texture for it.
         assertTrue(files.keys.none { it.startsWith("assets/shop/textures/item/magic_staff") }, files.keys.toString())
     }
@@ -1613,5 +1613,23 @@ class CustomItemsTest {
             "uses texture \"lost_texture\", but lost_texture.png is not next to the model",
         )
         assertContains(error("    blockbench: weapons/staff\n"), "did you mean model-file?")
+        assertContains(
+            error("    model-file: weapons/staff\n", model = """{"textures":{"0":"minecraft:block/stone","1":"minecraft:item/stick"},"elements":[]}"""),
+            "mixes the two atlases",
+        )
+    }
+
+    @Test
+    fun `a model's own textures share the atlas of the vanilla textures it uses`(@TempDir contents: Path) {
+        // 26.x draws an item model from one atlas only: block textures beside an item-atlas texture make it a missing model.
+        fun ownTexture(model: String): String {
+            val dir = Files.createTempDirectory(contents, "case")
+            val packs = loader(dir.also { staffPack(it, model = model) }).load()
+            val json = String(ResourcePackBuilder.entries(packs).getValue("assets/shop/models/item/magic_staff.json"), StandardCharsets.UTF_8)
+            return com.google.gson.JsonParser.parseString(json).asJsonObject.getAsJsonObject("textures")["0"].asString
+        }
+        assertEquals("shop:item/models/magic_staff/staff_head", ownTexture("""{"textures":{"0":"Staff Head"},"elements":[]}"""))
+        assertEquals("shop:item/models/magic_staff/staff_head", ownTexture("""{"textures":{"0":"Staff Head","1":"minecraft:item/stick"},"elements":[]}"""))
+        assertEquals("shop:block/models/magic_staff/staff_head", ownTexture("""{"textures":{"0":"Staff Head","p":"minecraft:block/gold_block"},"elements":[]}"""))
     }
 }

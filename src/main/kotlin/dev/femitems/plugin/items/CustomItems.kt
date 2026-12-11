@@ -103,6 +103,12 @@ data class ItemAbility(
     val healPercent: Double = 0.0,
     /** Volley: number of arrows. */
     val count: Int = 0,
+    /** Particles around the user when it is used (a particle without extra data); null = none. */
+    val particle: String? = null,
+    /** Sound played at the user when it is used; null = none. */
+    val sound: String? = null,
+    /** How many of [particle] burst out around the user. */
+    val particleCount: Int = 30,
 ) {
     companion object {
         const val DEFAULT_COOLDOWN_MESSAGE = "&cWait {seconds} seconds"
@@ -231,6 +237,17 @@ data class CustomItemDefinition(
      * (e.g. `molten_mace`); used instead of a flat [texture] (see [BlockbenchModel]). Null = none.
      */
     val modelFile: String? = null,
+    /**
+     * `consume-effects:` what eating or drinking it gives, replacing the base item's own effects (e.g. an enchanted
+     * golden apple's); null = the base item's. Only for items that can be eaten or drunk.
+     */
+    val consumeEffects: List<ConsumeEffectSpec>? = null,
+    /** `placeable: true`: right-clicking a block places its model there as a decoration (see [DecorationService]). */
+    val placeable: Boolean = false,
+    /** `aura:` faint particles around a player holding it (or wearing it, for armour); null = none. See [AuraService]. */
+    val aura: ItemAura? = null,
+    /** `held-scale: 1.25`: drawn this much bigger in the hands (first and third person); the icon stays the same. */
+    val heldScale: Double? = null,
 ) {
     val id: String get() = "$namespace:$key"
 
@@ -298,6 +315,12 @@ data class SetBonusDefinition(
 ) {
     val id: String get() = "$namespace:$key"
 }
+
+/** One `consume-effects:` entry: [effect] at [level] (1 = I) for [durationSeconds]. */
+/** Faint particles around whoever holds (or wears) the item: [count] of [particle] every [everyTicks] ticks. */
+data class ItemAura(val particle: String, val count: Int = 2, val everyTicks: Int = 20)
+
+data class ConsumeEffectSpec(val effect: NamespacedKey, val level: Int, val durationSeconds: Double)
 
 /** Worn textures: [layer1] (helmet, chestplate, boots), [layer2] (leggings) and [wings] (an elytra), as texture paths. */
 data class EquipmentDefinition(
@@ -369,6 +392,10 @@ class ContentPackLoader(
     private val particleExists: (String) -> Boolean = { true },
     private val trimPatternExists: (NamespacedKey) -> Boolean = { true },
     private val trimMaterialExists: (NamespacedKey) -> Boolean = { true },
+    /** Whether a material can be eaten or drunk (server registry; injectable for tests). */
+    private val isFood: (Material) -> Boolean = { it.isEdible },
+    /** Whether a material is a block that places itself (server registry; injectable for tests). */
+    private val isBlock: (Material) -> Boolean = { it.isBlock },
 ) {
     fun load(): List<ContentPack> {
         if (!Files.isDirectory(contentsFolder)) return emptyList()
@@ -684,9 +711,46 @@ class ContentPackLoader(
             } ?: 0,
             replaces = readReplaces(section, where, file),
             modelFile = modelFile,
+            consumeEffects = section.get("consume-effects")?.let { readConsumeEffects(section.getConfigurationSection("consume-effects"), material, "$where.consume-effects", file) },
+            placeable = flag(section, "placeable", where, file).also { placeable ->
+                if (placeable && texture == null && modelFile == null) throw ContentPackException(file, "$where: a placeable item needs a texture or model-file (what is shown where it is placed)")
+                if (placeable && isBlock(material)) throw ContentPackException(file, "$where: a placeable item needs a material that isn't a block (e.g. paper), or it would place that block too")
+            },
+            aura = readAura(section, "$where.aura", file),
+            heldScale = section.get("held-scale")?.let { raw ->
+                val scale = number(raw) ?: throw ContentPackException(file, "$where.held-scale must be a number, e.g. 1.25")
+                if (scale !in 1.0..2.0) throw ContentPackException(file, "$where.held-scale must be 1 to 2")
+                if (texture == null) throw ContentPackException(file, "$where: held-scale needs a texture (a flat icon); scale a model-file in Blockbench instead")
+                if (material in HELD_SCALE_EXCLUDED || material.name.endsWith("_SPEAR")) {
+                    throw ContentPackException(file, "$where: held-scale isn't for ${material.name.lowercase(Locale.ROOT)}s (they have their own held models)")
+                }
+                scale
+            },
             equipment = equipment,
             armorSlot = armorSlot,
         )
+    }
+
+    /** `consume-effects: { absorption: { level: 5, duration: 120 }, regeneration: { level: 2, duration: 30 } }`. */
+    private fun readConsumeEffects(section: ConfigurationSection?, material: Material, where: String, file: File): List<ConsumeEffectSpec> {
+        val example = "{ absorption: { level: 2, duration: 120 } }"
+        if (section == null) throw ContentPackException(file, "$where must be a section, e.g. $example")
+        if (!isFood(material)) throw ContentPackException(file, "$where: only food can have consume effects (${material.name.lowercase(Locale.ROOT)} can't be eaten)")
+        return section.getKeys(false).map { name ->
+            val key = minecraftKey(name) ?: throw ContentPackException(file, "$where.$name: invalid key")
+            if (!effectExists(key)) throw ContentPackException(file, "$where.$name: unknown effect")
+            val entry = section.getConfigurationSection(name) ?: throw ContentPackException(file, "$where.$name must be a section, e.g. { level: 2, duration: 30 }")
+            for (option in entry.getKeys(false)) {
+                if (option != "level" && option != "duration") throw ContentPackException(file, "$where.$name.$option: unknown option (options: level, duration)")
+            }
+            val level = (entry.get("level")?.let(::number) ?: 1.0).also {
+                if (it != Math.floor(it) || it !in 1.0..10.0) throw ContentPackException(file, "$where.$name.level must be a whole number from 1 to 10")
+            }.toInt()
+            val duration = entry.get("duration")?.let { number(it) ?: throw ContentPackException(file, "$where.$name.duration must be a number (seconds)") }
+                ?: throw ContentPackException(file, "$where.$name.duration is required (seconds)")
+            if (duration !in 0.05..3600.0) throw ContentPackException(file, "$where.$name.duration must be 0.05 to 3600 seconds")
+            ConsumeEffectSpec(key, level, duration)
+        }.also { if (it.isEmpty()) throw ContentPackException(file, "$where needs at least one effect, e.g. $example") }
     }
 
     private fun readSet(section: ConfigurationSection?, namespace: String, key: String, where: String, file: File): SetBonusDefinition {
@@ -853,7 +917,13 @@ class ContentPackLoader(
         }
         val cooldown = ranged("cooldown", 10.0, 0.0..86400.0)
         val message = section.getString("cooldown-message") ?: ItemAbility.DEFAULT_COOLDOWN_MESSAGE
-        val base = ItemAbility(type, cooldown, message)
+        val particle = section.getString("particle")?.trim()?.uppercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
+            if (!particleExists(it)) throw ContentPackException(file, "$where.particle: unknown particle '$it' (or one that needs extra data, like DUST)")
+        }
+        val sound = section.getString("sound")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
+            if (NamespacedKey.fromString(it) == null) throw ContentPackException(file, "$where.sound: invalid sound '$it'")
+        }
+        val base = ItemAbility(type, cooldown, message, particle = particle, sound = sound, particleCount = ranged("particles", 30.0, 1.0..100.0).toInt())
         fun effectKey(example: String): NamespacedKey {
             val name = section.getString("effect") ?: throw ContentPackException(file, "$where.effect is required (e.g. $example)")
             val key = minecraftKey(name) ?: throw ContentPackException(file, "$where.effect: invalid key '$name'")
@@ -973,6 +1043,30 @@ class ContentPackLoader(
         )
     }
 
+    /** `aura: { particle: end_rod, particles: 2, every: 1 }` (or just `aura: end_rod`). */
+    private fun readAura(item: ConfigurationSection, where: String, file: java.io.File): ItemAura? {
+        val raw = item.get("aura") ?: return null
+        val section = item.getConfigurationSection("aura")
+        val particleName = (if (section != null) section.getString("particle") else raw.toString())?.trim()?.uppercase(Locale.ROOT)
+            ?.takeIf(String::isNotEmpty) ?: throw ContentPackException(file, "$where.particle is required (e.g. aura: { particle: end_rod })")
+        if (!particleExists(particleName)) throw ContentPackException(file, "$where: unknown particle '$particleName' (or one that needs extra data, like DUST)")
+        if (section == null) return ItemAura(particleName)
+        for (option in section.getKeys(false)) {
+            if (option !in AURA_OPTIONS) throw ContentPackException(file, "$where.$option: unknown option (options: ${AURA_OPTIONS.joinToString(", ")})")
+        }
+        fun ranged(path: String, default: Double, range: ClosedFloatingPointRange<Double>): Double {
+            val value = section.get(path) ?: return default
+            val number = number(value) ?: throw ContentPackException(file, "$where.$path must be a number")
+            if (number !in range) throw ContentPackException(file, "$where.$path must be ${fmt(range.start)} to ${fmt(range.endInclusive)}")
+            return number
+        }
+        return ItemAura(
+            particle = particleName,
+            count = ranged("particles", 2.0, 1.0..10.0).toInt(),
+            everyTicks = Math.round(ranged("every", 1.0, 0.5..10.0) * 20).toInt(),
+        )
+    }
+
     private fun validate(pack: ContentPack) {
         val file = pack.folder.resolve("items.yml").toFile()
         val equipmentIds = pack.equipment.map(EquipmentDefinition::id).toSet()
@@ -985,6 +1079,14 @@ class ContentPackLoader(
                 val missing = ResourcePackBuilder.bowFrames(item.texture).filterNot { Files.isRegularFile(pack.texturePath(it)) }
                 if (missing.size in 1..2) {
                     throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: bow draw frames need all three textures; missing ${missing.joinToString { "textures/$it.png" }}")
+                }
+            }
+            if (item.texture != null && item.material == Material.CROSSBOW) {
+                // Loading frames plus the loaded (arrow / firework) looks: all five or none.
+                val frames = ResourcePackBuilder.crossbowFrames(item.texture)
+                val missing = frames.filterNot { Files.isRegularFile(pack.texturePath(it)) }
+                if (missing.isNotEmpty() && missing.size < frames.size) {
+                    throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: crossbow frames need all five textures; missing ${missing.joinToString { "textures/$it.png" }}")
                 }
             }
             if (item.modelFile != null) {
@@ -1048,6 +1150,8 @@ class ContentPackLoader(
     }
 
     companion object {
+        /** Items with their own held models in the pack (bow and crossbow frames, shield, fishing rod). */
+        private val HELD_SCALE_EXCLUDED = setOf(Material.BOW, Material.CROSSBOW, Material.SHIELD, Material.FISHING_ROD)
         const val HANDHELD = "minecraft:item/handheld"
         const val GENERATED = "minecraft:item/generated"
         private val NAMESPACE = Regex("[a-z0-9_.-]+")
@@ -1058,16 +1162,19 @@ class ContentPackLoader(
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
             "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "announce", "hide-attributes", "repair-with",
-            "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file",
+            "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file", "consume-effects", "placeable", "aura",
+            "held-scale",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")
-        private val ABILITY_OPTIONS = listOf("type", "cooldown", "cooldown-message")
+        private val ABILITY_OPTIONS = listOf("type", "cooldown", "cooldown-message", "particle", "particles", "sound")
+        private val AURA_OPTIONS = listOf("particle", "particles", "every")
         private val CATEGORY_OPTIONS = listOf("icon", "color", "pane", "description")
         private val CATEGORY_COLOR = Regex("#[0-9a-fA-F]{6}")
         private val ON_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "heal",
             "proc-particle", "proc-particles", "proc-sound", "lightning")
         private val OPTION_HINTS = mapOf(
+            "trail" to "aura", "particles" to "aura", "held-particle" to "aura", "ambient" to "aura",
             "damage" to "attack-damage", "attack_damage" to "attack-damage", "attack-dmg" to "attack-damage",
             "speed" to "attack-speed", "attack_speed" to "attack-speed",
             "armour" to "armor", "toughness" to "armor-toughness", "armor_toughness" to "armor-toughness",
@@ -1083,6 +1190,8 @@ class ContentPackLoader(
             "hide_attributes" to "hide-attributes", "hide-stats" to "hide-attributes", "hide-tooltip" to "hide-attributes",
             "model_file" to "model-file", "modelfile" to "model-file", "blockbench" to "model-file", "bbmodel" to "model-file",
             "3d-model" to "model-file", "model-json" to "model-file",
+            "consume-effect" to "consume-effects", "consume_effects" to "consume-effects", "food-effects" to "consume-effects", "eat-effects" to "consume-effects",
+            "decoration" to "placeable", "trophy" to "placeable", "place" to "placeable",
         )
         private val ATTRIBUTE_OPTIONS = setOf("amount", "operation", "slot")
         private val EQUIPMENT_OPTIONS = listOf("layer-1", "layer-2", "wings", "sound", "caption")

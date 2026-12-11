@@ -32,6 +32,7 @@ All commands require `femitems.reload` (operators by default). `/femi` is an ali
 | `/femitems items` | Lists all custom item IDs. |
 | `/femitems gui` | Opens a GUI of all custom items by category. With `femitems.give`, click an item to take one (shift-click for a stack). |
 | `/items` (or `/customitems`) | For every player (allowed unless `femitems.items` is set to false, so it also works right after a PlugMan reload): the same menus, view only and without item ids. Each item lists how to get it, from config.yml: "Crafting table", "Smithing table: Netherite Sword + Platinum Ingot", "Furnace: smelt Stone Platinum Ore" or "Dropped by Molten Warden (12%)". Staff see these lines in `/femitems gui` too. |
+| `/items particles` | For every player: hides custom item particles (auras, on-hit and ability particles) for them, or shows them again. Remembered across relogs. |
 | `/femitems stats` | Shows the sizes of FemItems' internal per-player stores (playbacks, bossbars, volumes, shuffle, listeners) plus custom item and recipe counts; useful to confirm nothing grows over time. |
 | `/femitems pack` | Shows the custom item resource pack status and re-checks the uploaded copy (after uploading a new version). |
 | `/femitems give <player> <namespace:item> [amount]` | Gives a custom item. Requires `femitems.give` (operators by default). |
@@ -137,7 +138,7 @@ Other item options: `unbreakable: true`, `max-stack-size: 1-99` (not with durabi
 
 **Items people already have stay up to date.** After you change an item in `items.yml`, copies players already own get the new stats, name, lore and ability on join, after `/femitems reload`, when held, picked up, or when they close a chest. That includes worn armour, the off hand, the ender chest, and shulker boxes and bundles in them. Copies stored in a chest, barrel, shulker box, minecart or other container update when it's opened. Nobody has to swap or re-craft anything. Each copy keeps its own enchantments, wear, anvil cost, armour trim, anvil rename, and other plugins' data.
 
-**Soulbound and announcements.** `soulbound: true` keeps the item on death instead of dropping it. `announce: true` tells the whole server when a mob drops it (text: `rare-drop` in `messages.yml`; hover the item name to see it), and plays a toast sound for the killer.
+**Soulbound and announcements.** `soulbound: true` keeps the item on death instead of dropping it. `announce: true` tells the whole server when a mob drops it (text: `rare-drop` in `messages.yml`; hover the item name to see it), and plays a toast sound for the player who gets it. That's the killer, or for a FemMobs boss the top damage dealer that FemMobs hands the loot to (not whoever landed the last hit); `max-per-hour` counts for that player too.
 
 **Personal items (cosmetics).** `personal: true` binds an item to the first player who gets it (from `/femitems give`, the item menu, a pickup, crafting or a drop), and adds a `Personal: <name>` line (`personal-lore` in `messages.yml`). After that it stays theirs: they can't drop it, put it in chests, shulker boxes, hoppers, furnaces, trades, horse or minecart inventories, bundles, item frames, allays, armour stands, decorated pots or shelves, and they keep it on death. Nobody else (and no mob) can pick it up. Their own ender chest, crafting, anvil, smithing, grindstone and enchanting tables still work. Creative mode is not limited. Good for skins you give to one player, like a custom elytra:
 
@@ -169,11 +170,34 @@ items:
     model-file: staffs/molten_staff    # contents/<namespace>/models/staffs/molten_staff.json
 ```
 
-FemItems puts the model in the resource pack as that item's model and copies its textures next to it. It doesn't matter where Blockbench thought the PNGs were saved: each texture is looked up by name next to the model, in `models/` and in `textures/`, and the model is pointed at the copy. Animated textures bring their `.png.mcmeta` along. Everything else in the export is kept, including the display settings for how it's held, shown in the inventory and worn on the head. Vanilla textures (`block/stone`, `minecraft:block/stone`) can be used too. `model-file` replaces `texture` and `model` (use one or the other). A missing model, a texture it can't find, or a `.bbmodel` project instead of an export is reported on load.
+FemItems puts the model in the resource pack as that item's model and copies its textures next to it. It doesn't matter where Blockbench thought the PNGs were saved: each texture is looked up by name next to the model, in `models/` and in `textures/`, and the model is pointed at the copy. Animated textures bring their `.png.mcmeta` along. Everything else in the export is kept, including the display settings for how it's held, shown in the inventory and worn on the head. Vanilla textures (`block/stone`, `minecraft:block/stone`) can be used too, but block and item textures can't be mixed in one model (Minecraft draws such a model as a missing texture); a model that uses block textures gets its own textures copied to the block atlas automatically. `model-file` replaces `texture` and `model` (use one or the other). A missing model, a texture it can't find, or a `.bbmodel` project instead of an export is reported on load.
 
 Worn armour can't be 3D: Minecraft only draws flat armour layers on the body. A hat or mask can be, though: an item that isn't armour (like `STICK` or `PAPER`) with `slot: head` is drawn on the head using the model's `head` display settings.
 
 **Bows and shields.** A textured `BOW` keeps its draw animation when its three draw frames sit next to the texture: for `texture: item/soulpiercer`, add `item/soulpiercer_pulling_0.png`, `_pulling_1.png` and `_pulling_2.png` (vanilla's frames, from slightly to fully drawn). Without them the bow keeps one icon; only some of them is a load error. A textured `SHIELD` takes a 64x64 sheet in vanilla's shield layout (copy `assets/minecraft/textures/entity/shield/base.png` from the game jar and paint over it): the front is the 12x22 area at the top left, the back next to it, the handle to the right. FemItems builds the shield as a 3D model with vanilla's held and blocking poses.
+
+**Bigger in the hand (`held-scale:`).** `held-scale: 1.25` draws a flat-textured item that much bigger when held (first and third person, 1 to 2), for a greatsword or a big hammer; the grip stays in the hand and its icon in menus, frames and on the ground keeps the normal size. Not for bows, crossbows, shields, fishing rods or spears (they have their own held models); for a `model-file:` model, set its size in Blockbench.
+
+**Crossbows, spears and fishing rods.** A textured `CROSSBOW` keeps vanilla's loading and loaded looks when five frames sit next to its texture: `_pulling_0`, `_pulling_1`, `_pulling_2` (loading), `_arrow` and `_firework` (loaded); only some of them is a load error. A spear (`IRON_SPEAR` and so on) with a `<texture>_in_hand.png` (vanilla's 32x32 long held texture) shows that when held and the flat icon in menus, on the ground and in frames. A `FISHING_ROD` with a `<texture>_cast.png` shows it while the line is out.
+
+**Food effects (`consume-effects:`).** For an item you can eat or drink, this replaces what eating it gives (an enchanted golden apple's own effects are gone): each effect with `level` (1-10, default 1) and `duration` in seconds.
+
+```yaml
+  radiant_apple:
+    material: ENCHANTED_GOLDEN_APPLE
+    texture: item/radiant_apple
+    consume-effects:
+      absorption: { level: 5, duration: 120 }
+      regeneration: { level: 2, duration: 30 }
+```
+
+**Placeable decorations (`placeable: true`).** Right-clicking the top of a block places the item's model there (a `model-file:` model fills the block space like a block model, facing the player); hitting it picks it back up, like breaking a block. The material must not be a block (use `PAPER`). With [Lands](https://www.spigotmc.org/resources/53313/) installed, placing needs the land's block-place permission and picking up needs block-break; in the wilderness anyone can. At most 24 per chunk. Placed ones are saved with the world. Used for the boss trophies.
+
+**Auras (`aura:`).** Faint particles around a player while they hold the item (in either hand), or wear it for armour, so crafted gear stands out in use and not just by its texture: `particle` (any particle without extra data), `particles` (1-10, default 2) and `every` (seconds, 0.5-10, default 1), or just `aura: end_rod`. A full set with the same aura on each piece shows it once. Invisible players and spectators show nothing. Players who find item particles distracting can hide them for themselves with `/items particles` (run it again to show them): that hides auras, `on-hit` particles and ability particles, and is remembered.
+
+```yaml
+    aura: { particle: wax_off, particles: 2 }
+```
 
 **Skins for other plugins (cosmetics).** An item with `skin: true` is a skin, not an item to hand out: its look (`texture:` or `model-file:`, and `equipment:` for the worn look) goes onto a player's own item of the same material, keeping its enchantments, durability and name. An elytra skin is a `material: ELYTRA` item with an `equipment:` that has `wings:`. Skins never show in `/items`.
 
@@ -183,6 +207,12 @@ Worn armour can't be 3D: Minecraft only draws flat armour layers on the body. A 
 **Who may wear a skin** is a permission, so a cosmetics plugin, a shop or LuckPerms decides: `femitems.skins.<namespace>.<key>` (for `custom:heart_wings`: `femitems.skins.custom.heart_wings`), or the skin's own node with `permission: cosmetics.elytra.hearts`. Ops have every skin. FemItems registers each node with the server (so permission plugins list them), refuses to apply a skin without it (`skin-locked` in `messages.yml`), and takes a skin off when the player joins without its permission any more. The API has `skinPermission(id)`, `canUse(player, id)` and `usableSkinIds(player)` for a cosmetics menu.
 
 While an item wears a skin it is bound to that player like a `personal: true` item (it can't be dropped, stored or handed over) and shows `Skin: <name>` (`skin-lore` in `messages.yml`). If they die with it, the skin comes off and the item drops as usual. Removing a skin from items.yml takes it off players' items when they next join.
+
+**Selected skins (what a cosmetics menu usually wants).** Instead of putting a skin on one item, a player can *select* it: it then shows on whatever matching item they wear (an elytra skin on any elytra in the chest slot; skins for other items on the item in hand) until it is deselected. Swapping elytras, dying or getting a new one doesn't matter. The choice is saved on the player, so it stays across relogs and restarts.
+
+- `/femitems skin select <player> <skin>` and `/femitems skin deselect <player> [skin]` (all selected skins when no skin is given), or from code `selectSkin(player, id)`, `deselectSkin(player, id)` and `selectedSkins(player)`. On Folia call `selectSkin`/`deselectSkin` on the player's own scheduler. Selecting a skin replaces their selected skin for the same item type.
+- The item itself stays free: the skin is only on it while it sits in that slot, and comes off as soon as it is moved, dropped, stored, put on an armour stand or item frame, or the player dies or leaves. So nobody else ends up with a skinned item and spare elytras aren't bound.
+- The same permission applies. If it is taken away the skin stops showing, and it comes back if the permission is given again (the selection is kept).
 
 **Vanilla look, trims, dye and glow.** Leave out `texture:` and the item keeps its material's vanilla icon and model (nothing is added to the resource pack). Armour can then show a fixed trim, `trim: { pattern: tide, material: lapis }`, on the icon and when worn. The trim can't be changed at a smithing table. Leather armour can be dyed with `color: "#7a1212"`, and `glow: true` gives the enchantment shimmer without an enchantment.
 
@@ -234,7 +264,7 @@ A set can also give these (any mix; the boss armour sets use them):
 
 The `/femitems gui` set row describes all of these in plain words. Players with a weapon bonus or freezing immunity are counted as `set_extras` in `/femitems stats`.
 
-**On-hit effects.** `on-hit:` adds a light touch to every fully charged melee hit (spam-clicking adds nothing): `particle` (any particle without extra data), `particles` (count), `sound`, and with `chance` (percent) a small extra: `effect` on the target (`level` max 5, `duration` max 10 s), `fire` seconds, or `heal` for the attacker (max 4). The limits keep it a style touch rather than a big boost. So players can see when the extra lands, it can also have its own look, shown only then: `proc-particle`, `proc-particles` (count, default 20), `proc-sound`, and `lightning: true` (a harmless flash on the target). Against a player with `item-effects.affect-players` off, nothing lands, so only the normal particle and sound show.
+**On-hit effects.** `on-hit:` adds a light touch to every fully charged melee hit (spam-clicking adds nothing), and on a bow or crossbow to every arrow or bolt it shoots (bows: fully drawn only): `particle` (any particle without extra data), `particles` (count), `sound`, and with `chance` (percent) a small extra: `effect` on the target (`level` max 5, `duration` max 10 s), `fire` seconds, or `heal` for the attacker (max 4). The limits keep it a style touch rather than a big boost. So players can see when the extra lands, it can also have its own look, shown only then: `proc-particle`, `proc-particles` (count, default 20), `proc-sound`, and `lightning: true` (a harmless flash on the target). Against a player with `item-effects.affect-players` off, nothing lands, so only the normal particle and sound show.
 
 ```yaml
     on-hit: { particle: electric_spark, sound: item.trident.hit, chance: 20, effect: weakness, duration: 2,
@@ -271,7 +301,7 @@ Players don't see empty tabs; staff still see the Weapons and Tools entries. An 
 
 | `type` | What it does | Options (default) |
 |---|---|---|
-| `teleport` | Dash forward horizontally. The whole path is checked, so it stops in front of walls and never passes through blocks. | `distance` (5, max 32) |
+| `teleport` | Blink to where you look: onto the top of the block you aim at within `distance`, if there's room to stand and it's at most 3 blocks up (onto a ledge, not up a wall). The look ray stops at the first block and a block's underside never counts, so it can't go through walls or ceilings. Aiming at open air, or at a wall too tall to stand on, dashes straight ahead instead; the whole path is checked, so that stops in front of walls. | `distance` (5, max 32) |
 | `leap` | Launch forward and up the way you look. | `power` (1.5, 0.1–4) |
 | `heal` | Restore health instantly. | `amount` (6; 2 = one heart) |
 | `effect` | Give yourself a potion effect. | `effect` (required, e.g. `speed`), `level` (1), `duration` (10 s) |
@@ -282,6 +312,8 @@ Players don't see empty tabs; staff still see the Weapons and Tools entries. An 
 | `drain` | Damage nearby mobs and heal yourself for a share of it. | `damage` (4), `heal-percent` (50), `radius` (5) |
 | `shockwave` | Knock nearby mobs away. | `power` (1.2), `damage` (0), `radius` (5) |
 | `volley` | Shoot a fan of arrows that can't be picked up. | `count` (5, max 15) |
+
+Every ability can also have `particle` (shown around the user), `particles` (how many, 1-100, default 30) and `sound` (played at the user) when it's used, e.g. `particle: crit, particles: 60, sound: entity.ravager.roar`.
 
 Area abilities (`aura`, `freeze`, `drain`, `shockwave`) never affect the user or their own pets. They only affect other players with `players: true` and only where PvP is on. With nothing in range they report it and start no cooldown.
 
@@ -330,6 +362,8 @@ recipes:
     result:
       item: custom:reinforced_platinum_chestplate
 ```
+
+**First-kill drops.** A custom-item drop can have `first-kill-chance` (0 to 1): the chance the first time a player gets that item from these mobs; after that `chance` applies. The boss trophies use `chance: 0.10, first-kill-chance: 1.0`: sure on a player's first kill of each boss, then 10%. With FemMobs, the player is the one who gets the boss's loot (most damage), else the killer. Who already got one is saved in `first-kills.yml`.
 
 The base can be a custom item too (`base: custom:platinum_chestplate`), for upgrade chains like netherite → Platinum → Reinforced Platinum. Any copy of that item fits, enchanted, worn or renamed. Two recipes with the same base material need different additions, or the first one found wins.
 
@@ -446,6 +480,8 @@ blocked-loot: [MUSIC_DISC_PIGSTEP, MUSIC_DISC_WARD, MUSIC_DISC_STAL, MUSIC_DISC_
 item-effects:
   affect-players: false
 ```
+
+**Vanilla advancements.** Advancements for getting an item only check the item type, so a custom set made from iron armour would give "Suit Up", boss armour made from netherite "Cover Me in Debris", a custom elytra "Sky's the Limit", and so on. With `custom-items-count-for-advancements: false` (the default) custom items don't count toward these; a real vanilla item still does. Set it to `true` for the vanilla behaviour. Players who already got one from a custom item keep it (`/advancement revoke` takes it back).
 
 Drops can also carry fixed enchantments with `enchants`, in the same format recipe results use. Levels above the vanilla maximum are allowed. On an `ENCHANTED_BOOK` they're stored in the book, and on a custom `item` they're added to its own enchantments:
 

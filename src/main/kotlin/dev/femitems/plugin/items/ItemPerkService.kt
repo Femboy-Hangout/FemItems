@@ -13,6 +13,11 @@ import org.bukkit.event.Listener
 import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityPickupItemEvent
+import org.bukkit.event.entity.EntityShootBowEvent
+import org.bukkit.Material
+import org.bukkit.NamespacedKey
+import org.bukkit.entity.Projectile
+import org.bukkit.persistence.PersistentDataType
 import org.bukkit.event.entity.PlayerDeathEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.player.PlayerItemHeldEvent
@@ -33,7 +38,8 @@ import java.util.concurrent.ThreadLocalRandom
  * - **Soulbound** (`soulbound: true`): kept on death instead of dropped; `personal: true` items too.
  * - **Personal binding:** unbound `personal: true` items are bound to whoever holds them on join, when held and when
  *   an inventory is closed (pickups and gives bind right away; the rest is [PersonalItemGuard]).
- * - **On-hit** (`on-hit:`): a light particle/sound touch, with an occasional small extra, on fully charged hits.
+ * - **On-hit** (`on-hit:`): a light particle/sound touch, with an occasional small extra, on fully charged hits,
+ *   and on arrows and bolts shot from a custom bow or crossbow (fully drawn bows only).
  *
  * Threading: every handler runs on the thread that owns the player (or the hit entity, which a melee attacker is
  * next to); [refreshOnline] hops onto each player's own scheduler.
@@ -133,19 +139,47 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
     @Volatile
     var effectsAffectPlayers: Boolean = false
 
+    /** Marks arrows and bolts from a custom bow or crossbow with an `on-hit`, so their hits carry it. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onShoot(event: EntityShootBowEvent) {
+        if (event.entity !is Player) return
+        val bow = event.bow ?: return
+        val id = items.idOf(bow) ?: return
+        if (items.current.definitions[id]?.onHit == null) return
+        // A bow only counts fully drawn, like a melee swing only counts fully charged.
+        if (bow.type == Material.BOW && event.force < FULL_DRAW) return
+        event.projectile.persistentDataContainer.set(shotKey, PersistentDataType.STRING, id)
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onHit(event: EntityDamageByEntityEvent) {
-        if (event.cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return // not sweeps, thorns, projectiles
-        val player = event.damager as? Player ?: return
         val target = event.entity as? LivingEntity ?: return
+        if (event.cause == EntityDamageEvent.DamageCause.PROJECTILE) {
+            val projectile = event.damager as? Projectile ?: return
+            val id = projectile.persistentDataContainer.get(shotKey, PersistentDataType.STRING) ?: return
+            val shooter = projectile.shooter as? Player ?: return
+            val effect = items.current.definitions[id]?.onHit ?: return
+            apply(shooter, target, effect, shot = true)
+            return
+        }
+        if (event.cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return // not sweeps, thorns
+        val player = event.damager as? Player ?: return
         val id = items.idOf(player.inventory.itemInMainHand) ?: return
         val effect = items.current.definitions[id]?.onHit ?: return
         // Only full swings, so spam-clicking adds nothing.
         if (fullSwings.remove(player.uniqueId) != true) return
+        apply(player, target, effect, shot = false)
+    }
+
+    /**
+     * The effect lands on [target]; runs on the target's thread. A [shot] player may be in another region (Folia),
+     * so their heal is handed to their own scheduler.
+     */
+    private fun apply(player: Player, target: LivingEntity, effect: OnHitEffect, shot: Boolean) {
         val at = target.location.add(0.0, target.height * 0.6, 0.0)
         effect.particle?.let { name ->
             runCatching { Particle.valueOf(name) }.getOrNull()?.let {
-                target.world.spawnParticle(it, at, effect.particleCount, 0.3, 0.35, 0.3, 0.02)
+                ItemParticles.spawn(it, at, effect.particleCount, 0.3, 0.35, 0.3, 0.02)
             }
         }
         effect.sound?.let { target.world.playSound(at, it, SoundCategory.PLAYERS, 0.6f, 1.2f) }
@@ -157,24 +191,32 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
             target.addPotionEffect(PotionEffect(type, (effect.durationSeconds * 20).toInt().coerceAtLeast(1), effect.level - 1))
         }
         if (affectsTarget && effect.fireSeconds > 0) target.fireTicks = maxOf(target.fireTicks, (effect.fireSeconds * 20).toInt())
-        val healed = effect.heal > 0 && !player.isDead
+        val healed = effect.heal > 0
         if (healed) {
-            val max = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
-            player.health = (player.health + effect.heal).coerceAtMost(max)
+            val heal = {
+                if (!player.isDead) {
+                    val max = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
+                    player.health = (player.health + effect.heal).coerceAtMost(max)
+                }
+            }
+            if (shot) player.scheduler.run(plugin, { heal() }, null) else heal()
         }
         // The "it landed" burst: only when something actually happened (a protected player target shows nothing extra).
         if (!affectsTarget && !healed) return
         effect.procParticle?.let { name ->
             runCatching { Particle.valueOf(name) }.getOrNull()?.let {
-                target.world.spawnParticle(it, at, effect.procParticleCount, 0.4, 0.5, 0.4, 0.05)
+                ItemParticles.spawn(it, at, effect.procParticleCount, 0.4, 0.5, 0.4, 0.05)
             }
         }
         effect.procSound?.let { target.world.playSound(at, it, SoundCategory.PLAYERS, 0.9f, 1.0f) }
         if (effect.lightning) target.world.strikeLightningEffect(target.location)
     }
 
+    private val shotKey = NamespacedKey(plugin, "shot_by")
+
     private companion object {
         const val FULL_SWING = 0.9f
+        const val FULL_DRAW = 0.9f
     }
 }
 

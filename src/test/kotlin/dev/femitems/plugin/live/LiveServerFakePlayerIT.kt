@@ -84,8 +84,8 @@ class LiveServerFakePlayerIT {
                 "[$platform] Expected startup banner for $pluginVersion on $expectedPlatformLabel",
             )
             assertTrue(
-                startupLog.contains("Loaded 28 mob rules and 0 recipes."),
-                "[$platform] Expected the default 28 mob rules (its recipes all need the custom: pack) on startup",
+                startupLog.contains("Loaded 30 mob rules and 0 recipes."),
+                "[$platform] Expected the default 30 mob rules (its recipes all need the custom: pack) on startup",
             )
             assertTrue(
                 startupLog.contains("Jukebox ready: loaded 4 song(s)."),
@@ -125,7 +125,7 @@ class LiveServerFakePlayerIT {
                         "[FemItems] v$pluginVersion on $expectedPlatformLabel",
                         sinceIndex = opChatBeforeInfo,
                     )
-                    opPlayer.awaitChatContaining("28 mob rules · 0 recipes · debug off", sinceIndex = opChatBeforeInfo)
+                    opPlayer.awaitChatContaining("30 mob rules · 0 recipes · debug off", sinceIndex = opChatBeforeInfo)
 
                     // Only the plain commands exist: /femi still works, the femitems: namespaced copies are gone.
                     val opChatBeforeAlias = opPlayer.chatCount()
@@ -205,7 +205,7 @@ class LiveServerFakePlayerIT {
                         sinceIndex = opChatBeforeReload,
                     )
                     server.awaitLog(Regex("""Loaded 1 mob rules and 3 recipes\."""), fromOffset = logBeforeReload)
-                    // That config has no resource-pack section, blocked-loot list or item-effects section: the console names each once.
+                    // That config has no resource-pack section, blocked-loot list, item-effects section or advancements setting: the console names each once.
                     // The default mobs and recipes it left out are the server's own lists and are never reported.
                     val reloadLog = server.readLog().substring(logBeforeReload)
                     assertTrue(
@@ -221,8 +221,12 @@ class LiveServerFakePlayerIT {
                         "[$platform] Expected the missing item-effects section to be reported on reload:\n$reloadLog",
                     )
                     assertTrue(
-                        reloadLog.contains("[config.yml] 3 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
-                        "[$platform] Expected exactly three missing settings (own lists skipped):\n$reloadLog",
+                        reloadLog.contains("[config.yml] 'custom-items-count-for-advancements' is missing"),
+                        "[$platform] Expected the missing custom-items-count-for-advancements setting to be reported on reload:\n$reloadLog",
+                    )
+                    assertTrue(
+                        reloadLog.contains("[config.yml] 4 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
+                        "[$platform] Expected exactly four missing settings (own lists skipped):\n$reloadLog",
                     )
 
                     // Every recipe-manager change makes the server re-send advancements, tags and the full recipe
@@ -1198,6 +1202,57 @@ class LiveServerFakePlayerIT {
         op.awaitSlotUpdate("the plain elytra again", sinceIndex = slotsBeforeRemove) { update ->
             update.item != null && !update.item.dataComponentsPatch?.toString().orEmpty().contains("livepersonal:")
         }
+
+        // C2k. A selected skin (2.42.0) shows on whatever elytra is worn until deselected. FakeOp puts elytras on
+        //      by right-clicking them, like a player. A spare elytra, or one taken off again, stays plain.
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(700)
+        fun awaitCheck(command: String, expected: Boolean, what: String) {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (conditional(op, command) != expected) {
+                if (System.currentTimeMillis() > deadline) throw AssertionError("[$platform] $what")
+                Thread.sleep(250)
+            }
+        }
+        val skinnedChest = """execute if items entity @s armor.chest minecraft:elytra[minecraft:item_model="livepersonal:star_skin"]"""
+        op.selectHotbarSlot(0)
+        server.sendConsoleCommand("give FakeOp minecraft:elytra")
+        holdItem(op, "minecraft:elytra")
+        op.useHeldItem()
+        awaitCheck("execute if items entity @s armor.chest minecraft:elytra", true, "Right-clicking the elytra didn't put it on")
+        server.sendConsoleCommand("""give FakeOp minecraft:elytra[minecraft:custom_name="Fresh"]""")
+        awaitCheck("""execute if items entity @s weapon.mainhand minecraft:elytra[minecraft:custom_name="Fresh"]""", true, "The spare elytra never arrived")
+        val lockedMark = op.chatCount()
+        op.sendCommand("femitems skin select FakeGuest livepersonal:star_skin")
+        op.awaitChatContaining("FakeGuest doesn't have the livepersonal:star_skin skin", sinceIndex = lockedMark)
+        val selectMark = op.chatCount()
+        op.sendCommand("femitems skin select FakeOp livepersonal:star_skin")
+        op.awaitChatContaining("FakeOp now wears the Star Skin skin on any matching item.", sinceIndex = selectMark)
+        awaitCheck(skinnedChest, true, "The selected skin never showed on the worn elytra")
+        assertFalse(
+            conditional(op, """execute if items entity @s weapon.mainhand minecraft:elytra[minecraft:item_model="livepersonal:star_skin"]"""),
+            "[$platform] The spare elytra in the hand got the selected skin",
+        )
+        // Right-clicking the spare swaps it on: it gets the skin and the one taken off comes back plain.
+        op.useHeldItem()
+        awaitCheck(
+            """execute if items entity @s armor.chest minecraft:elytra[minecraft:custom_name="Fresh",minecraft:item_model="livepersonal:star_skin"]""",
+            true, "The selected skin didn't follow to the newly worn elytra",
+        )
+        awaitCheck(
+            """execute if items entity @s weapon.mainhand minecraft:elytra[minecraft:item_model="livepersonal:star_skin"]""",
+            false, "The elytra taken off kept the selected skin",
+        )
+        // It isn't bound either: FakeOp can drop it (no "personal" refusal).
+        val dropMark = op.chatCount()
+        op.dropHeldStack()
+        Thread.sleep(800)
+        op.assertNoChatContaining("This item is personal", sinceIndex = dropMark)
+        server.sendConsoleCommand("kill @e[type=minecraft:item]") // so FakeOp doesn't pick it back up later
+        val deselectMark = op.chatCount()
+        op.sendCommand("femitems skin deselect FakeOp")
+        op.awaitChatContaining("Took off FakeOp's selected skin.", sinceIndex = deselectMark)
+        awaitCheck(skinnedChest.replace("armor.chest minecraft:elytra[", "armor.chest *["), false, "Deselecting didn't take the skin off")
         server.sendConsoleCommand("clear FakeOp")
         personalPack.toFile().deleteRecursively()
         val opChatAfterGear = op.chatCount()
@@ -1502,13 +1557,23 @@ class LiveServerFakePlayerIT {
         assertTrue(Regex("""Wait [12] seconds?$""").containsMatchIn(wait), "[$platform] Unexpected cooldown message: $wait")
         Thread.sleep(500)
         assertEquals(teleportsBefore, op.teleportCount(), "[$platform] The ability teleported during its cooldown")
-        op.sendCommand("fill 0 -60 8 1 -59 8 minecraft:stone") // a wall 2.5 blocks ahead
+        op.sendCommand("fill 0 -60 8 1 -57 8 minecraft:stone") // a wall 2.5 blocks ahead, too tall to blink on top of
         Thread.sleep(2500) // cooldown over
         teleportsBefore = op.teleportCount()
         op.useHeldItem()
         val stopped = op.awaitTeleport("a dash stopped by the wall", sinceIndex = teleportsBefore) { (_, _, z) -> z > 5.6 }
         assertEquals(7.5, stopped[2], 0.01, "[$platform] The dash did not stop right in front of the wall (wall starts at z=8)")
+        assertEquals(-60.0, stopped[1], 0.01, "[$platform] The dash went up a wall too tall to stand on")
+        // Blink where you look (2.44.0): the wall cut down to a 2-block ledge; aiming at it lands on top.
+        op.sendCommand("fill 0 -58 8 1 -57 8 minecraft:air")
+        Thread.sleep(2500) // cooldown over
+        teleportsBefore = op.teleportCount()
+        op.useHeldItem()
+        val climbed = op.awaitTeleport("a blink onto the 2-block ledge", sinceIndex = teleportsBefore) { (_, y, _) -> y > -58.5 }
+        assertEquals(-58.0, climbed[1], 0.01, "[$platform] The blink didn't land on top of the ledge")
+        assertEquals(8.3, climbed[2], 0.01, "[$platform] The blink didn't land just inside the ledge's edge")
         op.sendCommand("fill 0 -60 8 1 -59 8 minecraft:air")
+        op.sendCommand("tp @s 0.5 -60 7.5 0 0") // where the next steps expect FakeOp
 
         // C11. The other abilities, each swapped onto the sword with a reload (the held stack picks it up).
         fun swordAbility(ability: String) {
@@ -1732,6 +1797,17 @@ class LiveServerFakePlayerIT {
         op.awaitChatContaining(announcement, sinceIndex = mark)
         guest.awaitChatContaining(announcement, sinceIndex = guestMark)
         op.awaitSoundContaining("toast.challenge_complete", sinceIndex = toastMark)
+
+        // C15b. A boss's loot goes to its top damage dealer (FemMobs marks them as femmobs:loot_winner), not the
+        // last hit: the announcement and the toast name that player.
+        mark = op.chatCount()
+        val winnerToast = guest.soundCount()
+        val guestId = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:FakeGuest".toByteArray(Charsets.UTF_8))
+        server.sendConsoleCommand("""execute at FakeOp run summon minecraft:zombie ~ ~ ~2 {Tags:["femitems.test_ruby","femitems.announce2"],CustomName:"Ruby Golem",NoAI:1b,Silent:1b,BukkitValues:{"femmobs:loot_winner":"$guestId"}}""")
+        Thread.sleep(800)
+        server.sendConsoleCommand("damage @e[type=minecraft:zombie,tag=femitems.announce2,limit=1] 1000 minecraft:player_attack by FakeOp")
+        op.awaitChatContaining("[FemItems] ✦ FakeGuest got [Raw Ruby] from Ruby Golem!", sinceIndex = mark)
+        guest.awaitSoundContaining("toast.challenge_complete", sinceIndex = winnerToast)
 
         // C16. Soulbound: the ruby sword stays through death; ordinary items still drop.
         server.sendConsoleCommand("give FakeOp minecraft:dirt 3")
@@ -1983,7 +2059,7 @@ class LiveServerFakePlayerIT {
         // C19. Set bonus: wearing both Forged pieces gives +3 hearts and Regeneration I and says so in the action
         //      bar; a cleared effect comes back; a reload's new numbers apply; taking a piece off ends it all.
         server.sendConsoleCommand("clear FakeOp")
-        Thread.sleep(500)
+        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
         // Put on like a player: right-click the piece in hand (Folia has no /item command).
         fun wear(id: String) {
             giveCustom(id) // hotbar 0
@@ -2459,7 +2535,7 @@ class LiveServerFakePlayerIT {
         Files.createDirectories(pack.resolve("models/staffs"))
         Files.writeString(
             pack.resolve("models/staffs/ruby_staff.json"),
-            """{"credit":"Made with Blockbench","textures":{"0":"Ruby Staff Tex","particle":"Ruby Staff Tex"},""" +
+            """{"credit":"Made with Blockbench","textures":{"0":"Ruby Staff Tex","particle":"minecraft:block/redstone_block"},""" +
                 """"elements":[{"from":[7,0,7],"to":[9,16,9],"faces":{"north":{"uv":[0,0,2,16],"texture":"#0"}}}],""" +
                 """"display":{"head":{"scale":[1.5,1.5,1.5]}}}""",
         )
@@ -2470,10 +2546,10 @@ class LiveServerFakePlayerIT {
         val staffPackFiles = java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(Files.readAllBytes(builtPack))).use { zip ->
             generateSequence { zip.nextEntry }.associate { it.name to String(zip.readAllBytes(), StandardCharsets.UTF_8) }
         }
-        assertTrue("assets/livetest/textures/item/models/ruby_staff/ruby_staff_tex.png" in staffPackFiles, "[$platform] The model's texture is not in the pack: ${staffPackFiles.keys}")
+        assertTrue("assets/livetest/textures/block/models/ruby_staff/ruby_staff_tex.png" in staffPackFiles, "[$platform] The model's texture is not in the pack: ${staffPackFiles.keys}")
         val staffModel = staffPackFiles["assets/livetest/models/item/ruby_staff.json"].orEmpty()
         assertTrue(
-            staffModel.contains("\"livetest:item/models/ruby_staff/ruby_staff_tex\"") && staffModel.contains("\"elements\"") && staffModel.contains("\"display\""),
+            staffModel.contains("\"livetest:block/models/ruby_staff/ruby_staff_tex\"") && staffModel.contains("\"elements\"") && staffModel.contains("\"display\""),
             "[$platform] The Blockbench model was not put in the pack as expected: $staffModel",
         )
         assertTrue("assets/livetest/items/ruby_staff.json" in staffPackFiles, "[$platform] The staff has no item model definition")
@@ -2486,6 +2562,192 @@ class LiveServerFakePlayerIT {
         )
         server.sendConsoleCommand("clear FakeOp minecraft:stick")
         Files.delete(modelsFile)
+
+        // C27. 2.38.0 options: a boss trophy (first-kill-chance: sure the first time, then its chance of 0), placed on
+        //      a block as a decoration and hit to take it back; an apple's consume-effects; an ability's particle and
+        //      sound; a bow's on-hit carried by its arrow.
+        val extrasFile = pack.resolve("extras.yml")
+        Files.writeString(
+            extrasFile,
+            """
+            items:
+              trophy:
+                name: "Test Trophy"
+                material: PAPER
+                texture: item/ruby
+                placeable: true
+              sun_apple:
+                name: "Sun Apple"
+                material: GOLDEN_APPLE
+                texture: item/ruby
+                consume-effects:
+                  absorption: { level: 3, duration: 30 }
+              war_blade:
+                material: IRON_SWORD
+                texture: item/ruby
+                ability: { type: effect, effect: strength, duration: 3, cooldown: 1, particle: crit, particles: 60, sound: entity.ravager.roar }
+                aura: { particle: end_rod, particles: 3, every: 0.5 }
+                held-scale: 1.25
+              thorn_bow:
+                material: BOW
+                texture: item/ruby
+                on-hit: { sound: entity.blaze.shoot, chance: 100 }
+              deep_cap:
+                material: IRON_HELMET
+                texture: item/ruby
+            """.trimIndent() + "\n",
+        )
+        val configBeforeTrophy = Files.readString(configFile)
+        Files.writeString(
+            configFile,
+            configBeforeTrophy.replaceFirst(
+                "mobs:\n",
+                "mobs:\n  test_boss:\n    entity: ANY\n    entity-tag: femitems.test_boss\n    drops:\n" +
+                    "      - { item: livetest:trophy, chance: 0.0, first-kill-chance: 1.0 }\n",
+            ),
+        )
+        mark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+        // held-scale (2.43.0): the War Blade is drawn 1.25x in the hands; its icon keeps vanilla's size.
+        val bladeModel = java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(Files.readAllBytes(builtPack))).use { zip ->
+            generateSequence { zip.nextEntry }.firstOrNull { it.name == "assets/livetest/models/item/war_blade.json" }?.let { String(zip.readAllBytes(), StandardCharsets.UTF_8) }
+        }.orEmpty()
+        assertTrue(
+            bladeModel.contains("\"thirdperson_righthand\"") && bladeModel.contains("[1.063,1.063,1.063]") && !bladeModel.contains("\"gui\""),
+            "[$platform] held-scale didn't give the War Blade bigger hand poses: $bladeModel",
+        )
+        server.sendConsoleCommand("gamemode survival FakeOp")
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
+        val trophyItem = """minecraft:paper[minecraft:item_model="livetest:trophy"]"""
+        fun killTestBoss() {
+            server.sendConsoleCommand("""execute at FakeOp run summon minecraft:zombie ~ ~ ~2 {Tags:["femitems.test_boss"],NoAI:1b,Silent:1b}""")
+            Thread.sleep(800)
+            server.sendConsoleCommand("damage @e[type=minecraft:zombie,tag=femitems.test_boss,limit=1] 1000 minecraft:player_attack by FakeOp")
+            Thread.sleep(800)
+            op.sendCommand("tp @e[type=minecraft:item,distance=..8] @s")
+            Thread.sleep(800)
+        }
+        killTestBoss()
+        holdItem(op, trophyItem) // the first kill always gives the trophy
+        server.sendConsoleCommand("clear FakeOp minecraft:paper")
+        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        killTestBoss()
+        assertFalse(conditional(op, "execute if items entity @s container.* $trophyItem"), "[$platform] The second kill gave the first-kill trophy again")
+        val firstKills = server.pluginDataDir().resolve("first-kills.yml")
+        val savedDeadline = System.currentTimeMillis() + 45_000 // saved every 30 s
+        while (System.currentTimeMillis() < savedDeadline && !(Files.isRegularFile(firstKills) && "livetest:trophy" in Files.readString(firstKills))) Thread.sleep(500)
+        assertTrue(Files.isRegularFile(firstKills) && "livetest:trophy" in Files.readString(firstKills), "[$platform] first-kills.yml does not remember the trophy")
+
+        // Place it on top of the block in front (2 blocks south), then hit it to take it back.
+        mark = op.chatCount()
+        op.sendCommand("femitems give FakeOp livetest:trophy")
+        holdItem(op, trophyItem)
+        val placeMark = op.spawnedEntityCount()
+        op.useItemOnBlock(0, -61, 2)
+        op.awaitSpawnedEntity("ITEM_DISPLAY", sinceIndex = placeMark)
+        val hitbox = op.awaitSpawnedEntity("INTERACTION", sinceIndex = placeMark)
+        Thread.sleep(500)
+        assertFalse(conditional(op, "execute if items entity @s container.* $trophyItem"), "[$platform] Placing the trophy did not use it up")
+        assertTrue(conditional(op, """execute if entity @e[type=minecraft:item_display,x=0.5,y=-59.5,z=2.5,distance=..0.1]"""), "[$platform] The trophy model is not in the middle of the block space")
+        // Placing a second one in the same spot does nothing.
+        op.sendCommand("femitems give FakeOp livetest:trophy")
+        holdItem(op, trophyItem)
+        val secondMark = op.spawnedEntityCount()
+        op.useItemOnBlock(0, -61, 2)
+        Thread.sleep(1000)
+        assertTrue(op.spawnedEntitiesSince(secondMark).none { it.type == "INTERACTION" }, "[$platform] A second trophy was placed in the same block")
+        server.sendConsoleCommand("clear FakeOp minecraft:paper")
+        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        op.attack(hitbox.id)
+        Thread.sleep(800)
+        assertFalse(conditional(op, "execute if entity @e[type=minecraft:interaction,distance=..6]"), "[$platform] The trophy's hitbox is still there after hitting it")
+        assertFalse(conditional(op, "execute if entity @e[type=minecraft:item_display,distance=..6]"), "[$platform] The trophy model is still there after hitting it")
+        op.sendCommand("tp @e[type=minecraft:item,distance=..8] @s")
+        holdItem(op, trophyItem) // it dropped back as an item
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+
+        // consume-effects: the Sun Apple gives Absorption III (amplifier 2), not a golden apple's Absorption I.
+        op.sendCommand("femitems give FakeOp livetest:sun_apple")
+        holdItem(op, """minecraft:golden_apple[minecraft:item_model="livetest:sun_apple"]""")
+        val appleMark = op.effectCount()
+        op.useHeldItem()
+        op.awaitEffect("Absorption III from the Sun Apple", sinceIndex = appleMark) { it.uppercase().contains("ABSORPTION") && it.endsWith(":2") }
+        Thread.sleep(500)
+        assertTrue(op.effectsSince(appleMark).none { it.uppercase().contains("REGENERATION") }, "[$platform] The Sun Apple kept the golden apple's own Regeneration")
+
+        // An ability's particles and sound play with it; holding an aura item shows its aura (2.39.0).
+        val auraMark = op.particleCount()
+        op.sendCommand("femitems give FakeOp livetest:war_blade")
+        holdItem(op, """minecraft:iron_sword[minecraft:item_model="livetest:war_blade"]""")
+        val aura = op.awaitParticle("END_ROD", sinceIndex = auraMark)
+        assertEquals(3, aura.amount, "[$platform] The aura showed the wrong number of particles")
+        // /items particles hides them for that player (saved on them) and shows them again (2.40.0).
+        mark = op.chatCount()
+        op.sendCommand("items particles")
+        op.awaitChatContaining("hidden", sinceIndex = mark)
+        Thread.sleep(600) // a check already on its way may still arrive
+        val hiddenMark = op.particleCount()
+        Thread.sleep(2000)
+        assertTrue(op.particlesSince(hiddenMark).none { it.type == "END_ROD" }, "[$platform] Auras still showed after /items particles")
+        mark = op.chatCount()
+        op.sendCommand("items particles")
+        op.awaitChatContaining("shown", sinceIndex = mark)
+        op.awaitParticle("END_ROD", sinceIndex = op.particleCount())
+        val roarMark = op.soundCount()
+        val burstMark = op.particleCount()
+        val strengthMark = op.effectCount()
+        op.useHeldItem()
+        op.awaitEffect("Strength from War Cry", sinceIndex = strengthMark) { it.uppercase().contains("STRENGTH") }
+        op.awaitSoundContaining("ravager.roar", sinceIndex = roarMark)
+        assertEquals(60, op.awaitParticle("CRIT", sinceIndex = burstMark).amount, "[$platform] The ability's particle burst has the wrong size")
+
+        // A custom item made from iron armour doesn't give "Suit Up"; a real iron piece still does (2.41.0).
+        for (piece in listOf("helmet", "chestplate", "leggings", "boots")) server.sendConsoleCommand("clear FakeOp minecraft:iron_$piece")
+        server.sendConsoleCommand("advancement revoke FakeOp only minecraft:story/obtain_armor")
+        Thread.sleep(700)
+        val suitUp = "execute if entity @s[advancements={minecraft:story/obtain_armor=true}]"
+        op.sendCommand("femitems give FakeOp livetest:deep_cap")
+        val helmetDeadline = System.currentTimeMillis() + 10_000
+        while (!conditional(op, "execute if items entity @s container.* minecraft:iron_helmet")) {
+            if (System.currentTimeMillis() > helmetDeadline) throw AssertionError("[$platform] The custom iron helmet never arrived")
+            Thread.sleep(250)
+        }
+        Thread.sleep(500)
+        assertFalse(conditional(op, suitUp), "[$platform] A custom iron helmet gave the Suit Up advancement")
+        server.sendConsoleCommand("give FakeOp minecraft:iron_boots")
+        val suitUpDeadline = System.currentTimeMillis() + 10_000
+        while (!conditional(op, suitUp)) {
+            if (System.currentTimeMillis() > suitUpDeadline) throw AssertionError("[$platform] Vanilla iron boots didn't give Suit Up")
+            Thread.sleep(250)
+        }
+
+        // A bow's on-hit lands through its arrow: a fully drawn shot at a zombie 6 blocks south plays the sound.
+        server.sendConsoleCommand("""execute at FakeOp run summon minecraft:zombie 0.5 -60 6.5 {Tags:["femitems.target"],NoAI:1b,Silent:1b,Health:100f,attributes:[{id:"minecraft:max_health",base:100}]}""")
+        server.sendConsoleCommand("give FakeOp minecraft:arrow 4")
+        op.sendCommand("femitems give FakeOp livetest:thorn_bow")
+        holdItem(op, """minecraft:bow[minecraft:item_model="livetest:thorn_bow"]""")
+        Thread.sleep(800)
+        var shotHit = false
+        for (attempt in 1..3) {
+            val shotMark = op.soundCount()
+            op.useHeldItem(yaw = 0f, pitch = 3f)
+            Thread.sleep(1400) // fully drawn
+            op.releaseUsedItem()
+            shotHit = runCatching { op.awaitSoundContaining("blaze.shoot", sinceIndex = shotMark, timeout = java.time.Duration.ofSeconds(4)) }.isSuccess
+            if (shotHit) break
+        }
+        assertTrue(shotHit, "[$platform] The bow's on-hit did not land through its arrow")
+        server.sendConsoleCommand("kill @e[type=minecraft:zombie,tag=femitems.target]")
+        server.sendConsoleCommand("kill @e[type=minecraft:arrow]")
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        server.sendConsoleCommand("effect clear FakeOp")
+        Files.delete(extrasFile)
+        Files.writeString(configFile, configBeforeTrophy)
 
         mark = op.chatCount()
         op.sendCommand("femitems reload")
