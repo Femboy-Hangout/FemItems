@@ -45,10 +45,28 @@ jobs:
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "jar_path=target/femitems-${VERSION}.jar" >> "$GITHUB_OUTPUT"
 
-      - name: Build and run JUnit 5 unit tests
+      # setup-java's maven cache only covers ~/.m2/repository. The wrapper downloads Maven itself into
+      # ~/.m2/wrapper on every fresh runner, and Maven Central sometimes refuses GitHub's runners, which failed
+      # whole builds before any code ran. Cache it, and retry the download when the cache is empty.
+      - name: Cache Maven wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Download Maven (with retries)
         run: |
           chmod +x mvnw scripts/smoke-test.sh scripts/run-server.sh
-          ./mvnw -B clean verify
+          for attempt in 1 2 3 4 5; do
+            if ./mvnw -B -q --version; then exit 0; fi
+            echo "Maven download failed (attempt ${attempt}/5); retrying in $((attempt * 20)) s"
+            sleep $((attempt * 20))
+          done
+          echo "Could not download Maven after 5 attempts"
+          exit 1
+
+      - name: Build and run JUnit 5 unit tests
+        run: ./mvnw -B clean verify
 
       - name: Verify shaded JAR exists
         run: |
