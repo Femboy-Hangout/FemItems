@@ -18,7 +18,7 @@ import org.bukkit.inventory.ItemStack
 class MusicSettings(private val music: MusicService) : FemSettings {
 
     override fun category(player: Player): ItemStack =
-        item(Material.JUKEBOX, "category-name", false, "category-lore", "", "open")
+        item(Material.JUKEBOX, "category-name", null, "category-lore", "", "open")
 
     override fun settings(player: Player): Map<String, ItemStack> {
         val shuffling = music.isShuffling(player.uniqueId)
@@ -29,7 +29,7 @@ class MusicSettings(private val music: MusicService) : FemSettings {
                 if (shuffling) "now-on" else "now-off", if (shuffling) "click-off" else "click-on",
             ),
             VOLUME to item(
-                Material.NOTE_BLOCK, "volume-name", false, "volume-lore", "", "volume-now", "volume-click",
+                Material.NOTE_BLOCK, "volume-name", null, "volume-lore", "", "volume-now", "volume-click",
                 volume = volume,
             ),
         )
@@ -43,8 +43,11 @@ class MusicSettings(private val music: MusicService) : FemSettings {
         return true
     }
 
-    /** Each of [lines] is a key under `jukebox.settings`, or "" for an empty line. */
-    private fun item(material: Material, name: String, glint: Boolean, vararg lines: String, volume: Int = 0): ItemStack {
+    /**
+     * Each of [lines] is a key under `jukebox.settings`, or "" for an empty line. [on] null is a plain button; else a
+     * switch: glint when on, the glint override set to false when off (FemCore's /settings shows an ON/OFF dye for it).
+     */
+    private fun item(material: Material, name: String, on: Boolean?, vararg lines: String, volume: Int = 0): ItemStack {
         val placeholder = Placeholder.unparsed("volume", volume.toString())
         fun text(key: String): Component =
             if (key.isEmpty()) Component.empty() else MessageTexts.render("jukebox.settings.$key", placeholder)
@@ -52,7 +55,7 @@ class MusicSettings(private val music: MusicService) : FemSettings {
         item.editMeta { meta ->
             meta.displayName(text(name).plain())
             meta.lore(lines.map { text(it).plain() })
-            if (glint) meta.setEnchantmentGlintOverride(true)
+            if (on != null) meta.setEnchantmentGlintOverride(on)
             meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ADDITIONAL_TOOLTIP)
         }
         return item
