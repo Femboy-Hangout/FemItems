@@ -78,7 +78,7 @@ Formerly the FemJukebox plugin; its PDC keys keep the `femjukebox:` namespace so
 | `src/test/kotlin/dev/femitems/plugin/` (and `items/`, `jukebox/`) | JUnit 5 unit tests for the pure parts: config parsing, pack building, abilities, song readers, messages |
 | `src/test/kotlin/dev/femitems/plugin/live/` | `LiveServerFakePlayerIT`: boots real Paper and Folia 26.3 servers and drives them with MCProtocolLib fake players (`FakePlayerClient`, `LiveServerHarness`) |
 
-How to add a live test, and the pitfalls already hit, are in [AGENTS.md section 5](../AGENTS.md#5-offline-fake-player-testing-procedure-standard-for-every-feature).
+How to add a live test, and the pitfalls already hit, are in [Testing with fake players](testing.md).
 
 ## Adding a new item option (typical change)
 

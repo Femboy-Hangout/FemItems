@@ -26,6 +26,8 @@ Every push to GitHub runs [`.github/workflows/build.yml`](../.github/workflows/b
 
 ## Testing workflow
 
+How to write the live tests: [Testing with fake players](testing.md).
+
 - **Unit tests (JUnit 5):**
   ```bash
   ./mvnw clean verify          # Linux / macOS

@@ -4,7 +4,7 @@ Start here if you're new to the code. Read these next:
 
 - [docs/architecture.md](docs/architecture.md): where things are in the code.
 - [docs/plugin-ecosystem.md](docs/plugin-ecosystem.md): how FemItems works with FemMobs, FemQuests and the live server, and how to deploy.
-- [AGENTS.md](AGENTS.md): the full engineering rules (Folia safety, testing procedure). It's written for AI agents, but humans follow the same rules.
+- [docs/testing.md](docs/testing.md): how to write the live fake-player tests, and the pitfalls already hit.
 
 ## Setup
 
@@ -32,7 +32,7 @@ Start here if you're new to the code. Read these next:
 | `.\mvnw.cmd -B clean verify -P live-test` | Also starts real Paper and Folia servers and plays through features with fake players | about 8 minutes |
 | `... -P live-test "-Dlive.platform=paper"` | The live tests on one platform, while iterating | about 4 minutes |
 
-Every change should come with a unit test for the logic and a live fake-player check for what players see (AGENTS.md section 5 explains how). CI runs both on every push.
+Every change should come with a unit test for the logic and a live fake-player check for what players see ([docs/testing.md](docs/testing.md) explains how). CI runs both on every push.
 
 ## Rules that matter most
 
@@ -41,12 +41,40 @@ Every change should come with a unit test for the logic and a live fake-player c
 - **Bump the version** in `pom.xml` on every change: patch for fixes, minor for new features. `paper-plugin.yml` takes it from there.
 - **Don't break server configs.** Never rewrite a user's file; new settings need a default in the bundled file, and `MissingKeys` reports them.
 - **Don't break other plugins.** PDC keys (`femitems:item`, ...), message plain texts the tests match on, the `FemItemsSkins` API and the FemCore settings interface are used elsewhere. See [plugin-ecosystem.md](docs/plugin-ecosystem.md#the-hooks-between-them).
-- **Docs.** New options and commands go in the README or the matching page in `docs/`.
+- **Docs.** Every change updates the docs in the same commit. See [Keeping the docs up to date](#keeping-the-docs-up-to-date).
 - **Privacy.** No player names or UUIDs in commits, docs, release notes or test data.
+
+## Keeping the docs up to date
+
+**Every change that players or admins can notice updates the docs in the same commit.** A feature isn't done until it's documented, and a pull request or commit that adds or changes a command, permission, setting, message, file or behaviour without touching the docs is incomplete. CI adds a warning to the run when code changed and no documentation did.
+
+| You changed | Update |
+| --- | --- |
+| A command or subcommand | README: Commands (and Permissions if it has its own) |
+| A permission | README: Permissions and Commands |
+| An item option (`items.yml`) | [docs/custom-items.md](docs/custom-items.md), including the "All item options" table |
+| A recipe type or recipe option | [docs/recipes.md](docs/recipes.md) |
+| A drop rule option, `blocked-loot`, PvP or advancement setting | [docs/mob-drops.md](docs/mob-drops.md) |
+| Resource pack building, hosting or checking | [docs/resource-pack.md](docs/resource-pack.md) |
+| Jukebox, songs, discs | [docs/jukebox.md](docs/jukebox.md) |
+| Something players see or do | README: For players |
+| A new file or folder in `plugins/FemItems/` | README: Files |
+| A common mistake or confusing error | README: Troubleshooting |
+| Build, tests, CI | [docs/development.md](docs/development.md), [docs/testing.md](docs/testing.md) |
+| Code structure | [docs/architecture.md](docs/architecture.md) |
+| Hooks with FemMobs, FemQuests, FemCore or the mob-death order | [docs/plugin-ecosystem.md](docs/plugin-ecosystem.md) |
+
+Also:
+
+- Fix every place that mentions the old behaviour; search the docs for the command or setting name.
+- Keep examples working: copy them from a real, loaded config where possible.
+- Developer-facing changes (new classes, hooks between plugins, build or release steps) go in `docs/architecture.md`, this file, or [How the Fem plugins fit together](https://github.com/Femboy-Hangout/FemItems/blob/main/docs/plugin-ecosystem.md).
+- The player changelog in the release notes comes from the commit messages, so say what changed for players there too.
+- No player names or UUIDs anywhere in the docs.
 
 ## Workflow
 
-1. Make the change, bump the version, add tests, update docs.
+1. Make the change, bump the version, add tests, update the docs.
 2. Run `.\mvnw.cmd -B clean verify -P live-test` and make sure it passes.
 3. Commit to `main` with a short message saying what changed for players, e.g. `Blink keeps your momentum (2.47.0)`.
 4. Push. CI builds, tests on Paper and Folia, and (for a new version) publishes a GitHub Release with the jar.

@@ -62,11 +62,12 @@ If FemItems rolled later than `LOW`, or Telekinesis ran before it, the killer wo
 
 ## Shared conventions
 
-- **Folia first.** No `Bukkit.getScheduler()`; use the global, region, entity and async schedulers. Config is read into immutable snapshots held in `@Volatile` fields; anything shared between threads is `ConcurrentHashMap` or `Atomic*`. See FemItems' [AGENTS.md](../AGENTS.md#2-paper--folia-compatibility-rules-mandatory).
+- **Folia first.** No `Bukkit.getScheduler()`; use the global, region, entity and async schedulers. Config is read into immutable snapshots held in `@Volatile` fields; anything shared between threads is `ConcurrentHashMap` or `Atomic*`. See FemItems' [CONTRIBUTING.md](../CONTRIBUTING.md#rules-that-matter-most).
 - **Adventure text.** MiniMessage for config text, no `ChatColor`.
 - **Config never gets rewritten** with the user's values lost. FemItems reports missing keys (`MissingKeys.kt`); FemMobs upgrades old configs with a `config-version` and only changes values still at an old default.
 - **One version source.** `pom.xml` (FemItems) or `build.gradle.kts` (FemMobs, FemQuests). Bump it on every change; pushing a new version to `main` publishes a GitHub Release with the jar.
 - **Admin permissions default to false**, even for ops (`femmobs.admin`, `femquests.admin`). Grant them with LuckPerms.
+- **Docs in the same commit.** Every change players or admins can notice updates that plugin's docs; each `CONTRIBUTING.md` lists which page to update for what.
 - **No player names or UUIDs** in commits, READMEs, release notes or test fixtures. Fight reports store players as "Player 1", "Player 2".
 
 ## Local testing
