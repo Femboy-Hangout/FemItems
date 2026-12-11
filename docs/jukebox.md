@@ -40,7 +40,7 @@ Drop `.nbs` files (from [Open Note Block Studio](https://opennbs.org)) into `con
 
 ## Music settings in FemCore's `/settings`
 
-FemCore's `/settings` menu (FemCore 1.0-039-DEV or newer) gets a **Music** page from FemItems: shuffle on/off, and your own playback volume (click louder, right-click quieter, 0–200%). Both last until you leave, like the commands. Its texts are `jukebox.settings` in `messages.yml`. Without FemCore nothing changes.
+FemCore's `/settings` menu (FemCore 1.0-039-DEV or newer) gets a **Music** page from FemItems: shuffle on/off, and your own playback volume (click louder, right-click quieter, 0–200%). Both last until you leave, like the commands. Its texts are `jukebox.settings` in `messages.yml`. Without FemCore nothing changes. Since 2.49.0 the shuffle button tells FemCore whether it's on (its glint override is set to `false` when off), so FemCore 1.0-040-DEV or newer shows a lime ON or gray OFF dye under it; the volume button has none.
 
 ## Using a Custom Jukebox
 
