@@ -241,6 +241,10 @@ class FakePlayerClient(
                         spawnedLatch.countDown()
                     }
 
+                    // A respawn loads the player anew: like a real client, report "loaded" again after its position
+                    // arrives, or the server keeps the player invulnerable for a few seconds.
+                    is org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundRespawnPacket -> loadedSent.set(false)
+
                     // Sent once per server-wide recipe/resource resync (PlayerList.reloadResources),
                     // which also re-reads and re-sends every player's advancements. Expensive.
                     is ClientboundUpdateRecipesPacket -> recipeResyncs.incrementAndGet()

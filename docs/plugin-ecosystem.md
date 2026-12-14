@@ -60,6 +60,16 @@ Several plugins handle the same `EntityDeathEvent`. Bukkit runs listeners by pri
 
 If FemItems rolled later than `LOW`, or Telekinesis ran before it, the killer would get everything (this was the 2.45/2.46 bug). If you add a plugin that touches drops, check where it sits in this table. The console line `Boss loot: <item> -> <player>` confirms a handout; `no custom drops` means the drops were gone before FemMobs looked.
 
+## Player death: who does what, in order
+
+| Priority | Plugin | What it does |
+| --- | --- | --- |
+| `LOWEST` | FemItems (2.51.0+) | Takes soulbound and personal items out of the drops and the inventory (saved on the player, back in the same slot on respawn); takes skins off the items that drop. Skips deaths that keep the inventory |
+| `HIGHEST` | FemMobs | In an instance run with `keep-items`, keeps the inventory (its run worlds also have the `keepInventory` gamerule) |
+| any | A graves plugin (GravesX) | Takes what's left. It never sees soulbound or personal items, whichever priority it uses and whether it reads the drops or the inventory |
+
+Items a graves plugin gives back are brought up to date by FemItems as soon as they land in the inventory.
+
 ## Shared conventions
 
 - **Folia first.** No `Bukkit.getScheduler()`; use the global, region, entity and async schedulers. Config is read into immutable snapshots held in `@Volatile` fields; anything shared between threads is `ConcurrentHashMap` or `Atomic*`. See FemItems' [CONTRIBUTING.md](../CONTRIBUTING.md#rules-that-matter-most).

@@ -1539,6 +1539,69 @@ class LiveServerFakePlayerIT {
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = hideMark)
 
+        // C9d (2.51.0). display-only: an item another plugin makes, shown in /items with its recipe but never handed
+        // out, and its recipe never registered (the other plugin owns the real one).
+        val tomeConfigFile = server.pluginConfigFile()
+        val tomeConfigBefore = Files.readString(tomeConfigFile)
+        Files.writeString(
+            gemsItemsFile,
+            gemsBefore + "  ember_tome:\n    name: \"&6Ember Tome\"\n    material: BOOK\n    category: gems\n    display-only: true\n",
+        )
+        val tomeRecipe = "recipes:\n  ember_tome_recipe:\n    type: shapeless\n    ingredients: [BOOK, BLAZE_POWDER]\n    result: { item: livetest:ember_tome }\n"
+        // Without display-only on the recipe, it would hand out a fake copy: that's a config error.
+        Files.writeString(tomeConfigFile, tomeConfigBefore.replaceFirst("recipes:\n", tomeRecipe))
+        var tomeMark = op.chatCount()
+        val logBeforeTome = server.readLog().length
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config error", sinceIndex = tomeMark)
+        op.assertNoChatContaining("[FemItems] Config reloaded.", sinceIndex = tomeMark)
+        server.awaitLog(Regex("""recipes\.ember_tome_recipe makes livetest:ember_tome, which is display-only"""), fromOffset = logBeforeTome)
+        Files.writeString(tomeConfigFile, tomeConfigBefore.replaceFirst("recipes:\n", tomeRecipe + "    display-only: true\n"))
+        tomeMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = tomeMark)
+        // The guest finds the tome on the Gems page and a click opens its recipe.
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.sendCommand("items")
+        val tomeHome = guest.awaitScreenTitleContaining("Items", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("the Gems entry", sinceIndex = guestSlots) { it.containerId == tomeHome.id && it.slot == 14 }
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(tomeHome, 14)
+        val tomeGems = guest.awaitScreenTitleContaining("Items • Gems", sinceIndex = guestScreens)
+        val tomeCell = guest.awaitSlotUpdate("the display-only tome on the Gems page", sinceIndex = guestSlots) { update ->
+            update.containerId == tomeGems.id && "livetest:ember_tome" in update.item?.dataComponentsPatch?.toString().orEmpty()
+        }
+        assertTrue("Click to see the recipe" in tomeCell.item.toString(), "[$platform] /items: the display-only tome has no recipe hint: ${tomeCell.item}")
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(tomeGems, tomeCell.slot)
+        val tomeRecipeScreen = guest.awaitScreenTitleContaining("Recipe • Ember Tome", sinceIndex = guestScreens)
+        for (inputSlot in listOf(10, 11)) { // shapeless: book, blaze powder in the grid's first two slots
+            guest.awaitSlotUpdate("an ingredient in slot $inputSlot of the tome's recipe", sinceIndex = guestSlots) { update ->
+                update.containerId == tomeRecipeScreen.id && update.slot == inputSlot && update.item != null
+            }
+        }
+        guest.awaitSlotUpdate("the tome as the recipe's result", sinceIndex = guestSlots) { update ->
+            update.containerId == tomeRecipeScreen.id && update.slot == 25 && "livetest:ember_tome" in update.item?.dataComponentsPatch?.toString().orEmpty()
+        }
+        guest.closeContainer(tomeRecipeScreen)
+        // Nobody can be given it, and the recipe is not on the server.
+        tomeMark = op.chatCount()
+        op.sendCommand("femitems give FakeOp livetest:ember_tome")
+        op.awaitChatContaining("livetest:ember_tome is display-only", sinceIndex = tomeMark)
+        op.assertNoChatContaining("Gave ", sinceIndex = tomeMark)
+        val logBeforeTomeGive = server.readLog().length
+        server.sendConsoleCommand("recipe give FakeOp femitems:ember_tome_recipe")
+        server.awaitLog(Regex("""Unknown recipe"""), fromOffset = logBeforeTomeGive)
+        assertTrue("Unlocked" !in server.readLog().substring(logBeforeTomeGive), "[$platform] The display-only recipe was registered")
+        Files.writeString(tomeConfigFile, tomeConfigBefore)
+        Files.writeString(gemsItemsFile, gemsBefore)
+        tomeMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = tomeMark)
+
         // C10. Teleport ability (ruby sword: 5 blocks, 2 s cooldown): right-click dashes forward, a second
         // click right away says to wait and does not move, and a wall stops the dash in front of it.
         op.sendCommand("tp @s 0.5 -60 0.5 0 0") // facing south (+z) on flat ground
@@ -1719,10 +1782,12 @@ class LiveServerFakePlayerIT {
                 .replace("    texture: item/raw_ruby\n", "    texture: item/raw_ruby\n    announce: true\n"),
         )
         // Out-of-date copies stored away (only the item id, no version, like copies made before an items.yml
-        // change): one inside a shulker box in the inventory (updated by the reload) and one in a chest (updated
+        // change): one inside a shulker box in the inventory (updated as it arrives) and one in a chest (updated
         // when the chest is opened). Neither has to be taken out. (Folia has no /item or /data, so they are made
         // with /give and /setblock and checked through what FakeOp's client receives.)
         val staleHelmetNbt = """id:"minecraft:diamond_helmet",count:1,components:{"minecraft:custom_data":{PublicBukkitValues:{"femitems:item":"livetest:ruby_helmet"}}}"""
+        // Since 2.51.0 the two in the inventory are already updated as they arrive (any slot change), so watch from here.
+        val slotsBeforeStale = op.slotUpdateCount()
         server.sendConsoleCommand("""give FakeOp minecraft:shulker_box[minecraft:container=[{slot:0,item:{$staleHelmetNbt}}]]""")
         // ...and one in a bundle inside a bundle (bundles can be nested).
         server.sendConsoleCommand(
@@ -1740,11 +1805,11 @@ class LiveServerFakePlayerIT {
             components.contains("livetest:ruby_sword") && Regex("(?<!stored_)enchantments").containsMatchIn(components)
         }
         op.awaitOwnAttribute("minecraft:attack_speed", 2.5) // the new stat reached the copy in hand
-        op.awaitSlotUpdate("the shulker box's helmet refreshed to the Ruby Helmet", sinceIndex = slotsBeforeRefresh) { update ->
+        op.awaitSlotUpdate("the shulker box's helmet refreshed to the Ruby Helmet", sinceIndex = slotsBeforeStale) { update ->
             val components = update.item?.dataComponentsPatch?.toString().orEmpty()
             update.containerId == 0 && components.contains("container") && components.contains("Ruby Helmet")
         }
-        op.awaitSlotUpdate("the helmet in the bundle inside a bundle refreshed to the Ruby Helmet", sinceIndex = slotsBeforeRefresh) { update ->
+        op.awaitSlotUpdate("the helmet in the bundle inside a bundle refreshed to the Ruby Helmet", sinceIndex = slotsBeforeStale) { update ->
             val components = update.item?.dataComponentsPatch?.toString().orEmpty()
             update.containerId == 0 && components.contains("bundle_contents") && components.contains("Ruby Helmet")
         }
@@ -1813,21 +1878,62 @@ class LiveServerFakePlayerIT {
         op.awaitChatContaining("[FemItems] ✦ FakeGuest got [Raw Ruby] from Ruby Golem!", sinceIndex = mark)
         guest.awaitSoundContaining("toast.challenge_complete", sinceIndex = winnerToast)
 
-        // C16. Soulbound: the ruby sword stays through death; ordinary items still drop.
+        // C16. Soulbound (2.51.0: set aside at the very start of the death, so a graves plugin never sees it): the
+        //      ruby sword isn't dropped, comes back in its own slot after respawning; ordinary items still drop.
+        server.sendConsoleCommand("kill @e[type=minecraft:item]") // nothing left to pick up into the hotbar
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        server.sendConsoleCommand("give FakeOp minecraft:dirt 64") // takes the first free slot, so the sword lands after it
+        val dirtDeadline = System.currentTimeMillis() + 10_000
+        while (!conditional(op, "execute if items entity @s hotbar.* minecraft:dirt")) {
+            if (System.currentTimeMillis() > dirtDeadline) throw AssertionError("[$platform] The dirt never arrived")
+            Thread.sleep(250)
+        }
+        op.sendCommand("femitems give FakeOp livetest:ruby_sword")
+        val swordItem = """*[minecraft:item_model="livetest:ruby_sword"]"""
+        val swordDeadline = System.currentTimeMillis() + 10_000
+        var swordSlot = -1
+        while (swordSlot < 0) {
+            swordSlot = (1..8).firstOrNull { conditional(op, "execute if items entity @s hotbar.$it $swordItem") } ?: -1
+            if (swordSlot < 0 && System.currentTimeMillis() > swordDeadline) throw AssertionError("[$platform] The ruby sword never reached the hotbar after the dirt")
+            if (swordSlot < 0) Thread.sleep(250)
+        }
         server.sendConsoleCommand("give FakeOp minecraft:dirt 3")
-        Thread.sleep(500)
+        server.sendConsoleCommand("kill @e[type=minecraft:item]") // only this death's drops on the ground
+        Thread.sleep(700)
         val deaths = op.deathCount()
         server.sendConsoleCommand("kill FakeOp")
         val deathDeadline = System.currentTimeMillis() + 10_000
         while (op.deathCount() == deaths && System.currentTimeMillis() < deathDeadline) Thread.sleep(50)
         assertTrue(op.deathCount() > deaths, "[$platform] FakeOp did not die")
-        Thread.sleep(1500) // respawned
+        Thread.sleep(1500) // respawned (a dead player's commands are refused)
+        // Given back once respawned (on Folia that can take a moment longer).
+        val backDeadline = System.currentTimeMillis() + 10_000
+        while (!conditional(op, "execute if items entity @s hotbar.$swordSlot $swordItem") && System.currentTimeMillis() < backDeadline) Thread.sleep(250)
         assertTrue(
-            conditional(op, """execute if items entity @s container.* *[minecraft:item_model="livetest:ruby_sword"]"""),
-            "[$platform] The soulbound ruby sword was not kept on death",
+            conditional(op, "execute if items entity @s hotbar.$swordSlot $swordItem"),
+            "[$platform] The soulbound ruby sword didn't come back in its own slot " +
+                "(anywhere in the inventory: ${conditional(op, "execute if items entity @s container.* $swordItem")})",
+        )
+        assertFalse(
+            conditional(op, """execute if entity @e[type=minecraft:item,nbt={Item:{components:{"minecraft:item_model":"livetest:ruby_sword"}}}]"""),
+            "[$platform] The soulbound ruby sword was dropped as well",
         )
         assertTrue(!conditional(op, "execute if items entity @s container.* minecraft:dirt"), "[$platform] Ordinary items should still drop")
         server.sendConsoleCommand("kill @e[type=minecraft:item]")
+
+        // C16b. A custom item that comes back some other way (a graves plugin, /give) is brought up to date at once:
+        //       a bare copy with only FemItems' id gets the ruby's look without being held or picked up.
+        server.sendConsoleCommand("clear FakeOp minecraft:paper")
+        Thread.sleep(700)
+        server.sendConsoleCommand("""give FakeOp minecraft:paper[minecraft:custom_data={PublicBukkitValues:{"femitems:item":"livetest:ruby"}}]""")
+        val staleDeadline = System.currentTimeMillis() + 5_000
+        while (!conditional(op, """execute if items entity @s container.* minecraft:paper[minecraft:item_model="livetest:ruby"]""")) {
+            if (System.currentTimeMillis() > staleDeadline) throw AssertionError("[$platform] A stale ruby given with /give wasn't brought up to date")
+            Thread.sleep(250)
+        }
+        server.sendConsoleCommand("clear FakeOp minecraft:paper")
+        Thread.sleep(700)
 
         // C17. A recipe using a custom item that isn't loaded is skipped and reported; the reload still succeeds.
         val configFile = server.pluginConfigFile()
@@ -2464,10 +2570,12 @@ class LiveServerFakePlayerIT {
         fun biggestGain(): Float = op.healthSince(hMark - 1).zipWithNext { a, b -> b - a }.maxOrNull() ?: 0f
         while (biggestGain() < 3.9f && System.currentTimeMillis() < healDeadline) Thread.sleep(100)
         assertTrue(biggestGain() >= 3.9f, "[$platform] heal-on-kill: 4 did not heal 4 at once: ${op.healthSince(hMark - 1)}")
-        // replaces: hotbar 1 gets the old look, hotbar 2 a name-only copy; holding each one refreshes it.
+        // replaces: hotbar 1 gets the old look, hotbar 2 a name-only copy. Since 2.51.0 the old look turns into the
+        // Relic Bow as it arrives (any slot change), not only when held; the name-only copy stays a plain bow.
         op.sendCommand("kill @e[type=minecraft:item,distance=..10]")
         server.sendConsoleCommand("clear FakeOp minecraft:porkchop") // the pig's drop would take hotbar 1
         Thread.sleep(700)
+        val replaceMark = op.slotUpdateCount()
         for ((slot, components) in listOf(
             37 to """custom_name={text:"Old Relic",color:"dark_purple"},lore=["Found in a ruin."]""",
             38 to """custom_name={text:"Old Relic",color:"dark_purple"}""",
@@ -2476,9 +2584,8 @@ class LiveServerFakePlayerIT {
             server.sendConsoleCommand("give FakeOp minecraft:bow[$components]")
             op.awaitSlotUpdate("old bow in slot $slot", sinceIndex = invMark) { it.containerId == 0 && it.slot == slot && it.item != null }
         }
-        invMark = op.slotUpdateCount()
         op.selectHotbarSlot(1)
-        op.awaitSlotUpdate("the old bow turned into the Relic Bow", sinceIndex = invMark) { update ->
+        op.awaitSlotUpdate("the old bow turned into the Relic Bow", sinceIndex = replaceMark) { update ->
             update.containerId == 0 && update.slot == 37 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("livetest:relic_bow")
         }
         op.selectHotbarSlot(2)

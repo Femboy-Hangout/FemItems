@@ -100,6 +100,40 @@ recipes:
       item: blossom_studios:platinum_ingot
 ```
 
+## Showing another plugin's item and recipe (`display-only`)
+
+Some items are made by another plugin, for example an item that goes with a FemEnchants enchantment. That plugin keeps making the real item, but players can't see its recipe anywhere. To show it in `/items`, add a look-alike item with `display-only: true` and give its recipe `display-only: true` too:
+
+```yaml
+# contents/custom/items.yml: what the menu shows (copy the real item's name, lore and texture)
+items:
+  ember_tome:
+    name: "&6Ember Tome"
+    lore: ["Made with FemEnchants"]
+    material: BOOK
+    category: Enchanting
+    display-only: true
+```
+
+```yaml
+# config.yml
+recipes:
+  ember_tome:
+    type: shapeless
+    ingredients: [BOOK, BLAZE_POWDER]
+    result:
+      item: custom:ember_tome
+    display-only: true      # shown in /items, never registered
+```
+
+The item shows in its tab with "How to get" and its recipe, like any other item, but:
+
+- FemItems never registers the recipe, so crafting still goes through the other plugin and its real item.
+- Nobody can take a display-only item from the menu or `/femitems give` it (`display-only-item` in `messages.yml`).
+- A recipe without `display-only: true` or a mob drop that would give a display-only item is a config error on `/femitems reload`, because it would hand out a fake copy.
+
+Keep the recipe in config.yml the same as the other plugin's, or `/items` shows the wrong one.
+
 ## Smithing upgrades
 
 A **smithing** recipe upgrades an item at the smithing table, like vanilla's diamond-to-netherite upgrade. The upgraded item keeps its enchantments, wear, armour trim and repair cost:

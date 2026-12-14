@@ -112,6 +112,8 @@ data class SmithingRecipeDefinition(
 data class ParsedConfig(
     val mobRules: List<MobRule>,
     val recipes: List<RecipeDefinition>,
+    /** Ids of `display-only: true` recipes: in [recipes] for `/items`, but not registered with the server. */
+    val displayOnlyRecipes: Set<String> = emptySet(),
     /** Drops and recipes left out because they name a custom item that isn't loaded. */
     val skipped: List<String> = emptyList(),
     /** `blocked-loot`: materials taken out of vanilla loot (creeper drops, structure chests, brushing). */

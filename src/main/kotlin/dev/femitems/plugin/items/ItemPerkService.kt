@@ -18,7 +18,6 @@ import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.entity.Projectile
 import org.bukkit.persistence.PersistentDataType
-import org.bukkit.event.entity.PlayerDeathEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.player.PlayerItemHeldEvent
 import org.bukkit.event.player.PlayerJoinEvent
@@ -35,7 +34,9 @@ import java.util.concurrent.ThreadLocalRandom
  * - **Refresh:** copies players already have pick up items.yml changes (stats, name, lore, ability) on join,
  *   after a reload, when held, picked up, or when an inventory is closed; worn armour, the off hand, the ender
  *   chest and shulker boxes/bundles in them included. Copies stored in containers update when those are opened.
- * - **Soulbound** (`soulbound: true`): kept on death instead of dropped; `personal: true` items too.
+ *   Any copy that lands in a player's inventory some other way (back from a graves plugin, `/give`, another
+ *   plugin) updates right away too.
+ * - Soulbound and personal items on death: see [DeathKeeper].
  * - **Personal binding:** unbound `personal: true` items are bound to whoever holds them on join, when held and when
  *   an inventory is closed (pickups and gives bind right away; the rest is [PersonalItemGuard]).
  * - **On-hit** (`on-hit:`): a light particle/sound touch, with an occasional small extra, on fully charged hits,
@@ -100,25 +101,23 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         event.item.itemStack = fresh
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
-    fun onDeath(event: PlayerDeathEvent) {
-        if (event.keepInventory) return
-        val definitions = items.current.definitions
-        val iterator = event.drops.iterator()
-        while (iterator.hasNext()) {
-            val item = iterator.next()
-            val ownDefinition = items.idOf(item)?.let { definitions[it] }
-            // A skin comes off on death (the item drops as usual), unless the item itself is kept.
-            if (items.skinOf(item) != null && ownDefinition?.soulbound != true && ownDefinition?.personal != true) {
-                items.removeSkin(item)
-                continue
-            }
-            val id = items.idOf(item) ?: continue
-            val definition = definitions[id] ?: continue
-            if (!definition.soulbound && !definition.personal) continue
-            iterator.remove()
-            event.itemsToKeep.add(item)
-        }
+    /**
+     * Whatever puts an item in a player's inventory - a graves plugin giving items back, `/give`, another plugin -
+     * an out-of-date custom copy is brought up to date at once (a tick later, not while the server is still
+     * sending the slot). The crafting grid (raw slots 0-4) is left alone; it isn't part of the inventory.
+     */
+    @EventHandler
+    fun onSlotChange(event: io.papermc.paper.event.player.PlayerInventorySlotChangeEvent) {
+        if (event.rawSlot in 0..4 || event.newItemStack.isEmpty) return
+        if (items.refreshedDeep(event.newItemStack) == null) return
+        val player = event.player
+        val slot = event.slot
+        player.scheduler.run(plugin, { _ ->
+            val inventory = player.inventory
+            if (slot !in 0 until inventory.size) return@run
+            val fresh = items.refreshedDeep(inventory.getItem(slot)) ?: return@run
+            inventory.setItem(slot, fresh)
+        }, null)
     }
 
     /** Vanilla resets the attack charge before the damage event, so it is read here, just before the swing. */

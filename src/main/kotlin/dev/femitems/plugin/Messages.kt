@@ -43,6 +43,9 @@ object Messages {
 
     fun unknownCustomItem(id: String): Component = render("unknown-item", value("id", id))
 
+    /** `/femitems give` or a menu take of a `display-only: true` item, which only exists to be shown in /items. */
+    fun displayOnlyItem(id: String): Component = render("display-only-item", value("id", id))
+
     fun gaveCustomItem(amount: Int, id: String, target: String): Component =
         render("gave-item", value("amount", amount), value("id", id), value("target", target))
 

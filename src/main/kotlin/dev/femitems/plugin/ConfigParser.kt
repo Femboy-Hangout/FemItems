@@ -38,7 +38,24 @@ object ConfigParser {
         val skipped = ArrayList<String>()
         val mobRules = readMobRules(config, customItems, enchantmentValidator, skipped)
         val recipes = readRecipes(config, maxStackSizeProvider, enchantmentValidator, customItems, customStackSize, skipped)
-        return ParsedConfig(mobRules = mobRules, recipes = recipes, skipped = skipped, blockedLoot = readBlockedLoot(config), effectsAffectPlayers = readEffectsAffectPlayers(config), customItemsCountForAdvancements = readCustomItemsCountForAdvancements(config))
+        val loadedIds = recipes.mapTo(HashSet(), RecipeDefinition::id)
+        return ParsedConfig(mobRules = mobRules, recipes = recipes, displayOnlyRecipes = readDisplayOnlyRecipes(config).filterTo(HashSet(), loadedIds::contains), skipped = skipped, blockedLoot = readBlockedLoot(config), effectsAffectPlayers = readEffectsAffectPlayers(config), customItemsCountForAdvancements = readCustomItemsCountForAdvancements(config))
+    }
+
+    /**
+     * The ids of recipes with `display-only: true`: shown in `/items` (and its "How to get" lines) but never
+     * registered, because another plugin already makes that item with its own recipe.
+     */
+    fun readDisplayOnlyRecipes(config: YamlConfiguration): Set<String> {
+        val section = config.getConfigurationSection("recipes") ?: return emptySet()
+        val ids = LinkedHashSet<String>()
+        for (id in section.getKeys(false)) {
+            val recipe = section.getConfigurationSection(id) ?: continue
+            if (!recipe.contains("display-only")) continue
+            if (!recipe.isBoolean("display-only")) throw IllegalArgumentException("recipes.$id.display-only must be true or false")
+            if (recipe.getBoolean("display-only")) ids += id
+        }
+        return ids
     }
 
     /**

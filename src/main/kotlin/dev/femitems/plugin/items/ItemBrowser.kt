@@ -406,11 +406,12 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                     val id = others[cell.index]
                     val icon = items.create(id) ?: continue
                     icon.amount = 1
+                    val takeThis = canTake && takeable(id)
                     icon.editMeta { meta ->
-                        meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1 · Shift-click: take a stack" else null))
+                        meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (takeThis) "Click: take 1 · Shift-click: take a stack" else null))
                     }
                     inventory.setItem(slot, icon)
-                    holder.actions[slot] = Action.ItemCell(id, canTake, here)
+                    holder.actions[slot] = Action.ItemCell(id, takeThis, here)
                 }
             }
         }
@@ -491,8 +492,9 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         player.openInventory(inventory)
     }
 
-    private fun piece(inventory: Inventory, holder: Holder, slot: Int, id: String, canTake: Boolean, staff: Boolean, here: Action) {
+    private fun piece(inventory: Inventory, holder: Holder, slot: Int, id: String, canTakeAny: Boolean, staff: Boolean, here: Action) {
         val icon = items.create(id) ?: return
+        val canTake = canTakeAny && takeable(id)
         icon.amount = 1
         icon.editMeta { meta -> meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1" else null)) }
         inventory.setItem(slot, icon)
@@ -694,8 +696,12 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         if (event.view.topInventory.getHolder(false) is Holder) event.isCancelled = true
     }
 
+    /** `display-only: true` items are only shown, never handed out. */
+    private fun takeable(id: String): Boolean = items.current.definitions[id]?.displayOnly != true
+
     private fun take(player: Player, id: String, stack: Boolean) {
         if (!player.hasPermission(GIVE_PERMISSION)) return // permission removed while the menu was open
+        if (items.current.definitions[id]?.displayOnly == true) return player.sendMessage(Messages.displayOnlyItem(id))
         val template = items.create(id) ?: return player.sendMessage(Messages.unknownCustomItem(id))
         val amount = if (stack) template.maxStackSize else 1
         for (size in ConfigParser.splitIntoStacks(amount, template.maxStackSize)) {

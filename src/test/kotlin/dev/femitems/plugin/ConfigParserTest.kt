@@ -114,6 +114,45 @@ class ConfigParserTest {
     }
 
     @Test
+    fun `display-only recipes are parsed but listed apart so they are never registered`() {
+        val yaml = YamlConfiguration().apply {
+            loadFromString(
+                """
+                mobs: {}
+                recipes:
+                  shown:
+                    type: shapeless
+                    ingredients: [BOOK, BLAZE_POWDER]
+                    result: { item: other:tome }
+                    display-only: true
+                  real:
+                    type: shapeless
+                    ingredients: [PAPER]
+                    result: { material: STONE }
+                    display-only: false
+                  plain:
+                    type: shapeless
+                    ingredients: [DIRT]
+                    result: { material: STONE }
+                """.trimIndent(),
+            )
+        }
+        val parsed = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator, customItems = mapOf("other:tome" to Material.BOOK))
+        assertEquals(listOf("shown", "real", "plain"), parsed.recipes.map { it.id }, "display-only recipes still load, for /items")
+        assertEquals(setOf("shown"), parsed.displayOnlyRecipes)
+
+        // A display-only recipe skipped for a missing item isn't listed either.
+        val missing = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator)
+        assertEquals(emptySet(), missing.displayOnlyRecipes)
+
+        val bad = YamlConfiguration().apply {
+            loadFromString("recipes:\n  r:\n    type: shapeless\n    ingredients: [DIRT]\n    result: { material: STONE }\n    display-only: maybe\n")
+        }
+        val error = assertFailsWith<IllegalArgumentException> { ConfigParser.parse(bad, testMaxStackSize, testEnchantmentValidator) }
+        assertEquals("recipes.r.display-only must be true or false", error.message)
+    }
+
+    @Test
     fun `shaped and shapeless recipes parse properly with metadata`() {
         val yaml = YamlConfiguration().apply {
             loadFromString(
@@ -704,7 +743,7 @@ class ConfigParserTest {
         assertEquals(setOf(Material.MUSIC_DISC_STAL, Material.MUSIC_DISC_WARD), ConfigParser.parse(config).blockedLoot)
         assertEquals(emptySet(), ConfigParser.parse(YamlConfiguration()).blockedLoot)
         val bad = YamlConfiguration().apply { loadFromString("blocked-loot: [MUSIC_DISC_NOPE]\n") }
-        assertContains(assertFailsWith<IllegalArgumentException> { ConfigParser.parse(bad) }.message.orEmpty(), "MUSIC_DISC_NOPE")
+        assertContains(assertFailsWith<IllegalArgumentException> { ConfigParser.parse(bad, testMaxStackSize, testEnchantmentValidator) }.message.orEmpty(), "MUSIC_DISC_NOPE")
         val notList = YamlConfiguration().apply { loadFromString("blocked-loot: MUSIC_DISC_STAL\n") }
         assertFailsWith<IllegalArgumentException> { ConfigParser.parse(notList) }
     }
@@ -717,7 +756,7 @@ class ConfigParserTest {
         val off = YamlConfiguration().apply { loadFromString("item-effects:\n  affect-players: false\n") }
         assertFalse(ConfigParser.parse(off).effectsAffectPlayers)
         val bad = YamlConfiguration().apply { loadFromString("item-effects:\n  affect-players: sometimes\n") }
-        assertContains(assertFailsWith<IllegalArgumentException> { ConfigParser.parse(bad) }.message.orEmpty(), "true or false")
+        assertContains(assertFailsWith<IllegalArgumentException> { ConfigParser.parse(bad, testMaxStackSize, testEnchantmentValidator) }.message.orEmpty(), "true or false")
         // Mobs always get hit effects; players only with the setting on.
         assertTrue(dev.femitems.plugin.items.effectLands(isPlayer = false, affectPlayers = false))
         assertFalse(dev.femitems.plugin.items.effectLands(isPlayer = true, affectPlayers = false))

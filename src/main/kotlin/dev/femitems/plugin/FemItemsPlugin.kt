@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import dev.femitems.plugin.items.ContentPackException
+import dev.femitems.plugin.items.CustomItemDefinition
 import dev.femitems.plugin.items.CustomItemService
 import dev.femitems.plugin.items.ItemBrowser
 import dev.femitems.plugin.items.AbilityService
@@ -128,6 +129,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(itemBrowser, this)
         server.pluginManager.registerEvents(abilities, this)
         server.pluginManager.registerEvents(perks, this)
+        server.pluginManager.registerEvents(dev.femitems.plugin.items.DeathKeeper(this, customItems), this)
         server.pluginManager.registerEvents(dev.femitems.plugin.items.PersonalItemGuard(customItems), this)
         server.servicesManager.register(dev.femitems.api.FemItemsSkins::class.java, skinApi, this, org.bukkit.plugin.ServicePriority.Normal)
         server.pluginManager.registerEvents(setBonuses, this)
@@ -464,6 +466,10 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             sender.sendMessage(Messages.unknownCustomItem(id))
             return 0
         }
+        if (customItems.current.definitions[id]?.displayOnly == true) {
+            sender.sendMessage(Messages.displayOnlyItem(id))
+            return 0
+        }
         for (target in targets) {
             target.scheduler.run(this, { _ ->
                 for (stackSize in ConfigParser.splitIntoStacks(amount, template.maxStackSize)) {
@@ -600,7 +606,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             )
             // Build every Bukkit recipe before touching live state, so a bad recipe fails the whole
             // reload up front instead of leaving the server half-reloaded after reporting success.
-            val recipes = parsed.recipes.flatMap { definition -> toBukkitRecipes(definition, items) }
+            checkDisplayOnly(parsed, items.definitions)
+            val recipes = parsed.recipes.filter { it.id !in parsed.displayOnlyRecipes }.flatMap { definition -> toBukkitRecipes(definition, items) }
             // A drop or recipe naming a missing custom item is left out; everything else still loads.
             for (entry in parsed.skipped) logger.warning("config.yml: $entry. Everything else in config.yml still loads.")
             val sources = dev.femitems.plugin.items.ItemSources.describe(parsed.recipes, parsed.mobRules) { id ->
@@ -621,6 +628,26 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             val location = if (line != null) "config.yml line $line" else "config.yml (line unavailable)"
             logger.warning("$location: $detail")
             LoadResult.Failure(line, detail)
+        }
+    }
+
+    /**
+     * A `display-only: true` item is never handed out, so a drop or a registered recipe that gives it would hand out
+     * a fake copy. Its recipe must be `display-only: true` too (shown in /items, made by the other plugin).
+     */
+    private fun checkDisplayOnly(parsed: ParsedConfig, definitions: Map<String, CustomItemDefinition>) {
+        fun displayOnly(id: String?) = id != null && definitions[id]?.displayOnly == true
+        for (recipe in parsed.recipes) {
+            if (recipe.id !in parsed.displayOnlyRecipes && displayOnly(recipe.result.customItem)) {
+                throw IllegalArgumentException("recipes.${recipe.id} makes ${recipe.result.customItem}, which is display-only; add display-only: true to the recipe so it is only shown in /items")
+            }
+        }
+        for (rule in parsed.mobRules) {
+            for (drop in rule.drops) {
+                if (displayOnly(drop.customItem)) {
+                    throw IllegalArgumentException("mobs.${rule.id} drops ${drop.customItem}, which is display-only (another plugin makes the real item)")
+                }
+            }
         }
     }
 

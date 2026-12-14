@@ -205,6 +205,12 @@ data class CustomItemDefinition(
     val permission: String? = null,
     /** Listed in the players' `/items` menu (false = staff only, e.g. ores players can't get). */
     val playerMenu: Boolean = true,
+    /**
+     * Only shown in `/items` (with its recipe), never handed out: another plugin makes the real item, FemItems just
+     * shows players what it looks like and how it's made. Nobody can take it from the menu or `/femitems give` it,
+     * and no drop or registered recipe may give it.
+     */
+    val displayOnly: Boolean = false,
     /** Announced to the whole server when a mob drops it. */
     val announce: Boolean = false,
     /** Hide the vanilla "When on Body / In Main Hand" attribute lines, for items whose lore says it all. */
@@ -693,6 +699,7 @@ class ContentPackLoader(
                 if (!PERMISSION.matches(it)) throw ContentPackException(file, "$where.permission must look like cosmetics.elytra.hearts (a-z, 0-9, _ - .)")
             },
             playerMenu = if (section.getBoolean("skin")) false else section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: true,
+            displayOnly = flag(section, "display-only", where, file),
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),
             repairWith = repairWith,
@@ -1163,7 +1170,7 @@ class ContentPackLoader(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
             "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "announce", "hide-attributes", "repair-with",
             "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file", "consume-effects", "placeable", "aura",
-            "held-scale",
+            "held-scale", "display-only",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")

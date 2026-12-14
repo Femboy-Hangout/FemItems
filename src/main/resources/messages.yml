@@ -29,6 +29,7 @@ items:
   custom-items-none: "none - add content packs to plugins/FemItems/contents/"
   # /femitems give. <id>; <amount>, <target>.
   unknown-item: "<color:#ff6b81>Unknown custom item: <id></color> <color:#a1a1aa>(see /femitems items)</color>"
+  display-only-item: "<color:#ff6b81><id> is display-only</color> <color:#a1a1aa>(another plugin makes the real item; it is only shown in /items)</color>"
   gave-item: "<color:#7ee8a2>Gave <amount>x <id> to <target>.</color>"
   players-only: "<color:#ff6b81>Only players can open the item browser.</color>"
   # /items particles: a player hides (or shows again) custom item particles: auras, on-hit and ability particles.
