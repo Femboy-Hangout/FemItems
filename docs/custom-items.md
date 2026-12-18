@@ -80,6 +80,7 @@ items:
 | `attributes` | Extra vanilla attributes while held or worn | [Attributes](#attributes) |
 | `max-durability`, `unbreakable`, `max-stack-size`, `enchants` | Durability, stacking and fixed enchantments | [Other options](#other-options) |
 | `category`, `player-menu` | Menu tab, and whether `/items` lists it | [Item menus](#item-menus) |
+| `display-only` | Only shown in `/items` with its recipe, never handed out (another plugin makes the real item) | [Showing another plugin's item](recipes.md#showing-another-plugins-item-and-recipe-display-only) |
 | `soulbound`, `announce` | Kept on death; server-wide drop announcement | [Soulbound and drop announcements](#soulbound-and-drop-announcements) |
 | `repair-with`, `prior-work` | Anvil repair item; starting anvil cost | [Repair item](#repair-item), [Prior work](#prior-work) |
 | `consume-effects` | What eating or drinking it gives | [Food effects](#food-effects-consume-effects) |
@@ -119,7 +120,7 @@ Names and lore take `&` colour codes or [MiniMessage](https://docs.advntr.dev/mi
 
 ### Soulbound and drop announcements
 
-`soulbound: true` keeps the item on death instead of dropping it. `announce: true` tells the whole server when a mob drops it (text: `rare-drop` in `messages.yml`; hover the item name to see it), and plays a toast sound for the player who gets it. That's the killer, or for a FemMobs boss the top damage dealer that FemMobs hands the loot to (not whoever landed the last hit); `max-per-hour` counts for that player too.
+`soulbound: true` keeps the item on death instead of dropping it: FemItems takes it out of the drops and the inventory at the very start of the death, before any other plugin (a graves plugin like GravesX) sees it, and puts it back in the same slot when the player respawns. `personal: true` items are kept the same way. A skin comes off items that drop (also before a graves plugin sees them). Any custom item that comes back into an inventory some other way, like from a grave, is brought up to date at once. `announce: true` tells the whole server when a mob drops it (text: `rare-drop` in `messages.yml`; hover the item name to see it), and plays a toast sound for the player who gets it. That's the killer, or for a FemMobs boss the top damage dealer that FemMobs hands the loot to (not whoever landed the last hit); `max-per-hour` counts for that player too.
 
 ### Repair item
 
@@ -337,7 +338,7 @@ categories:
     description: ["Dropped by bosses", "Soulbound"]
 ```
 
-Players don't see empty tabs; staff still see the Weapons and Tools entries. An item with `player-menu: false` is left out of `/items` (for example ores players can't get), but staff still see it in `/femitems gui`.
+Players don't see empty tabs; staff still see the Weapons and Tools entries. An item with `player-menu: false` is left out of `/items` (for example ores players can't get), but staff still see it in `/femitems gui`. An item with `display-only: true` is the other way round: it's listed with its recipe, but nobody can take it, not even staff, because another plugin makes the real one (see [Showing another plugin's item and recipe](recipes.md#showing-another-plugins-item-and-recipe-display-only)).
 
 ## Updating items players already have
 

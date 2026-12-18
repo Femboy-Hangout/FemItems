@@ -46,7 +46,8 @@ Parsing and building are **pure** (no server needed), so they're unit-tested dir
 | `CustomItemService.kt` | Holds `LoadedItems`; builds item stacks (`item_model`, equippable, attributes, PDC `femitems:item`), updates players' existing copies, sends the pack on join and on change, blocks custom items in vanilla recipes |
 | `ResourcePackBuilder.kt`, `BlockbenchModel.kt` | Builds the deterministic pack zip and SHA-1; Blockbench model import |
 | `PackServer.kt` | `ResourcePackSettings` (external, self-host, off), `ExternalPackVerifier` (downloads the uploaded pack off-thread and compares SHA-1), the optional built-in HTTP host |
-| `ItemPerkService.kt`, `AuraService.kt` | On-hit effects and auras |
+| `ItemPerkService.kt`, `AuraService.kt` | On-hit effects and auras; keeping players' copies of custom items up to date (join, held, pickup, inventory close, any slot change) |
+| `DeathKeeper.kt` | Death: sets soulbound and personal items aside at `LOWEST` (out of the drops and inventory, saved on the player) and gives them back on respawn; takes skins off items that drop |
 | `AbilityService.kt` | Right-click abilities; pure helpers (target finding, blink path) are unit-tested |
 | `SetBonusService.kt` | Armour set bonuses: effects, immunities, when-hit, heal-on-kill, weapon bonus |
 | `AnvilRepairService.kt` | `repair-with` |

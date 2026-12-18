@@ -91,13 +91,13 @@ The full list of item options is in [Custom items](docs/custom-items.md#all-item
 
 | What | How |
 | --- | --- |
-| See every custom item | `/items` (or `/customitems`). Opens a menu by category. Each item says how to get it: the recipe, the smithing upgrade, the furnace, or which mob drops it and how often. |
+| See every custom item | `/items` (or `/customitems`). Opens a menu by category. Each item says how to get it: the recipe, the smithing upgrade, the furnace, or which mob drops it and how often. Items another plugin makes can be listed too, with their recipe ([`display-only`](docs/recipes.md#showing-another-plugins-item-and-recipe-display-only)). |
 | Armour set bonuses | Wear all pieces of a set. The action bar says when the bonus turns on or off. `/items` shows each set's bonus. |
 | Item abilities | Right-click with the item in the air or at a block. Sneak to use it on chests and doors. If it's on cooldown, you're told how long is left. |
 | Hide item particles | `/items particles` hides auras, hit and ability particles for you only. Run it again to show them. It is remembered. |
 | Custom Jukebox | Place one, then right-click it with a music disc to play it for everyone nearby. Right-click again for the controls and volume. |
 | Music | `/femjukebox gui` or `/femjukebox play <song>` plays a song to you and the players near you. With FemCore, `/settings` → Music sets shuffle and your own volume. |
-| Soulbound and personal items | Soulbound items stay with you when you die. Personal items are bound to you and can't be dropped, stored or given away. |
+| Soulbound and personal items | Soulbound items stay with you when you die and come back in the same slot when you respawn. They never end up in a grave from a graves plugin. Personal items are bound to you and can't be dropped, stored or given away. |
 
 Players need the server resource pack to see the textures. Without it, custom items look like their base item.
 
@@ -155,4 +155,5 @@ Players need the server resource pack to see the textures. Without it, custom it
 | A drop never happens | `/femitems debug`, kill the mob, read the console: it shows the mob's type, name, tags and which rule matched or what blocked it. Run it again to turn it off. |
 | `/femitems reload` fails | The reply names the file and line; hover it for the exact error. The old config keeps running until it's fixed. |
 | A recipe or drop is "skipped" after reload | It names a custom item that isn't loaded (missing pack, removed item). The reply lists them. |
+| Soulbound items end up in graves (GravesX or another graves plugin) | Update FemItems: since 2.51.0 it sets them aside before any other plugin sees the death. If it still happens, the graves plugin takes items in some other way; tell us which one. |
 | Console lists "missing" settings | An update added settings. The defaults apply; add them to your file only if you want other values. |

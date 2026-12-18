@@ -1095,6 +1095,9 @@ class CustomItemsTest {
                 material: PAPER
                 texture: t
                 player-menu: false
+              tome:
+                material: BOOK
+                display-only: true
             """,
             "t",
         )
@@ -1122,6 +1125,9 @@ class CustomItemsTest {
         assertTrue(!plain.soulbound && !plain.announce && plain.onHit == null)
         assertTrue(plain.playerMenu, "items are in the players' menu by default")
         assertFalse(items.getValue("ore").playerMenu)
+        assertFalse(plain.displayOnly, "items are handed out normally by default")
+        assertTrue(items.getValue("tome").displayOnly)
+        assertTrue(items.getValue("tome").playerMenu, "a display-only item is still listed in /items")
 
         fun error(option: String): String {
             val folder = root.resolve("e-${System.nanoTime()}")
