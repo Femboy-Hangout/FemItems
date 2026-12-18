@@ -33,6 +33,10 @@
             <id>opencollab-releases</id>
             <url>https://repo.opencollab.dev/maven-releases</url>
         </repository>
+        <repository>
+            <id>opencollab</id>
+            <url>https://repo.opencollab.dev/main/</url>
+        </repository>
     </repositories>
 
     <dependencyManagement>
@@ -59,6 +63,13 @@
             <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-core</artifactId>
             <version>2.26.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- Optional: Bedrock players (Geyser + Floodgate) get forms instead of chest menus; brings Cumulus. Never shaded. -->
+        <dependency>
+            <groupId>org.geysermc.floodgate</groupId>
+            <artifactId>api</artifactId>
+            <version>2.2.4-SNAPSHOT</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

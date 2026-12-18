@@ -11,6 +11,9 @@ import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes
 import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver
+import dev.femitems.plugin.MessageTexts
+import dev.femitems.plugin.bedrock.BedrockForms
+import dev.femitems.plugin.bedrock.BedrockTexts
 import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
@@ -23,12 +26,14 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
 
     fun build(label: String = "femjukebox"): LiteralCommandNode<CommandSourceStack> =
         Commands.literal(label)
-            .executes { ctx -> ctx.reply(JukeboxMessages.help(ctx.isAdmin())) }
-            .then(Commands.literal("help").executes { ctx -> ctx.reply(JukeboxMessages.help(ctx.isAdmin())) })
+            .executes { ctx -> help(ctx) }
+            .then(Commands.literal("help").executes { ctx -> help(ctx) })
             .then(Commands.literal("gui").executes { ctx -> ctx.asPlayer { feature.menu.open(it, null) } })
             .then(Commands.literal("songs").executes { ctx ->
                 val catalog = music.catalog
-                ctx.reply(JukeboxMessages.songs(if (ctx.isAdmin()) catalog.ids else catalog.noteSongs.map(Song::id)))
+                val ids = if (ctx.isAdmin()) catalog.ids else catalog.noteSongs.map(Song::id)
+                BedrockTexts.sendLong(plugin, ctx.source.sender, "FemJukebox", JukeboxMessages.songs(ids)) { JukeboxMessages.songs(ids, "\n") }
+                Command.SINGLE_SUCCESS
             })
             .then(
                 Commands.literal("play").then(
@@ -71,6 +76,33 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
                 Command.SINGLE_SUCCESS
             })
             .build()
+
+    /**
+     * `/femjukebox help`. A Bedrock player gets a form: every command in its text, and the ones that need nothing
+     * typed after them as buttons that run them (in chat, clicking a line fills the command in).
+     */
+    private fun help(ctx: CommandContext<CommandSourceStack>): Int {
+        val admin = ctx.isAdmin()
+        val player = ctx.source.sender as? Player
+        if (player != null && BedrockForms.canUse(player)) {
+            val lines = JukeboxMessages.helpLines(admin)
+            val content = listOf(JukeboxMessages.helpHeader()) + lines.map { (command, key) -> JukeboxMessages.helpLine(command, key) }
+            val runnable = lines.flatMap { (command, key) ->
+                when {
+                    " | " in command -> command.removePrefix("/femjukebox ").split(" | ").map { "/femjukebox $it" to key }
+                    '<' in command || '[' in command -> emptyList()
+                    else -> listOf(command to key)
+                }
+            }
+            val buttons = runnable.map { (command, key) ->
+                BedrockForms.Button(BedrockTexts.button(Component.text(command), BedrockTexts.plain(MessageTexts.render("jukebox.help.$key")))) {
+                    player.performCommand(command.removePrefix("/"))
+                }
+            }
+            if (BedrockForms.menu(plugin, player, "FemJukebox", BedrockForms.legacy(content), buttons, null)) return Command.SINGLE_SUCCESS
+        }
+        return ctx.reply(JukeboxMessages.help(admin))
+    }
 
     private fun admin(name: String): LiteralArgumentBuilder<CommandSourceStack> =
         Commands.literal(name).requires { it.sender.hasPermission(JukeboxFeature.ADMIN_PERMISSION) }

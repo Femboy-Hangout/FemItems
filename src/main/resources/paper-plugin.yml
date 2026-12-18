@@ -12,6 +12,12 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
+    # Optional: Floodgate tells which players are on Bedrock; they get forms instead of chest menus (bedrock-forms).
+    # join-classpath: a Paper plugin can't see Floodgate's classes without it.
+    floodgate:
+      load: BEFORE
+      required: false
+      join-classpath: true
 permissions:
   femitems.reload:
     description: Allows /femitems (info), /femitems reload, /femitems debug, /femitems items, and /femitems gui (view only without femitems.give).

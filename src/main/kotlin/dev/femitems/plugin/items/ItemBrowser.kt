@@ -8,6 +8,8 @@ import dev.femitems.plugin.RecipeDefinition
 import dev.femitems.plugin.ShapedRecipeDefinition
 import dev.femitems.plugin.ShapelessRecipeDefinition
 import dev.femitems.plugin.SmithingRecipeDefinition
+import dev.femitems.plugin.bedrock.BedrockForms
+import dev.femitems.plugin.bedrock.BedrockTexts
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextColor
@@ -275,6 +277,10 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
     /** [staff]: opened with `/femitems gui` (ids, taking items) rather than the players' `/items`. */
     private class Holder(val staff: Boolean) : InventoryHolder {
         val actions = HashMap<Int, Action>()
+        /** Bedrock forms only: a short second line for a slot's button (e.g. a tab's item count). */
+        val details = HashMap<Int, String>()
+        /** The page this is, to show again after taking items from a Bedrock form. */
+        var here: Action? = null
         lateinit var backing: Inventory
         override fun getInventory(): Inventory = backing
     }
@@ -304,8 +310,10 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val rows = ((names.size + ItemCategories.GRID_COLUMNS - 1) / ItemCategories.GRID_COLUMNS).coerceIn(1, ItemCategories.GRID_ROWS)
         val size = (rows + 2) * 9
         val holder = Holder(staff)
-        val inventory = Bukkit.createInventory(holder, size, title(homeTitle(staff)))
+        val title = title(homeTitle(staff))
+        val inventory = Bukkit.createInventory(holder, size, title)
         holder.backing = inventory
+        holder.here = Action.Home
         for (slot in 0 until size) inventory.setItem(slot, pane(BORDER_PANE))
         for ((slot, name) in ItemCategories.centredSlots(names.size).zip(names)) {
             val style = style(name)
@@ -326,6 +334,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                 )
                 holder.actions[slot] = Action.OpenCategory(category.name, 0)
             }
+            holder.details[slot] = counts.joinToString(" · ")
             icon.amount = 1
             icon.editMeta { meta ->
                 meta.displayName(heading(name, style))
@@ -339,6 +348,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
             hideVanillaTooltip(icon)
             inventory.setItem(slot, icon)
         }
+        if (bedrockMenu(player, title, inventory, holder)) return
         player.openInventory(inventory)
     }
 
@@ -379,7 +389,8 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val style = style(name)
         val holder = Holder(staff)
         val suffix = if (pages > 1) " (${page + 1}/$pages)" else ""
-        val inventory = Bukkit.createInventory(holder, 54, title("${homeTitle(staff)} • $name$suffix"))
+        val title = title("${homeTitle(staff)} • $name$suffix")
+        val inventory = Bukkit.createInventory(holder, 54, title)
         holder.backing = inventory
         val border = pane(style?.pane ?: BORDER_PANE)
         for (slot in 0 until 54) {
@@ -399,6 +410,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         }
         val canTake = staff && player.hasPermission(GIVE_PERMISSION)
         val here = open(page)
+        holder.here = here
         for ((slot, cell) in ItemCategories.categoryLayout(sets.size, others.size, page)) {
             when (cell) {
                 is ItemCategories.Cell.SetIcon -> setIcon(inventory, holder, slot, sets[cell.index], here)
@@ -415,6 +427,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
             }
         }
         navigation(inventory, holder, page, pages, open)
+        if (bedrockMenu(player, title, inventory, holder)) return
         player.openInventory(inventory)
     }
 
@@ -440,6 +453,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         hideVanillaTooltip(icon)
         inventory.setItem(slot, icon)
         holder.actions[slot] = Action.OpenSet(set.id, from)
+        holder.details[slot] = "${set.pieces.size}-piece armour set"
     }
 
     private fun bonusLore(set: SetBonusDefinition): List<Component> =
@@ -456,12 +470,14 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val grouped = ItemCategories.group(shown(staff))
         val home = ItemCategories.setHomes(grouped, loadedSets())[set.id]?.let { name -> grouped.firstOrNull { it.name == name } }
         val holder = Holder(staff)
-        val inventory = Bukkit.createInventory(holder, 54, CustomItemService.legacy(set.name ?: set.key))
+        val title = CustomItemService.legacy(set.name ?: set.key)
+        val inventory = Bukkit.createInventory(holder, 54, title)
         holder.backing = inventory
         for (slot in 0 until 54) inventory.setItem(slot, pane(SET_PANE))
         val canTake = staff && player.hasPermission(GIVE_PERMISSION)
         val definitions = items.current.definitions
         val here = Action.OpenSet(set.id, back)
+        holder.here = here
         for (id in set.pieces) {
             val slot = when (definitions[id]?.armorSlot) {
                 ArmorSlot.HEAD -> SET_HEAD_SLOT
@@ -488,6 +504,9 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         }
         inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back"))
         holder.actions[BACK_SLOT] = back
+        // Bedrock: the pieces helmet to boots, then the weapons, then the buttons.
+        val order = listOf(SET_HEAD_SLOT, SET_CHEST_SLOT, SET_LEGS_SLOT, SET_FEET_SLOT) + SET_WEAPON_SLOTS + listOf(SET_TAKE_SLOT, BACK_SLOT)
+        if (bedrockMenu(player, title, inventory, holder, order)) return
         player.openInventory(inventory)
     }
 
@@ -527,6 +546,17 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
      * What the browser adds under an item's own lore: how to get it, then (staff only) its id and the take hint.
      */
     private fun extraLore(id: String, staff: Boolean, takeHint: String?): List<Component> {
+        val lore = infoLore(id, staff)
+        if (staff) takeHint?.let { lore += plain(it, NamedTextColor.GRAY) }
+        if (recipes[id].orEmpty().isNotEmpty()) {
+            if (!staff) lore += Component.empty()
+            lore += plain(if (takeHint != null) "Right-click: see the recipe" else "» Click to see the recipe", NamedTextColor.YELLOW)
+        }
+        return lore
+    }
+
+    /** How to get the item, then (staff only) its id. */
+    private fun infoLore(id: String, staff: Boolean): ArrayList<Component> {
         val lore = ArrayList<Component>()
         val how = sources[id].orEmpty()
         if (how.isNotEmpty()) {
@@ -537,11 +567,6 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         if (staff) {
             lore += Component.empty()
             lore += plain(id, NamedTextColor.DARK_GRAY)
-            takeHint?.let { lore += plain(it, NamedTextColor.GRAY) }
-        }
-        if (recipes[id].orEmpty().isNotEmpty()) {
-            if (!staff) lore += Component.empty()
-            lore += plain(if (takeHint != null) "Right-click: see the recipe" else "» Click to see the recipe", NamedTextColor.YELLOW)
         }
         return lore
     }
@@ -558,7 +583,9 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val recipe = list[index]
         val holder = Holder(staff)
         val suffix = if (list.size > 1) " (${index + 1}/${list.size})" else ""
-        val inventory = Bukkit.createInventory(holder, 54, title("Recipe • ${plainName(id)}$suffix"))
+        val title = title("Recipe • ${plainName(id)}$suffix")
+        if (recipeForm(player, title, id, list, index, back, staff)) return
+        val inventory = Bukkit.createInventory(holder, 54, title)
         holder.backing = inventory
         val inputs = RecipeLayout.inputs(recipe)
         val open = if (recipe is ShapedRecipeDefinition || recipe is ShapelessRecipeDefinition) RecipeLayout.GRID.flatten().toSet() else inputs.keys
@@ -670,9 +697,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                     take(player, action.id, stack = event.click == ClickType.SHIFT_LEFT || event.click == ClickType.SHIFT_RIGHT)
                 recipes[action.id].orEmpty().isNotEmpty() -> openRecipe(player, action.id, 0, action.back, staff)
             }
-            is Action.TakeSet -> if (staff) items.current.sets.firstOrNull { it.id == action.setId }?.let { set ->
-                orderedPieces(set).forEach { take(player, it, stack = false) }
-            }
+            is Action.TakeSet -> if (staff) takeSet(player, action.setId)
             else -> navigate(player, action, staff)
         }
     }
@@ -687,6 +712,113 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
             is Action.OpenRecipe -> openRecipe(player, action.id, action.index, action.back, staff)
             is Action.ItemCell, is Action.TakeSet -> Unit
         }
+    }
+
+    private fun takeSet(player: Player, setId: String) {
+        items.current.sets.firstOrNull { it.id == setId }?.let { set -> orderedPieces(set).forEach { take(player, it, stack = false) } }
+    }
+
+    // ---------------------------------------------------------------- Bedrock forms
+
+    /**
+     * A page as a Bedrock form: one button per clickable slot (in [order], else slot order), and the slots without
+     * an action (the tab's header, a set's bonus, "Page 1 of 3") as the form's text. Panes are left out.
+     */
+    private fun bedrockMenu(player: Player, title: Component, inventory: Inventory, holder: Holder, order: List<Int>? = null): Boolean {
+        if (!BedrockForms.canUse(player)) return false
+        val info = ArrayList<String>()
+        for (slot in 0 until inventory.size) {
+            val icon = inventory.getItem(slot) ?: continue
+            if (slot in holder.actions || icon.itemMeta?.isHideTooltip == true) continue
+            if (info.isNotEmpty()) info += ""
+            info += BedrockForms.legacy(icon.effectiveName())
+            icon.lore().orEmpty().mapTo(info, BedrockForms::legacy)
+        }
+        val buttons = (order ?: (0 until inventory.size).toList()).mapNotNull { slot ->
+            val action = holder.actions[slot] ?: return@mapNotNull null
+            val icon = inventory.getItem(slot) ?: return@mapNotNull null
+            BedrockForms.Button(BedrockTexts.button(icon, holder.details[slot])) { formAction(player, action, holder) }
+        }
+        return BedrockForms.menu(plugin, player, BedrockForms.legacy(title), info.joinToString("\n"), buttons, null)
+    }
+
+    /** A Bedrock button press: what the chest click does; an item opens its own small form (take / recipe). */
+    private fun formAction(player: Player, action: Action, holder: Holder) {
+        val staff = holder.staff
+        when (action) {
+            is Action.ItemCell -> itemForm(player, action, staff)
+            is Action.TakeSet -> {
+                if (staff) takeSet(player, action.setId)
+                holder.here?.let { navigate(player, it, staff) } // the chest stays open after taking
+            }
+            else -> navigate(player, action, staff)
+        }
+    }
+
+    /**
+     * One item for a Bedrock player: its lore and how to get it (Java players see that when hovering), with the
+     * clicks the chest has as buttons: take one, take a stack (staff with `femitems.give`), see the recipe, back.
+     */
+    private fun itemForm(player: Player, cell: Action.ItemCell, staff: Boolean) {
+        val icon = items.create(cell.id) ?: return navigate(player, cell.back, staff) // removed by a reload
+        val content = BedrockForms.legacy(icon.lore().orEmpty() + infoLore(cell.id, staff))
+        val buttons = ArrayList<BedrockForms.Button>()
+        if (staff && cell.take) {
+            buttons += BedrockForms.Button("Take 1") { take(player, cell.id, stack = false); itemForm(player, cell, staff) }
+            buttons += BedrockForms.Button("Take a stack") { take(player, cell.id, stack = true); itemForm(player, cell, staff) }
+        }
+        if (recipes[cell.id].orEmpty().isNotEmpty()) {
+            buttons += BedrockForms.Button("See the recipe") { openRecipe(player, cell.id, 0, cell.back, staff) }
+        }
+        buttons += BedrockForms.Button(BedrockTexts.BACK) { navigate(player, cell.back, staff) }
+        BedrockForms.menu(plugin, player, BedrockForms.legacy(icon.effectiveName()), content, buttons, null)
+    }
+
+    /**
+     * A recipe for a Bedrock player, written out: the station, the ingredients row by row, what it makes. Custom
+     * ingredients with a recipe of their own get a button to it, like clicking them in the chest.
+     */
+    private fun recipeForm(
+        player: Player, title: Component, id: String, list: List<RecipeDefinition>, index: Int, back: Action, staff: Boolean,
+    ): Boolean {
+        if (!BedrockForms.canUse(player)) return false
+        val recipe = list[index]
+        val station = station(recipe)
+        val lines = ArrayList<String>()
+        lines += BedrockForms.legacy(station.effectiveName())
+        station.lore().orEmpty().mapTo(lines, BedrockForms::legacy)
+        lines += ""
+        when (recipe) {
+            is ShapedRecipeDefinition -> recipe.shape.forEachIndexed { row, line ->
+                lines += "§dRow ${row + 1}:§r " + line.map { symbol -> recipe.ingredients[symbol]?.let(::ingredientName) ?: "-" }.joinToString(", ")
+            }
+            is ShapelessRecipeDefinition -> recipe.ingredients.map(::ingredientName).groupingBy { it }.eachCount()
+                .forEach { (name, count) -> lines += "§d${count}x§r $name" }
+            is CookingRecipeDefinition -> lines += "§dInput:§r " + ingredientName(recipe.ingredient)
+            is SmithingRecipeDefinition -> {
+                recipe.template?.let { lines += "§dTemplate:§r " + ingredientName(it) }
+                lines += "§dBase:§r " + ingredientName(recipe.base)
+                recipe.addition?.let { lines += "§dAddition:§r " + ingredientName(it) }
+            }
+        }
+        lines += ""
+        lines += "§dMakes:§r ${recipe.result.amount.coerceIn(1, 99)}x ${plainName(id)}"
+        val here = Action.OpenRecipe(id, index, back)
+        val buttons = ArrayList<BedrockForms.Button>()
+        RecipeLayout.inputs(recipe).values.filterIsInstance<Ingredient.Custom>().map { it.id }.distinct()
+            .filter { recipes[it].orEmpty().isNotEmpty() }
+            .forEach { ingredient ->
+                buttons += BedrockForms.Button("${plainName(ingredient)}\n§8See its recipe") { openRecipe(player, ingredient, 0, here, staff) }
+            }
+        if (index > 0) buttons += BedrockForms.Button("Previous recipe") { openRecipe(player, id, index - 1, back, staff) }
+        if (index < list.size - 1) buttons += BedrockForms.Button("Next recipe") { openRecipe(player, id, index + 1, back, staff) }
+        buttons += BedrockForms.Button(BedrockTexts.BACK) { navigate(player, back, staff) }
+        return BedrockForms.menu(plugin, player, BedrockForms.legacy(title), lines.joinToString("\n"), buttons, null)
+    }
+
+    private fun ingredientName(ingredient: Ingredient): String = when (ingredient) {
+        is Ingredient.Vanilla -> ingredient.material.key.key.split('_').joinToString(" ") { part -> part.replaceFirstChar { it.titlecase(Locale.ROOT) } }
+        is Ingredient.Custom -> plainName(ingredient.id)
     }
 
     @EventHandler(priority = EventPriority.LOW)

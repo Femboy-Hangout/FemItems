@@ -34,11 +34,12 @@ object JukeboxMessages {
     fun discOnlyTrack(): Component = render("disc-only")
     fun holdItemToMap(): Component = render("hold-item")
 
-    fun songs(ids: List<String>): Component = render(
+    /** [separator]: ", " in chat; a Bedrock form lists one per line. */
+    fun songs(ids: List<String>, separator: String = ", "): Component = render(
         "songs",
         value("count", ids.size),
         if (ids.isEmpty()) Placeholder.component("list", MessageTexts.render("jukebox.songs-none"))
-        else value("list", ids.joinToString(", ")),
+        else value("list", (if (separator == ", ") "" else separator) + ids.joinToString(separator)),
     )
 
     fun gaveJukebox(amount: Int, target: String): Component =
@@ -55,8 +56,22 @@ object JukeboxMessages {
         render("reload-failed").hoverEvent(HoverEvent.showText(Component.text(detail)))
 
     fun help(admin: Boolean): Component {
-        val builder = Component.text().append(render("help.header"))
-        val lines = buildList {
+        val builder = Component.text().append(helpHeader())
+        for ((command, key) in helpLines(admin)) builder.append(Component.newline()).append(helpLine(command, key))
+        return builder.build()
+    }
+
+    fun helpHeader(): Component = render("help.header")
+
+    /** One clickable help line; clicking fills the command in (without its arguments). */
+    fun helpLine(command: String, key: String): Component {
+        val suggestion = command.substringBefore(" <").substringBefore(" [").substringBefore(" |")
+        return Messages.commandLine(command, MessageTexts.text("jukebox.help.$key"), "$suggestion ")
+    }
+
+    /** The /femjukebox help commands and their description keys (`jukebox.help.<key>`). */
+    fun helpLines(admin: Boolean): List<Pair<String, String>> =
+        buildList {
             add("/femjukebox gui" to "gui")
             add("/femjukebox songs" to "songs")
             add("/femjukebox play <song>" to "play")
@@ -69,11 +84,4 @@ object JukeboxMessages {
                 add("/femjukebox reload" to "reload")
             }
         }
-        for ((command, key) in lines) {
-            val suggestion = command.substringBefore(" <").substringBefore(" [").substringBefore(" |")
-            builder.append(Component.newline())
-                .append(Messages.commandLine(command, MessageTexts.text("jukebox.help.$key"), "$suggestion "))
-        }
-        return builder.build()
-    }
 }

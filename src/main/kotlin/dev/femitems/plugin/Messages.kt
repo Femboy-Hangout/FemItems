@@ -34,11 +34,12 @@ object Messages {
         render("skipped-missing", value("count", entries.size))
             .hoverEvent(HoverEvent.showText(Component.text(entries.joinToString("\n"))))
 
-    fun customItems(ids: List<String>): Component = render(
+    /** [separator]: ", " in chat; a Bedrock form lists one per line. */
+    fun customItems(ids: List<String>, separator: String = ", "): Component = render(
         "custom-items",
         value("count", ids.size),
         if (ids.isEmpty()) Placeholder.component("list", MessageTexts.render("items.custom-items-none"))
-        else value("list", ids.joinToString(", ")),
+        else value("list", (if (separator == ", ") "" else separator) + ids.joinToString(separator)),
     )
 
     fun unknownCustomItem(id: String): Component = render("unknown-item", value("id", id))
@@ -112,7 +113,17 @@ object Messages {
 
     fun debugToggled(enabled: Boolean): Component = render(if (enabled) "debug-on" else "debug-off")
 
+    /** The /femitems info panel's commands and their description keys in messages.yml. */
+    val INFO_COMMANDS = listOf("/femitems reload" to "items.info.reload", "/femitems gui" to "items.info.gui", "/femitems debug" to "items.info.debug")
+
     fun info(version: String, platform: String, mobRules: Int, recipes: Int, debug: Boolean): Component {
+        val builder = Component.text().append(infoStats(version, platform, mobRules, recipes, debug))
+        for ((command, key) in INFO_COMMANDS) builder.append(Component.newline()).append(commandLine(command, MessageTexts.text(key)))
+        return builder.build()
+    }
+
+    /** The /femitems info panel's header and stats lines (also the text of its Bedrock form). */
+    fun infoStats(version: String, platform: String, mobRules: Int, recipes: Int, debug: Boolean): Component {
         val header = render("info.header", value("version", version), value("platform", platform))
         val stats = MessageTexts.render(
             "items.info.stats",
@@ -120,13 +131,7 @@ object Messages {
             value("recipes", recipes),
             Placeholder.component("debug", MessageTexts.render(if (debug) "items.info.debug-on" else "items.info.debug-off")),
         )
-        return Component.text()
-            .append(header)
-            .append(Component.newline()).append(stats)
-            .append(Component.newline()).append(commandLine("/femitems reload", MessageTexts.text("items.info.reload")))
-            .append(Component.newline()).append(commandLine("/femitems gui", MessageTexts.text("items.info.gui")))
-            .append(Component.newline()).append(commandLine("/femitems debug", MessageTexts.text("items.info.debug")))
-            .build()
+        return Component.text().append(header).append(Component.newline()).append(stats).build()
     }
 
     /**

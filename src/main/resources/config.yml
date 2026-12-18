@@ -1001,6 +1001,10 @@ item-effects:
 # false = only real vanilla items earn them; true = custom items count too (vanilla behaviour).
 custom-items-count-for-advancements: false
 
+# Bedrock players (Geyser + Floodgate) get native forms instead of chest menus (/items, /femitems gui, the jukebox)
+# and long chat texts. false = they get the Java menus.
+bedrock-forms: true
+
 # Custom items (ItemsAdder-style) live in plugins/FemItems/contents/<namespace>/ — see the README.
 # Recipes, smelting and mob drops can use them with "item: <namespace>:<id>" (results/drops) or
 # "<namespace>:<id>" (ingredients). FemItems builds a resource pack with their textures and sends it to players.

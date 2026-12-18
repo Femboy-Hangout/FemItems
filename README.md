@@ -101,6 +101,8 @@ The full list of item options is in [Custom items](docs/custom-items.md#all-item
 
 Players need the server resource pack to see the textures. Without it, custom items look like their base item.
 
+**Bedrock players** (Geyser + Floodgate) get native Bedrock forms instead of the chest menus (`/items`, `/femitems gui`, the jukebox controls) and instead of long chat texts (`/femitems`, `/femjukebox help`, song and item lists). An item's button shows its lore and how to get it, with Take and recipe buttons. Floodgate is optional; `bedrock-forms: false` in `config.yml` gives Bedrock players the Java menus.
+
 ## Commands
 
 `/femi` is short for `/femitems`.
@@ -137,7 +139,7 @@ Players need the server resource pack to see the textures. Without it, custom it
 
 | Path | What's in it |
 | --- | --- |
-| `config.yml` | `mobs:` drop rules, `recipes:`, `blocked-loot`, `resource-pack:`, item effects in PvP, advancements |
+| `config.yml` | `mobs:` drop rules, `recipes:`, `blocked-loot`, `resource-pack:`, item effects in PvP, advancements, `bedrock-forms` |
 | `messages.yml` | Every chat message, in [MiniMessage](https://docs.advntr.dev/minimessage/format.html). Set a prefix to `""` to remove it. A deleted or broken message falls back to the default. |
 | `contents/<namespace>/` | Content packs: `*.yml` item files, `textures/`, `models/` |
 | `resourcepack/femitems-items.zip` | The built pack to upload |

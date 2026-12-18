@@ -14,6 +14,8 @@ import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSele
 import com.mojang.brigadier.tree.LiteralCommandNode
 import dev.femitems.plugin.jukebox.JukeboxCommands
 import dev.femitems.plugin.jukebox.JukeboxFeature
+import dev.femitems.plugin.bedrock.BedrockForms
+import dev.femitems.plugin.bedrock.BedrockTexts
 import io.papermc.paper.ServerBuildInfo
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
@@ -210,10 +212,13 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         Commands.literal(label)
             .requires { source -> source.sender.hasPermission("femitems.reload") }
             .executes { context ->
-                context.source.sender.sendMessage(
+                val sender = context.source.sender
+                val platform = if (isFolia()) "Folia" else "Paper"
+                if (sender is Player && infoForm(sender, platform)) return@executes Command.SINGLE_SUCCESS
+                sender.sendMessage(
                     Messages.info(
                         version = pluginMeta.version,
-                        platform = if (isFolia()) "Folia" else "Paper",
+                        platform = platform,
                         mobRules = mobRules.size,
                         recipes = registeredRecipeKeys.size,
                         debug = debugMobDeaths.get(),
@@ -258,7 +263,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             )
             .then(
                 Commands.literal("items").executes { context ->
-                    context.source.sender.sendMessage(Messages.customItems(customItems.current.definitions.keys.toList()))
+                    val ids = customItems.current.definitions.keys.toList()
+                    BedrockTexts.sendLong(this, context.source.sender, "FemItems", Messages.customItems(ids)) { Messages.customItems(ids, "\n") }
                     Command.SINGLE_SUCCESS
                 },
             )
@@ -278,7 +284,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                     .requires { source -> source.sender.hasPermission("femitems.skin") }
                     .then(Commands.literal("list").executes { context ->
                         val ids = customItems.skins().map(dev.femitems.plugin.items.CustomItemDefinition::id)
-                        context.source.sender.sendMessage(Messages.skinList(ids.ifEmpty { listOf("-") }.joinToString(", ")))
+                        BedrockTexts.sendLong(this, context.source.sender, "FemItems", Messages.skinList(ids.ifEmpty { listOf("-") }.joinToString(", "))) {
+                            Messages.skinList("\n" + ids.ifEmpty { listOf("-") }.joinToString("\n"))
+                        }
                         Command.SINGLE_SUCCESS
                     })
                     .then(
@@ -385,6 +393,21 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 },
             )
             .build()
+
+    /**
+     * `/femitems` for a Bedrock player: the info lines as the form's text and the commands as buttons that run them
+     * (in chat, clicking a line fills the command in). False = not a Bedrock player: the chat panel instead.
+     */
+    private fun infoForm(player: Player, platform: String): Boolean {
+        if (!BedrockForms.canUse(player)) return false
+        val content = Messages.infoStats(pluginMeta.version, platform, mobRules.size, registeredRecipeKeys.size, debugMobDeaths.get())
+        val buttons = Messages.INFO_COMMANDS.map { (command, key) ->
+            BedrockForms.Button(BedrockTexts.button(Component.text(command), BedrockTexts.plain(MessageTexts.render(key)))) {
+                player.performCommand(command.removePrefix("/"))
+            }
+        }
+        return BedrockForms.menu(this, player, "FemItems", BedrockForms.legacy(content), buttons, null)
+    }
 
     /** `/items` is for everyone unless a permission plugin denies `femitems.items`. */
     private fun itemsAllowed(sender: CommandSender): Boolean =
@@ -585,6 +608,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             // Settings config.yml doesn't have yet (an update added them, or a line was deleted): console + jar default.
             // Report only - the code already falls back to the same defaults. mobs/recipes are the server's own lists.
             MissingKeys.check(this, "config.yml", newConfig, false, "mobs", "recipes")
+            dev.femitems.plugin.bedrock.BedrockForms.setEnabled(newConfig.getBoolean("bedrock-forms", true))
             // A bad resource-pack setting must never stop items, recipes and drops from loading.
             val settings = try {
                 ResourcePackSettings.from(newConfig.getConfigurationSection("resource-pack"))

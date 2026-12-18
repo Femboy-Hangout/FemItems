@@ -1,5 +1,8 @@
 package dev.femitems.plugin.jukebox
 
+import dev.femitems.plugin.bedrock.BedrockForms
+import dev.femitems.plugin.bedrock.BedrockTexts
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
@@ -91,7 +94,8 @@ class JukeboxMenu(
 
     private fun show(player: Player, jukebox: BlockPos?, page: Page, snapshot: JukeboxSnapshot?) {
         val holder = Holder(jukebox, page)
-        val inventory = Bukkit.createInventory(holder, 27, JukeboxItems.plain("Custom Jukebox • ${page.title}", NamedTextColor.LIGHT_PURPLE))
+        val title = JukeboxItems.plain("Custom Jukebox • ${page.title}", NamedTextColor.LIGHT_PURPLE)
+        val inventory = Bukkit.createInventory(holder, 27, title)
         holder.backing = inventory
         fun put(slot: Int, item: ItemStack, action: MenuAction?) {
             inventory.setItem(slot, item)
@@ -143,7 +147,29 @@ class JukeboxMenu(
                 put(26, button(Material.ARROW, "Back"), MenuAction.Open(Page.HOME))
             }
         }
+        if (showForm(player, title, inventory, holder)) return
         player.openInventory(inventory)
+    }
+
+    /**
+     * Bedrock players get the same page as a form: one button per clickable slot (same order, same action), and
+     * the slots without an action (e.g. "No disc inserted") as the form's text.
+     */
+    private fun showForm(player: Player, title: Component, inventory: Inventory, holder: Holder): Boolean {
+        if (!BedrockForms.canUse(player)) return false
+        val info = ArrayList<String>()
+        val buttons = ArrayList<BedrockForms.Button>()
+        for (slot in 0 until inventory.size) {
+            val item = inventory.getItem(slot) ?: continue
+            val action = holder.actions[slot]
+            if (action == null) {
+                info += BedrockForms.legacy(item.effectiveName())
+                continue
+            }
+            val detail = item.lore()?.firstOrNull()?.let(BedrockTexts::plain)
+            buttons += BedrockForms.Button(BedrockTexts.button(item, detail)) { perform(player, holder.jukebox, action) }
+        }
+        return BedrockForms.menu(plugin, player, BedrockForms.legacy(title), info.joinToString("\n"), buttons, null)
     }
 
     private fun button(material: Material, name: String, lore: String? = null): ItemStack = ItemStack(material).apply {
@@ -160,15 +186,26 @@ class JukeboxMenu(
         val player = event.whoClicked as? Player ?: return
         if (event.clickedInventory != event.view.topInventory) return
         val action = holder.actions[event.slot] ?: return
-        val jukebox = holder.jukebox
+        perform(player, holder.jukebox, action)
+    }
+
+    /** What a menu button does, from a chest click or a Bedrock form; on [player]'s thread. */
+    private fun perform(player: Player, jukebox: BlockPos?, action: MenuAction) {
         when (action) {
             is MenuAction.Open -> open(player, jukebox, action.page)
-            MenuAction.TogglePause -> music.togglePause(player, jukebox)
+            MenuAction.TogglePause -> {
+                music.togglePause(player, jukebox)
+                // The chest stays open; a form closed on the press, so show it again.
+                if (BedrockForms.canUse(player)) open(player, jukebox, Page.HOME)
+            }
             MenuAction.ToggleShuffle -> {
                 music.toggleShuffle(player)
                 open(player, jukebox, Page.HOME)
             }
-            MenuAction.Stop -> music.stop(player, jukebox)
+            MenuAction.Stop -> {
+                music.stop(player, jukebox)
+                if (BedrockForms.canUse(player)) open(player, jukebox, Page.HOME)
+            }
             is MenuAction.Volume -> changeVolume(player, jukebox, action.delta)
             is MenuAction.PlaySong -> {
                 player.closeInventory()
