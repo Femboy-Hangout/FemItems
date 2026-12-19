@@ -1,5 +1,6 @@
 package dev.femitems.plugin.items
 
+import dev.femitems.plugin.MessageTexts
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent
 import org.bukkit.GameMode
 import org.bukkit.Location
@@ -92,8 +93,8 @@ class LandsProtection private constructor(
 
 /** Pure placement maths, unit-tested without a server. */
 object Decorations {
-    /** At most this many decorations per chunk, so nobody can lag an area with hundreds of them. */
-    const val MAX_PER_CHUNK = 24
+    /** At most this many decorations per chunk, so nobody can lag an area with hundreds of them (`advanced.decorations-per-chunk`). */
+    @Volatile var MAX_PER_CHUNK = 24
 
     /**
      * The display's yaw for a player looking along [playerYaw], snapped to 45 degrees: a display entity turns its
@@ -140,7 +141,7 @@ class DecorationService(private val plugin: JavaPlugin, private val items: Custo
         if (!spot.isEmpty || spot.y >= spot.world.maxHeight) return
         if (occupied(spot)) return
         if (spot.chunk.entities.count(::isDecoration) >= Decorations.MAX_PER_CHUNK * 2) {
-            player.sendActionBar(net.kyori.adventure.text.Component.text("Too many decorations in this chunk", net.kyori.adventure.text.format.NamedTextColor.RED))
+            player.sendActionBar(MessageTexts.render("items.decorations-full"))
             return
         }
         val center = spot.location.add(0.5, 0.0, 0.5)

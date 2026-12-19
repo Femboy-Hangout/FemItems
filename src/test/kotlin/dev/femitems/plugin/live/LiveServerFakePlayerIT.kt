@@ -142,6 +142,16 @@ class LiveServerFakePlayerIT {
                     guestPlayer.sendCommand("femitems reload")
                     guestPlayer.assertNoChatContaining("[FemItems] Config reloaded.", sinceIndex = guestChatMark)
 
+                    // A fresh install puts the drops and recipes in their own folders, and config.yml only holds settings.
+                    for (folder in dev.femitems.plugin.ContentFiles.ALL) for (file in folder.bundled) {
+                        assertTrue(Files.isRegularFile(server.pluginDataDir().resolve(folder.name).resolve(file)), "[$platform] ${folder.name}/$file written on first start")
+                    }
+                    assertTrue(Files.readAllLines(server.pluginConfigFile()).none { it.startsWith("mobs:") || it.startsWith("recipes:") }, "[$platform] config.yml has no mobs:/recipes:")
+                    // The steps below set their drops and recipes in config.yml (still read): empty the folders so only those count.
+                    for (folder in dev.femitems.plugin.ContentFiles.ALL) for (file in folder.bundled) {
+                        Files.delete(server.pluginDataDir().resolve(folder.name).resolve(file))
+                    }
+
                     // 4. Write deterministic config with colorized mob drops + shaped/shapeless/book recipes & metadata
                     Files.writeString(
                         server.pluginConfigFile(),
@@ -229,8 +239,12 @@ class LiveServerFakePlayerIT {
                         "[$platform] Expected the missing bedrock-forms setting to be reported on reload:\n$reloadLog",
                     )
                     assertTrue(
-                        reloadLog.contains("[config.yml] 5 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
-                        "[$platform] Expected exactly five missing settings (own lists skipped):\n$reloadLog",
+                        reloadLog.contains("[config.yml] 'advanced' (the whole section) is missing"),
+                        "[$platform] Expected the missing advanced section to be reported on reload:\n$reloadLog",
+                    )
+                    assertTrue(
+                        reloadLog.contains("[config.yml] 6 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
+                        "[$platform] Expected exactly six missing settings (own lists skipped):\n$reloadLog",
                     )
 
                     // Every recipe-manager change makes the server re-send advancements, tags and the full recipe
@@ -478,6 +492,25 @@ class LiveServerFakePlayerIT {
                     opPlayer.sendCommand("femitems reload")
                     opPlayer.awaitChatContaining("[FemItems] Config error at line 6.", sinceIndex = opChatBeforeBadShape)
                     opPlayer.assertNoChatContaining("[FemItems] Config reloaded.", sinceIndex = opChatBeforeBadShape)
+
+                    // A mistake in a drops/ file names that file and its line, and keeps the previous content too.
+                    val liveDrops = server.pluginDataDir().resolve("drops").resolve("zz_live.yml")
+                    Files.writeString(
+                        liveDrops,
+                        """
+                        broken_live:
+                          entity: ZOMBIE
+                          entity-tag: test.broken_live
+                          drops:
+                            - { material: NOT_A_REAL_MATERIAL, min: 1, max: 1, chance: 1.0 }
+                        """.trimIndent() + "\n",
+                        StandardCharsets.UTF_8,
+                    )
+                    val opChatBeforeBadDrops = opPlayer.chatCount()
+                    opPlayer.sendCommand("femitems reload")
+                    opPlayer.awaitChatContaining("[FemItems] Error in drops/zz_live.yml at line 5.", sinceIndex = opChatBeforeBadDrops)
+                    opPlayer.assertNoChatContaining("[FemItems] Config reloaded.", sinceIndex = opChatBeforeBadDrops)
+                    Files.delete(liveDrops)
 
                     // Previously loaded recipes must still be registered after all the failed reloads
                     val logBeforeGive = server.readLog().length

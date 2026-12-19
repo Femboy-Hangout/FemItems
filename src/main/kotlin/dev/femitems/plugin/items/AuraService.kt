@@ -38,8 +38,8 @@ object Auras {
  * `/items particles`. [hidden] holds the online players who did; any thread may read it.
  */
 object ItemParticles {
-    /** How far away particles are seen (vanilla sends particles to players within 32 blocks). */
-    const val VIEW_RANGE = 32.0
+    /** How far away particles are seen (`advanced.particle-view-range`; vanilla sends particles within 32 blocks). */
+    @Volatile var VIEW_RANGE = 32.0
 
     val hidden: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 

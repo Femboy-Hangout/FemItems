@@ -1,0 +1,172 @@
+# FemItems recipes: every .yml file in plugins/FemItems/recipes/ is read (any name, sub-folders too); each
+# recipe's id must be unique across them. Edit, then /femitems reload.
+
+soulpiercer_bow:
+  type: shaped
+  shape:
+    - " E "
+    - "SBS"
+    - " E "
+  ingredients:
+    E: ECHO_SHARD
+    S: STRING
+    B: BOW
+  result:
+    item: custom:soulpiercer
+
+emberblade:
+  type: shaped
+  shape:
+    - " R "
+    - "MSM"
+  ingredients:
+    R: BLAZE_ROD
+    M: MAGMA_CREAM
+    S: IRON_SWORD
+  result:
+    item: custom:emberblade
+
+warlords_axe:
+  type: shaped
+  shape:
+    - "GIG"
+    - " A "
+  ingredients:
+    G: GOLD_INGOT
+    I: IRON_BLOCK
+    A: DIAMOND_AXE
+  result:
+    item: custom:warlords_axe
+
+aegis_shield:
+  type: shaped
+  shape:
+    - "AIA"
+    - " S "
+  ingredients:
+    A: AMETHYST_SHARD
+    I: IRON_BLOCK
+    S: SHIELD
+  result:
+    item: custom:aegis
+
+prospectors_pick:
+  type: shaped
+  shape:
+    - "AEA"
+    - " P "
+  ingredients:
+    A: AMETHYST_SHARD
+    E: EMERALD
+    P: DIAMOND_PICKAXE
+  result:
+    item: custom:prospectors_pick
+
+cloudstep_boots:
+  type: shaped
+  shape:
+    - "F F"
+    - "MBM"
+  ingredients:
+    F: FEATHER
+    M: PHANTOM_MEMBRANE
+    B: IRON_BOOTS
+  result:
+    item: custom:cloudstep_boots
+
+wayfarers_saddle:
+  type: shaped
+  shape:
+    - " G "
+    - "LSL"
+  ingredients:
+    G: GOLDEN_CARROT
+    L: LEATHER
+    S: SADDLE
+  result:
+    item: custom:wayfarers_saddle
+
+# ---- 2.38.0 crafted items. Basic: harvester's sickle, excavator's spade, angler's rod; middle: sunsteel glaive,
+# ---- thornwhip crossbow, Deepdweller set (in armor-sets.yml); special: blink shard (needs the End), radiant apple.
+harvesters_sickle_craft:
+  type: shaped
+  shape:
+  - 'DI '
+  - ' H '
+  - ' S '
+  ingredients:
+    D: DIAMOND
+    I: IRON_INGOT
+    H: HAY_BLOCK
+    S: STICK
+  result:
+    item: custom:harvesters_sickle
+excavators_spade_upgrade:
+  type: smithing
+  template: none
+  base: IRON_SHOVEL
+  addition: COPPER_BLOCK
+  result:
+    item: custom:excavators_spade
+anglers_rod_craft:
+  type: shaped
+  shape:
+  - '  B'
+  - ' RS'
+  - 'T S'
+  ingredients:
+    B: BAMBOO
+    R: FISHING_ROD
+    S: STRING
+    T: TROPICAL_FISH
+  result:
+    item: custom:anglers_rod
+sunsteel_glaive_craft:
+  type: shaped
+  shape:
+  - '  G'
+  - ' B '
+  - 'D  '
+  ingredients:
+    G: GOLD_BLOCK
+    B: BLAZE_ROD
+    D: DIAMOND
+  result:
+    item: custom:sunsteel_glaive
+thornwhip_crossbow_craft:
+  type: shaped
+  shape:
+  - 'VDV'
+  - 'FCF'
+  - 'VDV'
+  ingredients:
+    V: VINE
+    D: DIAMOND
+    F: FERMENTED_SPIDER_EYE
+    C: CROSSBOW
+  result:
+    item: custom:thornwhip_crossbow
+blink_shard_craft:
+  type: shaped
+  shape:
+  - 'ACA'
+  - 'CEC'
+  - 'ACA'
+  ingredients:
+    A: AMETHYST_SHARD
+    C: CHORUS_FRUIT
+    E: ENDER_PEARL
+  result:
+    item: custom:blink_shard
+radiant_apple_craft:
+  type: shaped
+  shape:
+  - 'GTG'
+  - 'TET'
+  - 'GTG'
+  ingredients:
+    G: GOLD_BLOCK
+    T: GHAST_TEAR
+    E: ENCHANTED_GOLDEN_APPLE
+  result:
+    item: custom:radiant_apple

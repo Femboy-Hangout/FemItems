@@ -29,6 +29,8 @@ Parsing and building are **pure** (no server needed), so they're unit-tested dir
 
 ## Config: drops and recipes
 
+`ContentFiles.kt` reads `drops/` and `recipes/`: each file is checked alone (wrapped as `mobs:`/`recipes:` and parsed) so an error is a `ContentPackException` with its file and line, then its entries are merged into the config under `mobs.<id>` / `recipes.<id>` (config.yml's own entries first; a duplicate id is skipped with a warning). The bundled folders are written only on a true first start (no config.yml before), so a server that removed its drops never gets them back. Every menu word is a key in `messages.yml` (`menus:`), read with `MessageTexts.words`. `advanced:` holds `Decorations.MAX_PER_CHUNK` and `ItemParticles.VIEW_RANGE`, set on each load.
+
 | File | What |
 | --- | --- |
 | `ConfigModels.kt` | Immutable data classes: `MobRule`, `DropRule`, the recipe definitions, `ParsedConfig`, `RolledDrop` |

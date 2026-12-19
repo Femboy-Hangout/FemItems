@@ -21,6 +21,9 @@ items:
   # A reload failed. Hovering the message shows the exact problem. <line>; <file> is the content pack file.
   config-error-at-line: "<color:#ff6b81>Config error at line <line>.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
   config-error: "<color:#ff6b81>Config error; see console.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
+  # A mistake in a file in drops/ or recipes/. <file>, <line>.
+  content-error-at-line: "<color:#ff6b81>Error in <file> at line <line>.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
+  content-error: "<color:#ff6b81>Error in <file>; see console.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
   pack-error-at-line: "<color:#ff6b81>Content pack error in <file> at line <line>.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
   pack-error: "<color:#ff6b81>Content pack error in <file>; see console.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
 
@@ -95,6 +98,62 @@ items:
     reload: "reload config.yml and messages.yml"
     gui: "browse custom items by category"
     debug: "toggle mob-death diagnostics"
+  # Action bar when a decoration can't be placed because its chunk is full.
+  decorations-full: "<red>Too many decorations in this chunk</red>"
+
+# The words in the /items menus (Java chest menus and Bedrock forms) and the item "How to get" lines. Plain words:
+# the menus colour them. Placeholders are listed next to each.
+menus:
+  home: "Items"
+  home-staff: "Custom items"
+  armor-sets: "Armor Sets"
+  back: "Back"
+  close: "Close"
+  back-to-categories: "Back to categories"
+  previous-page: "Previous page"
+  next-page: "Next page"
+  # <page>, <pages>
+  page: "Page <page> of <pages>"
+  take-one: "Take 1"
+  take-stack: "Take a stack"
+  click-take: "Click: take 1"
+  click-take-stack: "Click: take 1 · Shift-click: take a stack"
+  see-recipe: "See the recipe"
+  see-its-recipe: "See its recipe"
+  # <item>
+  recipe-title: "Recipe • <item>"
+  # <recipe>, <recipes>
+  recipe-page: "Recipe <recipe> of <recipes>"
+  previous-recipe: "Previous recipe"
+  next-recipe: "Next recipe"
+  crafting-table: "Crafting table"
+  smithing-table: "Smithing table"
+  any-arrangement: "Any arrangement"
+  # <time>
+  cooks-in: "Cooks in <time>"
+  how-to-get: "How to get:"
+  # How to get: <machines>, <ingredient> / <parts> / <mobs> (the first few; source-more adds the rest), <chance>.
+  source-smelt: "<machines>: smelt <ingredient>"
+  source-smithing: "Smithing table: <parts>"
+  source-drop: "Dropped by <mobs> (<chance>)"
+  source-more: " and <count> more"
+  # Armour sets. <pieces>
+  click-see-set: "Click to see the set"
+  set-details: "<pieces>-piece armour set"
+  full-set-bonus: "Full set bonus:"
+  wear-all: "Wear all <pieces> pieces for the bonus"
+  take-set: "Take the whole set"
+  # Set bonus lines: <things>, <hearts>, <weapons>, <bonus>.
+  freezing: "Freezing"
+  immune-to: "Immune to <things>"
+  heal-per-kill-one: "Heal <hearts> heart per kill"
+  heal-per-kill: "Heal <hearts> hearts per kill"
+  with-weapon: "With <weapons>: <bonus>"
+  # What attackers get: <chance> ("25%: " or nothing when it's always), <effects>; one effect: <effect>, <seconds>, <damage>.
+  when-hit: "Attackers get <chance><effects>"
+  when-hit-effect: "<effect> for <seconds>s"
+  when-hit-fire: "<seconds>s of fire"
+  when-hit-damage: "<damage> damage"
 
 # One command line in the /femitems and /femjukebox help lists. Clicking it fills the command in. <command>, <description>.
 command-line: "<color:#ff7eb6>  ▸</color> <color:#c084fc><command></color> <color:#a1a1aa>— <description></color>"

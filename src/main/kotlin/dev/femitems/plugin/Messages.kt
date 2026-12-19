@@ -90,7 +90,11 @@ object Messages {
     fun reloadInProgress(): Component = render("reload-in-progress")
 
     fun configError(line: Int?, detail: String, source: String = "config.yml"): Component {
-        val key = (if (source == "config.yml") "config-error" else "pack-error") + (if (line != null) "-at-line" else "")
+        val key = when {
+            source == "config.yml" -> "config-error"
+            source.startsWith("drops/") || source.startsWith("recipes/") -> "content-error"
+            else -> "pack-error"
+        } + (if (line != null) "-at-line" else "")
         return render(key, value("line", line ?: 0), value("file", source))
             .hoverEvent(HoverEvent.showText(Component.text(detail)))
     }

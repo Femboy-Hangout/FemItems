@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Mob drops live under `mobs:` in `plugins/FemItems/config.yml`. Drops are rolled when the mob dies and added to its vanilla drops.
+Mob drops live in `plugins/FemItems/drops/`: every `.yml` file there (any name, sub-folders too) holds rules by id, written without a `mobs:` line (`archer:`, `grunt:` at the left edge). The first start writes the bundled `forsaken.yml` and `vanilla.yml`; after that the folder is used as it is, so deleted rules stay deleted. A server from before 2.54.0 keeps its rules under `mobs:` in `config.yml`, which still works (an id in both places uses config.yml's). A mistake in a file names that file and line. Drops are rolled when the mob dies and added to its vanilla drops.
 
 ## Rules
 
@@ -61,7 +61,7 @@ Unknown enchantments and levels below 1 are reported on reload. `enchants` and `
 
 ## The default config
 
-The default config is the server's own: 30 mob rules (the FemMobs bosses, their minions and event mobs, and extra drops for ordinary mobs), the recipes, and `blocked-loot`. Boss weapons, boss armour, platinum and all recipes use the `custom:` content pack, so a fresh install without that pack loads the other drops and no recipes. A drop or recipe that names a custom item that isn't loaded (its content pack is missing, or the item was removed or commented out) is skipped: the console names it, the reloading admin is told how many were skipped (hover for the list), and everything else in `config.yml` still loads.
+The default config is the server's own: 30 mob rules (the FemMobs bosses, their minions and event mobs, and extra drops for ordinary mobs), the recipes, and `blocked-loot`. Boss weapons, boss armour, platinum and all recipes use the `custom:` content pack, so a fresh install without that pack loads the other drops and no recipes. A drop or recipe that names a custom item that isn't loaded (its content pack is missing, or the item was removed or commented out) is skipped: the console names it, the reloading admin is told how many were skipped (hover for the list), and everything else still loads.
 
 ## When a drop doesn't fire
 

@@ -51,10 +51,24 @@ class ConfigParserTest {
 
     @Test
     fun `bundled default config parses cleanly`() {
-        val text = checkNotNull(javaClass.classLoader.getResourceAsStream("config.yml")) {
-            "Bundled config.yml should be present on test classpath"
+        fun resource(name: String) = checkNotNull(javaClass.classLoader.getResourceAsStream(name)) {
+            "Bundled $name should be present on test classpath"
         }.use { String(it.readAllBytes(), StandardCharsets.UTF_8) }
-        val yaml = YamlConfiguration().apply { loadFromString(text) }
+        val settingsText = resource("config.yml")
+        val yaml = YamlConfiguration().apply { loadFromString(settingsText) }
+        // config.yml holds only settings now; the drops and recipes are the bundled drops/ and recipes/ files.
+        assertFalse(yaml.contains("mobs") || yaml.contains("recipes"), "config.yml has no content of its own")
+        val contentTexts = ContentFiles.ALL.flatMap { folder ->
+            folder.bundled.map { file -> folder to resource("${folder.name}/$file") }
+        }
+        for ((folder, fileText) in contentTexts) {
+            val file = YamlConfiguration().apply { loadFromString(fileText) }
+            for (id in file.getKeys(false)) {
+                assertFalse(yaml.contains("${folder.section}.$id"), "$id is in two bundled files")
+                yaml.createSection("${folder.section}.$id", file.getConfigurationSection(id)!!.getValues(false))
+            }
+        }
+        val text = settingsText + "\n" + contentTexts.joinToString("\n") { it.second }
         // The default is the live server's config: it names the custom: content pack's items.
         val activeLines = text.lines().filterNot { it.trimStart().startsWith("#") }.joinToString("\n")
         val customIds = Regex("""custom:[a-z0-9_]+""").findAll(activeLines).map { it.value }.toSet()

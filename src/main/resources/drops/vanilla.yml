@@ -1,0 +1,72 @@
+# FemItems mob drops: every .yml file in plugins/FemItems/drops/ is read (any name, sub-folders too); each
+# rule's id must be unique across them. Drops are added to the mob's own. Edit, then /femitems reload.
+
+# Mob drops are additional to the mob's vanilla drops.
+# entity: Bukkit EntityType, or ANY to match any base entity type.
+# entity-tag: required scoreboard tag that uniquely identifies this custom mob.
+# name-contains: case-insensitive custom name substring; set to "" to ignore the name
+# only when entity is a specific type.
+
+# ---- Ordinary (vanilla) mobs: no entity-tag. Farm safeguards are on by default for these rules:
+# ---- only player kills, no spawner mobs, players must deal at least half the mob's health themselves
+# ---- (min-player-damage: 0.5, against fall/void/cramming farms), and at most 20 kills per player per hour
+# ---- give the drops (max-per-hour: 20). Each can be changed per rule. Tagged FemMobs mobs use their own rules.
+vanilla_drowned:
+  entity: DROWNED
+  drops:
+    - { material: NAUTILUS_SHELL, chance: 0.03 }
+vanilla_guardian:
+  entity: GUARDIAN
+  drops:
+    - { material: PRISMARINE_SHARD, min: 1, max: 2, chance: 0.25 }
+vanilla_zombie:
+  entity: ZOMBIE
+  drops:
+    - { material: LEATHER, chance: 0.08 }
+vanilla_husk:
+  entity: HUSK
+  drops:
+    - { material: SAND, min: 1, max: 3, chance: 0.15 }
+vanilla_skeleton:
+  entity: SKELETON
+  drops:
+    - { material: BONE_MEAL, min: 2, max: 2, chance: 0.10 }
+vanilla_spider:
+  entity: SPIDER
+  drops:
+    - { material: COBWEB, chance: 0.03 }
+vanilla_creeper:
+  entity: CREEPER
+  drops:              # about 1% for one of 10 classic discs (not Stal or Ward: the pack makes those custom discs)
+    - { material: MUSIC_DISC_13, chance: 0.001 }
+    - { material: MUSIC_DISC_CAT, chance: 0.001 }
+    - { material: MUSIC_DISC_BLOCKS, chance: 0.001 }
+    - { material: MUSIC_DISC_CHIRP, chance: 0.001 }
+    - { material: MUSIC_DISC_FAR, chance: 0.001 }
+    - { material: MUSIC_DISC_MALL, chance: 0.001 }
+    - { material: MUSIC_DISC_MELLOHI, chance: 0.001 }
+    - { material: MUSIC_DISC_STRAD, chance: 0.001 }
+    - { material: MUSIC_DISC_11, chance: 0.001 }
+    - { material: MUSIC_DISC_WAIT, chance: 0.001 }
+vanilla_enderman:
+  entity: ENDERMAN
+  drops:
+    - { material: ENDER_EYE, chance: 0.01 }
+vanilla_witch:
+  entity: WITCH
+  drops:              # about 5% for one of three potions
+    - { material: POTION, chance: 0.017, potion: healing }
+    - { material: POTION, chance: 0.017, potion: swiftness }
+    - { material: POTION, chance: 0.017, potion: fire_resistance }
+vanilla_pillager:
+  entity: PILLAGER
+  drops:
+    - { material: EMERALD, min: 1, max: 2, chance: 0.10 }
+vanilla_rabbit:
+  entity: RABBIT
+  drops:
+    - { material: RABBIT_FOOT, chance: 0.10 }
+vanilla_phantom:
+  entity: PHANTOM
+  drops:
+    - { material: PHANTOM_MEMBRANE, chance: 0.15 }
