@@ -184,8 +184,13 @@ jukebox:
   # /femjukebox songs. <count>, <list>.
   songs: "<color:#c084fc>Songs (<count>):</color> <white><list></white>"
   songs-none: "none"
-  # <amount>, <target>, <title>.
-  gave-jukebox: "<color:#7ee8a2>Gave <amount> Custom Jukebox item(s) to <target>.</color>"
+  # <amount>, <target>, <title>; <kind> is Admin Jukebox or Custom Jukebox.
+  gave-jukebox: "<color:#7ee8a2>Gave <amount> <kind> item(s) to <target>.</color>"
+  # A Custom Jukebox (the craftable one) only plays the songs in player-jukebox.songs of jukebox/config.yml.
+  not-on-this-jukebox: "<color:#ff6b81>This Custom Jukebox can't play that song. Pick one from its Songs page.</color>"
+  # Disc storage of vanilla jukebox and the Admin Jukebox (sneak + right-click a vanilla one with an empty hand). <capacity>.
+  storage-full: "<color:#ff6b81>This jukebox's storage is full (<capacity> discs).</color>"
+  playlist-empty: "<color:#ff6b81>No discs stored yet. Click a disc in your inventory to store it.</color>"
   gave-disc: "<color:#7ee8a2>Gave ♫ <title> to <target>.</color>"
   mapped: "<color:#7ee8a2>Mapped the held item to <title>.</color>"
   # /femjukebox reload. <count>. Hovering the failure message shows the exact problem.
@@ -216,7 +221,39 @@ jukebox:
     play: "play a song to yourself and nearby players"
     controls: "control your playback"
     shuffle: "toggle random next song"
-    give: "give Custom Jukebox items"
+    give: "give jukeboxes (admin: every song, custom: the craftable one)"
     disc: "give a mapped disc"
     map: "map the held item to a song"
     reload: "convert NBS imports and reload songs"
+
+  # The jukebox menu and items. Plain words: the menu colours them.
+  menu:
+    jukebox: "Jukebox"
+    admin-jukebox: "Admin Jukebox"
+    custom-jukebox: "Custom Jukebox"
+    admin-lore: "Plays every song"
+    right-click: "Right-click for more options"
+    # Page names in the window title ("Admin Jukebox • Songs").
+    page-home: "home"
+    page-songs: "Songs"
+    page-custom-discs: "Custom discs"
+    page-discs: "Discs"
+    # <song>
+    playing: "Playing: <song>"
+    nothing-playing: "Nothing playing"
+    view-discs: "Click to view deposited discs"
+    browse: "Browse songs"
+    pause: "Pause / resume"
+    shuffle: "Toggle shuffle"
+    shuffle-on: "Currently on"
+    shuffle-off: "Currently off"
+    stop: "Stop"
+    custom-discs: "Custom discs (admin)"
+    # <volume>
+    volume-down: "Volume - (<volume>)"
+    volume-up: "Volume + (<volume>)"
+    storage: "Disc storage & playlist"
+    storage-about: "Store discs and play them in order or shuffled"
+    no-songs: "No songs here yet"
+    eject: "Click to eject this disc"
+    no-disc: "No disc inserted"

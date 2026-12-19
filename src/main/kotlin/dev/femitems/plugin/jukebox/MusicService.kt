@@ -22,8 +22,18 @@ data class BlockPos(val world: UUID, val x: Int, val y: Int, val z: Int) {
     }
 }
 
-/** Where and how a jukebox-sourced playback starts. [discToken] identifies the disc inserted for it, if any. */
-data class JukeboxStart(val pos: BlockPos, val volume: Float, val discToken: String?)
+/**
+ * Where and how a jukebox-sourced playback starts. [discToken] identifies the disc inserted for it, if any.
+ * [allowed] limits what shuffle may pick next (a Custom Jukebox's song list); null = every song.
+ */
+data class JukeboxStart(
+    val pos: BlockPos,
+    val volume: Float,
+    val discToken: String?,
+    val allowed: Set<String>? = null,
+    /** The jukebox's stored-disc playlist; when set, the playback moves through it instead of ending. */
+    val playlist: Playlist? = null,
+)
 
 /**
  * Folia-safe music playback.
@@ -60,6 +70,10 @@ class MusicService(
         @Volatile var at: Location,
         @Volatile var jukeboxVolume: Float,
         @Volatile var discToken: String?,
+        /** Song ids shuffle may pick next (lower case); null = every song. */
+        val allowed: Set<String>? = null,
+        /** The stored-disc playlist this playback moves through, if any. */
+        val playlist: Playlist? = null,
     ) {
         @Volatile var song: Song = song
             private set
@@ -132,6 +146,8 @@ class MusicService(
                 at = at,
                 jukeboxVolume = jukebox?.volume ?: settings().defaultVolume,
                 discToken = jukebox?.discToken,
+                allowed = jukebox?.allowed?.mapTo(HashSet()) { it.lowercase() },
+                playlist = jukebox?.playlist,
             )
             playbacks[id] = state
             if (song.isResourcePackTrack) dispatch(startResourceTrack(state), emptyMap())
@@ -170,6 +186,15 @@ class MusicService(
     }
 
     /** Stops playback at a jukebox that is being removed; its disc is handled by the caller. */
+    /** Discs were stored or taken out of the jukebox at [pos]: its playing playlist (if any) uses [songs] now. */
+    fun updatePlaylist(pos: BlockPos, songs: List<Song>) = global {
+        val state = playbackAt(pos)?.second ?: return@global
+        state.playlist?.replace(songs, state.song)
+    }
+
+    /** Whether a stored-disc playlist is playing at [pos]. */
+    fun playlistPlayingAt(pos: BlockPos): Boolean = playbackAt(pos)?.second?.playlist != null
+
     fun stopAt(pos: BlockPos) = global {
         playbackAt(pos)?.let { (owner, state) -> clear(owner, state, eject = false) }
     }
@@ -286,8 +311,21 @@ class MusicService(
         stopNotes(state)
         ejectDisc(state)
         val controller = Bukkit.getPlayer(owner)
-        if (owner in shuffle) {
-            val next = catalog.noteSongs.filter { it.id != state.song.id }.randomOrNull()
+        // A stored-disc playlist goes on to its next disc (it loops until stopped).
+        val playlist = state.playlist
+        if (playlist != null) {
+            val next = playlist.next()
+            if (next != null) {
+                state.switchTo(next)
+                if (next.isResourcePackTrack) emissions += startResourceTrack(state)
+                controller?.sendMessage(JukeboxMessages.nowPlaying(next.title))
+                return
+            }
+        } else if (owner in shuffle) {
+            val allowed = state.allowed
+            val next = catalog.noteSongs
+                .filter { it.id != state.song.id && (allowed == null || it.id.lowercase() in allowed) }
+                .randomOrNull()
             if (next != null) {
                 state.switchTo(next)
                 if (next.isResourcePackTrack) emissions += startResourceTrack(state)

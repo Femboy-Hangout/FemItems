@@ -182,7 +182,12 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             return
         }
         jukebox = try {
-            JukeboxFeature(this).also(JukeboxFeature::enable)
+            // The craftable Custom Jukebox is a content-pack item, looked up through the live custom-item service.
+            val items = object : dev.femitems.plugin.jukebox.JukeboxCustomItems {
+                override fun idOf(item: org.bukkit.inventory.ItemStack?): String? = customItems.idOf(item)
+                override fun create(id: String, amount: Int): org.bukkit.inventory.ItemStack? = customItems.create(id, amount)
+            }
+            JukeboxFeature(this, items).also(JukeboxFeature::enable)
         } catch (exception: Exception) {
             logger.log(Level.SEVERE, "Could not enable the jukebox feature", exception)
             null

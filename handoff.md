@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.54.1 on `main` (2026-12-19); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.55.0 on `main` (2026-12-19); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -580,7 +580,7 @@ Paper registers `femitems:femitems`, `femitems:femi` and `femitems:femjukebox` n
 ## Skyblock-ready configs (2026-12-19, branch `skyblock-config`, 2.54.0)
 FemItems is reused on a skyblock server, so its configs had to work for a different setup. Bundled config.yml is settings only; drops in `drops/` (forsaken.yml, vanilla.yml), recipes in `recipes/` (gear, platinum, armor-sets), via ContentFiles.kt (written on a true first start only; config.yml's own mobs:/recipes: still read and win on duplicate ids; per-file check gives `Error in drops/x.yml at line N`). Menu words in messages.yml (`menus:`, `jukebox.menu:`; MessageTexts.words), decoration action bar `items.decorations-full`. `advanced:` decorations-per-chunk / particle-view-range (6 missing settings in the live MissingKeys step now). The branch sits on local main's unpushed 2.53.0 jukebox commit.
 
-Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked onto e7e2cc4 WITHOUT the jukebox commit; jukebox menu words not moved there). The jukebox work (commit d38085a, labelled 2.53.0: Admin Jukebox, Custom Jukebox, disc storage, all switched off) is kept off `main` until it's finished; it's on branch `skyblock-config` under 3914433. Before releasing it, rebase it onto `main`, bump to the next minor version, and re-apply the jukebox.menu text moves from 3914433.
+Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked onto e7e2cc4 WITHOUT the jukebox commit; jukebox menu words not moved there). The jukebox work (commit d38085a, labelled 2.53.0: Admin Jukebox, Custom Jukebox, disc storage, all switched off) was kept off `main` at first; it came to `main` in 2.55.0, still switched off (see below).
 
 ## Content packs over several files (2.54.1)
 
@@ -589,6 +589,14 @@ Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked o
 - Docs: how to split a big pack (categories.yml, boss-loot.yml, sets.yml, ...).
 - Tested: unit test for a pack over several files (file names in errors, an id in two files refused) and a live Paper + Folia step (C2h2) that loads an item from a second file and checks the duplicate error.
 - The server's `custom` pack is now split this way on both the test and the live server: categories.yml, equipment.yml, crafted-gear.yml, armor-sets.yml, platinum.yml, boss-loot.yml, trophies.yml, skins.yml, sets.yml (and jukebox.yml on the test server). Same items, sets and order as the old items.yml, which is kept as `plugins/FemItems/items-before-split.yml.bak` outside the content folder.
+
+## Jukeboxes in, switched off (2.55.0)
+
+- The jukebox work from branch `skyblock-config` (d38085a + its jukebox.menu text moves in 3914433) is now on `main`: Admin Jukebox (`/femjukebox give ... admin`, every song, admin-only drop), Custom Jukebox (`... custom`, only `player-jukebox.songs`), disc storage and playlists, the personal `/femjukebox gui` menu called "Jukebox", 45 songs a page, and the jukebox menu words in messages.yml (`jukebox.menu:`).
+- Players see none of it yet: disc storage is off (`disc-storage.enabled: false` in jukebox/config.yml), the Custom Jukebox recipe is only a comment in the bundled `recipes/gear.yml` (existing servers never get those files), and the Custom Jukebox item is only listed in /items if a content pack defines `custom:custom_jukebox`.
+- Old Custom Jukebox blocks and items (from before this version) are Admin Jukeboxes now; broken by a player without `femjukebox.admin` they drop a plain jukebox.
+- Tested: unit tests (settings, recipe not in the bundled files) and the live Paper + Folia jukebox steps (J1-J15; J14 checks that sneak + right-click stays vanilla until `disc-storage.enabled: true`).
+- To turn things on later: `disc-storage.enabled: true` + `/femjukebox reload`; for the Custom Jukebox, add the `custom:custom_jukebox` item to the content pack and the recipe to a `recipes/` file (or config.yml `recipes:`).
 
 ## Keeping this file current
 

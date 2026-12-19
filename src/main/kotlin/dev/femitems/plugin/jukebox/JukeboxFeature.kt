@@ -19,7 +19,11 @@ import java.util.concurrent.atomic.AtomicReference
  * The jukebox / NBS music feature (formerly the standalone FemJukebox plugin), hosted by FemItems.
  * All of its files live in `plugins/FemItems/jukebox/`.
  */
-class JukeboxFeature(private val plugin: JavaPlugin) {
+class JukeboxFeature(
+    private val plugin: JavaPlugin,
+    /** FemItems' custom items: the craftable Custom Jukebox is one of them. */
+    val items: JukeboxCustomItems = JukeboxCustomItems.NONE,
+) {
     val folder: Path = plugin.dataFolder.toPath().resolve("jukebox")
     private val loader = SongCatalogLoader(folder, plugin.logger)
     private val reloadLock = Any()
@@ -30,7 +34,13 @@ class JukeboxFeature(private val plugin: JavaPlugin) {
 
     val music = MusicService(plugin) { settings }
     private val legacyDiscs = DepositedDiscStore(folder.resolve("deposited-discs.yml").toFile(), plugin)
-    val menu = JukeboxMenu(plugin, music, legacyDiscs)
+    val menu = JukeboxMenu(plugin, music, legacyDiscs, { settings }, items)
+    val playlists = JukeboxPlaylists(plugin, music) { settings }.also { playlists ->
+        menu.openPlaylist = playlists::open
+        menu.dropStored = playlists::dropStored
+        playlists.backToHome = { player, pos -> menu.open(player, pos) }
+        playlists.releaseInserted = menu::releaseInserted
+    }
 
     private var watcher: WatchService? = null
     private val pendingReload = AtomicReference<ScheduledTask?>()
@@ -44,6 +54,7 @@ class JukeboxFeature(private val plugin: JavaPlugin) {
         legacyDiscs.load()
         val count = reload()
         plugin.server.pluginManager.registerEvents(menu, plugin)
+        plugin.server.pluginManager.registerEvents(playlists, plugin)
         music.start()
         startWatcher()
         plugin.logger.info("Jukebox ready: loaded $count song(s).")

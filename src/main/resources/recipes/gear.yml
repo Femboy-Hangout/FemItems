@@ -170,3 +170,19 @@ radiant_apple_craft:
     E: ENCHANTED_GOLDEN_APPLE
   result:
     item: custom:radiant_apple
+
+# The craftable Custom Jukebox (a jukebox that plays the songs in player-jukebox.songs of
+# jukebox/config.yml). Not added yet: remove the # in front of these lines to add it. Its item
+# custom:custom_jukebox goes in the content pack's items.yml.
+# custom_jukebox:
+#   type: shaped
+#   shape:
+#   - 'ANA'
+#   - 'NDN'
+#   - 'ANA'
+#   ingredients:
+#     A: AMETHYST_SHARD
+#     N: NOTE_BLOCK
+#     D: DIAMOND
+#   result:
+#     item: custom:custom_jukebox

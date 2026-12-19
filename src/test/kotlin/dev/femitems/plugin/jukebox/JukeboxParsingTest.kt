@@ -244,7 +244,18 @@ class JukeboxParsingTest {
     @Test
     fun `settings parse bundled defaults and clamp bad values`() {
         val bundled = YamlConfiguration.loadConfiguration(resource("jukebox/config.yml").reader())
-        assertEquals(JukeboxSettings(), JukeboxSettings.from(bundled))
+        val newSongs = setOf("Pixel Sunrise", "Rainy Window", "Neon Highway", "Tavern Jig", "Smoky Room", "Cactus Road",
+            "Island Breeze", "Clockwork Waltz")
+        assertEquals(JukeboxSettings(playerSongs = newSongs), JukeboxSettings.from(bundled))
+        // Disc storage is off until the server switches it on.
+        assertFalse(JukeboxSettings.from(bundled).discStorage)
+        assertTrue(JukeboxSettings.from(YamlConfiguration().apply { set("disc-storage.enabled", true) }).discStorage)
+        // The Custom Jukebox recipe is in the bundled config.yml only as a comment, so nobody can craft it by default.
+        val femItemsConfig = YamlConfiguration.loadConfiguration(resource("config.yml").reader())
+        assertFalse(femItemsConfig.contains("recipes.custom_jukebox"))
+        for (file in dev.femitems.plugin.ContentFiles.RECIPES.bundled) {
+            assertFalse(YamlConfiguration.loadConfiguration(resource("recipes/$file").reader()).contains("custom_jukebox"))
+        }
 
         val custom = YamlConfiguration().apply {
             set("jukebox.bossbar", false)
@@ -262,6 +273,56 @@ class JukeboxParsingTest {
 
         val unknownColor = JukeboxSettings.from(YamlConfiguration().apply { set("jukebox.bossbar-color", "plaid") })
         assertEquals(net.kyori.adventure.bossbar.BossBar.Color.PURPLE, unknownColor.bossBarColor)
+    }
+
+    @Test
+    fun `the Custom Jukebox plays only its own songs, matched without case`() {
+        val settings = JukeboxSettings.from(YamlConfiguration().apply {
+            set("player-jukebox.item", " Custom:My_Jukebox ")
+            set("player-jukebox.songs", listOf("Pixel Sunrise", " ", "Tavern Jig"))
+        })
+        assertEquals("custom:my_jukebox", settings.playerJukeboxItem)
+        assertEquals(setOf("Pixel Sunrise", "Tavern Jig"), settings.playerSongs)
+        assertTrue(settings.playerMayPlay("pixel sunrise"))
+        assertFalse(settings.playerMayPlay("Rickroll"))
+        // Without the section: the default item, and no songs at all (nothing is playable rather than everything).
+        val empty = JukeboxSettings.from(YamlConfiguration())
+        assertEquals(JukeboxSettings.DEFAULT_PLAYER_ITEM, empty.playerJukeboxItem)
+        assertFalse(empty.playerMayPlay("Pixel Sunrise"))
+    }
+
+    @Test
+    fun `a playlist plays in order and loops, or shuffles without repeating the same song twice in a row`() {
+        fun song(id: String) = Song(id, id, 20f, 20, emptyList(), soundEvent = "minecraft:music_disc.$id")
+        val a = song("a"); val b = song("b"); val c = song("c")
+        val ordered = Playlist(listOf(a, b, c), shuffle = false)
+        assertEquals(listOf("a", "b", "c", "a", "b"), listOf(ordered.first()) .plus((1..4).map { ordered.next() }).map { it?.id })
+
+        val shuffled = Playlist(listOf(a, b, c), shuffle = true, random = java.util.Random(7))
+        var previous = shuffled.first()
+        repeat(50) {
+            val next = shuffled.next()
+            assertTrue(next != previous, "shuffle played ${next?.id} twice in a row")
+            previous = next
+        }
+        assertEquals("a", Playlist(listOf(a), shuffle = true).let { it.first(); it.next()?.id })
+        assertNull(Playlist(emptyList(), shuffle = false).first())
+
+        // A disc taken out while playing: carry on after the current song in the new list.
+        val changing = Playlist(listOf(a, b, c), shuffle = false)
+        changing.first(); changing.next() // b
+        changing.replace(listOf(a, c), current = b)
+        assertEquals("c", changing.next()?.id, "b is gone, so the song after it (c) comes next")
+        changing.replace(emptyList(), current = a)
+        assertNull(changing.next())
+    }
+
+    @Test
+    fun `jukebox tiers keep old jukeboxes as admin ones`() {
+        assertNull(JukeboxTier.of(null))
+        assertEquals(JukeboxTier.ADMIN, JukeboxTier.of(1))
+        assertEquals(JukeboxTier.PLAYER, JukeboxTier.of(2))
+        assertEquals(JukeboxTier.ADMIN, JukeboxTier.of(7))
     }
 
     // ------------------------------------------------------------------ catalog

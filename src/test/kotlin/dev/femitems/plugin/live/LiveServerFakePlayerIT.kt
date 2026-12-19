@@ -635,7 +635,16 @@ class LiveServerFakePlayerIT {
         val jukeboxConfig = server.pluginDataDir().resolve("jukebox").resolve("config.yml")
         val jukeboxLines = Files.readAllLines(jukeboxConfig, StandardCharsets.UTF_8)
         assertTrue(jukeboxLines.any { it.trimStart().startsWith("bossbar-color:") }, "[$platform] bossbar-color in jukebox/config.yml")
-        Files.write(jukeboxConfig, jukeboxLines.filterNot { it.trimStart().startsWith("bossbar-color:") }, StandardCharsets.UTF_8)
+        // 2.52.0: the craftable Custom Jukebox plays only livetest here (the bundled list names the new songs).
+        val bundledSongs = setOf("Pixel Sunrise", "Rainy Window", "Neon Highway", "Tavern Jig", "Smoky Room", "Cactus Road",
+            "Island Breeze", "Clockwork Waltz").map { "- $it" }.toSet()
+        assertTrue(jukeboxLines.any { it.trim() == "songs:" }, "[$platform] player-jukebox.songs in jukebox/config.yml")
+        Files.write(
+            jukeboxConfig,
+            jukeboxLines.filterNot { it.trimStart().startsWith("bossbar-color:") || it.trim() in bundledSongs }
+                .map { if (it.trim() == "songs:") "  songs: [livetest]" else it },
+            StandardCharsets.UTF_8,
+        )
         val logBeforeJukeboxReload = server.readLog().length
 
         val opChatBeforeReload = op.chatCount()
@@ -657,8 +666,8 @@ class LiveServerFakePlayerIT {
         guest.assertNoChatContaining("Gave", sinceIndex = guestChatBeforeSongs)
         assertTrue(
             guest.receivedItemsSnapshot().drop(guestItemsBeforeGive)
-                .none { it.dataComponentsPatch?.toString().orEmpty().contains("Custom Jukebox") },
-            "[$platform] Non-admin received a Custom Jukebox item",
+                .none { it.dataComponentsPatch?.toString().orEmpty().contains("Jukebox") },
+            "[$platform] Non-admin received a jukebox item",
         )
 
         // J3. Personal playback is heard by the player AND a nearby player, then finishes on its own.
@@ -693,9 +702,9 @@ class LiveServerFakePlayerIT {
         val opItemsBeforeGive = op.receivedItemCount()
         val opChatBeforeGive = op.chatCount()
         op.sendCommand("femjukebox give FakeOp 2")
-        op.awaitChatContaining("[FemJukebox] Gave 2 Custom Jukebox item(s) to FakeOp.", sinceIndex = opChatBeforeGive)
-        op.awaitItemMatching("Custom Jukebox item", sinceIndex = opItemsBeforeGive) { item ->
-            item.amount == 2 && item.dataComponentsPatch?.toString().orEmpty().contains("Custom Jukebox")
+        op.awaitChatContaining("[FemJukebox] Gave 2 Admin Jukebox item(s) to FakeOp.", sinceIndex = opChatBeforeGive)
+        op.awaitItemMatching("Admin Jukebox item", sinceIndex = opItemsBeforeGive) { item ->
+            item.amount == 2 && item.dataComponentsPatch?.toString().orEmpty().contains("Admin Jukebox")
         }
         server.sendConsoleCommand("clear FakeOp")
         Thread.sleep(500)
@@ -736,7 +745,7 @@ class LiveServerFakePlayerIT {
         op.useItemOnBlock(2, -60, 0)
         op.awaitChatContaining("[FemJukebox] Now playing: Live Test Tune", sinceIndex = opChatBeforeGui)
         op.useItemOnBlock(2, -60, 0)
-        val guiAtFirstJukebox = op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = screensBefore)
+        val guiAtFirstJukebox = op.awaitScreenTitleContaining("Admin Jukebox • home", sinceIndex = screensBefore)
         op.awaitChatContaining("[FemJukebox] Finished: Live Test Tune", sinceIndex = opChatBeforeGui)
         op.closeContainer(guiAtFirstJukebox) // a real player closes the menu before doing anything else
 
@@ -753,9 +762,9 @@ class LiveServerFakePlayerIT {
         val opChatBeforePlace = op.chatCount()
         val opItemsBeforePlace = op.receivedItemCount()
         op.sendCommand("femjukebox give FakeOp 1")
-        op.awaitChatContaining("[FemJukebox] Gave 1 Custom Jukebox item(s) to FakeOp.", sinceIndex = opChatBeforePlace)
-        op.awaitItemMatching("Custom Jukebox item to place", sinceIndex = opItemsBeforePlace) { item ->
-            item.dataComponentsPatch?.toString().orEmpty().contains("Custom Jukebox")
+        op.awaitChatContaining("[FemJukebox] Gave 1 Admin Jukebox item(s) to FakeOp.", sinceIndex = opChatBeforePlace)
+        op.awaitItemMatching("Admin Jukebox item to place", sinceIndex = opItemsBeforePlace) { item ->
+            item.dataComponentsPatch?.toString().orEmpty().contains("Admin Jukebox")
         }
         assertBlock(op, "2 -60 2", "minecraft:air", expected = true)
         // An entity in the space blocks placement. Something (a disc or orb from the jukebox before) can land there
@@ -800,19 +809,19 @@ class LiveServerFakePlayerIT {
         // J10. Empty-handed right-click opens the GUI (a vanilla jukebox would not), then drive it by clicks.
         var screens = op.openedScreenCount()
         op.useItemOnBlock(2, -60, 2)
-        var home = op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = screens)
+        var home = op.awaitScreenTitleContaining("Admin Jukebox • home", sinceIndex = screens)
 
         // Volume + raises this jukebox's shared volume and reopens the menu showing it.
         val opChatBeforeVolume = op.chatCount()
         screens = op.openedScreenCount()
         op.clickContainerSlot(home, 17)
         op.awaitChatContaining("[FemJukebox] Playback volume: 110%", sinceIndex = opChatBeforeVolume)
-        home = op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = screens)
+        home = op.awaitScreenTitleContaining("Admin Jukebox • home", sinceIndex = screens)
 
         // Browse songs -> pick "livelong" (slot 0; songs are sorted). It plays at the jukebox at 110%.
         screens = op.openedScreenCount()
         op.clickContainerSlot(home, 11)
-        val songsPage = op.awaitScreenTitleContaining("Custom Jukebox • Songs", sinceIndex = screens)
+        val songsPage = op.awaitScreenTitleContaining("Admin Jukebox • Songs", sinceIndex = screens)
         val opChatBeforeGuiPlay = op.chatCount()
         val opSoundsBeforeGuiPlay = op.soundCount()
         op.clickContainerSlot(songsPage, 0)
@@ -823,7 +832,7 @@ class LiveServerFakePlayerIT {
         // Pause / resume / stop from the GUI.
         screens = op.openedScreenCount()
         op.useItemOnBlock(2, -60, 2)
-        home = op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = screens)
+        home = op.awaitScreenTitleContaining("Admin Jukebox • home", sinceIndex = screens)
         op.clickContainerSlot(home, 12)
         op.awaitChatContaining("[FemJukebox] Playback paused.", sinceIndex = opChatBeforeGuiPlay)
         op.clickContainerSlot(home, 12)
@@ -838,7 +847,7 @@ class LiveServerFakePlayerIT {
         // Admin-only Custom discs page is reachable for an operator.
         screens = op.openedScreenCount()
         op.clickContainerSlot(home, 15)
-        op.closeContainer(op.awaitScreenTitleContaining("Custom Jukebox • Custom discs", sinceIndex = screens))
+        op.closeContainer(op.awaitScreenTitleContaining("Admin Jukebox • Custom discs", sinceIndex = screens))
 
         // J11. /femjukebox map turns a plain held item into a disc, which plays and is ejected via the GUI.
         server.sendConsoleCommand("clear FakeOp")
@@ -856,10 +865,10 @@ class LiveServerFakePlayerIT {
 
         screens = op.openedScreenCount()
         op.useItemOnBlock(2, -60, 2) // disc already inserted -> GUI, never a replacement
-        home = op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = screens)
+        home = op.awaitScreenTitleContaining("Admin Jukebox • home", sinceIndex = screens)
         screens = op.openedScreenCount()
         op.clickContainerSlot(home, 10)
-        val discsPage = op.awaitScreenTitleContaining("Custom Jukebox • Discs", sinceIndex = screens)
+        val discsPage = op.awaitScreenTitleContaining("Admin Jukebox • Discs", sinceIndex = screens)
         op.awaitSoundContaining("note_block.harp", sinceIndex = op.soundCount())
         val opItemsBeforeEject = op.receivedItemCount()
         val opStopsBeforeEject = op.stoppedSoundCount()
@@ -882,14 +891,140 @@ class LiveServerFakePlayerIT {
         op.awaitStoppedSoundContaining("note_block.harp", sinceIndex = opStopsBeforeBreak)
         Thread.sleep(1000)
         op.sendCommand("tp @e[type=minecraft:item,distance=..8] @s")
-        op.awaitItemMatching("Custom Jukebox item dropped by breaking", sinceIndex = opItemsBeforeBreak) { item ->
-            item.dataComponentsPatch?.toString().orEmpty().contains("Custom Jukebox")
+        op.awaitItemMatching("Admin Jukebox item dropped by breaking", sinceIndex = opItemsBeforeBreak) { item ->
+            item.dataComponentsPatch?.toString().orEmpty().contains("Admin Jukebox")
         }
         op.awaitItemMatching("inserted disc dropped by breaking", sinceIndex = opItemsBeforeBreak) { item ->
             item.dataComponentsPatch?.toString().orEmpty().contains("song_id")
         }
         op.assertNoChatContaining("Finished: Live Long Tune", sinceIndex = opChatBeforeBreak)
         server.sendConsoleCommand("effect clear FakeOp minecraft:haste")
+
+        // J13 (2.52.0). A Custom Jukebox (tier 2, the craftable kind) plays only player-jukebox.songs (livetest here):
+        // its Songs page lists only that, it refuses a disc of another song, and breaking it drops a Custom Jukebox.
+        op.sendCommand("tp @s 0.5 -60 0.5")
+        op.sendCommand("kill @e[type=minecraft:item]")
+        server.sendConsoleCommand("clear FakeOp")
+        op.sendCommand("""setblock 2 -60 -2 minecraft:jukebox{PublicBukkitValues:{"femjukebox:custom_jukebox":2b}}""")
+        Thread.sleep(500)
+        var customScreens = op.openedScreenCount()
+        op.useItemOnBlock(2, -60, -2)
+        val customHome = op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = customScreens)
+        customScreens = op.openedScreenCount()
+        op.clickContainerSlot(customHome, 11)
+        val customSongs = op.awaitScreenTitleContaining("Custom Jukebox • Songs", sinceIndex = customScreens)
+        // Slot 0 would be Live Long Tune (songs are sorted) if the list weren't filtered.
+        val opChatBeforeCustom = op.chatCount()
+        op.clickContainerSlot(customSongs, 0)
+        op.awaitChatContaining("[FemJukebox] Now playing: Live Test Tune", sinceIndex = opChatBeforeCustom)
+        op.awaitChatContaining("[FemJukebox] Finished: Live Test Tune", sinceIndex = opChatBeforeCustom)
+        // A disc of a song that isn't on the list stays in the hand.
+        op.sendCommand("femjukebox disc livelong")
+        op.awaitChatContaining("[FemJukebox] Gave ♫ Live Long Tune to FakeOp.", sinceIndex = opChatBeforeCustom)
+        holdItem(op, "minecraft:music_disc_13")
+        val opChatBeforeRefuse = op.chatCount()
+        op.useItemOnBlock(2, -60, -2)
+        op.awaitChatContaining("This Custom Jukebox can't play that song", sinceIndex = opChatBeforeRefuse)
+        op.assertNoChatContaining("Now playing", sinceIndex = opChatBeforeRefuse)
+        assertTrue(conditional(op, "execute if items entity @s weapon.mainhand minecraft:music_disc_13"), "[$platform] The Custom Jukebox took a disc of another song")
+        op.closeContainer(op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = customScreens))
+        // Breaking it drops a Custom Jukebox again, never an Admin Jukebox.
+        server.sendConsoleCommand("effect give FakeOp minecraft:haste 60 255 true")
+        val opItemsBeforeCustomBreak = op.receivedItemCount()
+        op.breakBlock(2, -60, -2)
+        Thread.sleep(1000)
+        op.sendCommand("tp @e[type=minecraft:item,distance=..8] @s")
+        val customDrop = op.awaitItemMatching("Custom Jukebox dropped by breaking", sinceIndex = opItemsBeforeCustomBreak) { item ->
+            item.dataComponentsPatch?.toString().orEmpty().contains("Custom Jukebox")
+        }
+        assertTrue("Admin Jukebox" !in customDrop.dataComponentsPatch.toString(), "[$platform] A broken Custom Jukebox dropped an Admin Jukebox")
+
+        // J14 (2.53.0). A vanilla jukebox stores discs for a playlist: sneak + right-click with an empty hand opens the
+        // storage page, clicking discs in your inventory stores them, Play in order plays them, Stop stops, clicking a
+        // stored disc takes it out, and breaking the jukebox drops what is still stored.
+        op.sendCommand("tp @s 0.5 -60 0.5")
+        op.sendCommand("kill @e[type=minecraft:item]")
+        server.sendConsoleCommand("clear FakeOp")
+        op.sendCommand("setblock 3 -60 -1 minecraft:jukebox")
+        server.sendConsoleCommand("give FakeOp minecraft:music_disc_cat")
+        server.sendConsoleCommand("give FakeOp minecraft:music_disc_13")
+        Thread.sleep(700)
+        assertTrue(conditional(op, "execute if items entity @s hotbar.0 minecraft:music_disc_cat"), "[$platform] Cat disc not in hotbar 0")
+        op.selectHotbarSlot(8) // an empty hand
+        Thread.sleep(300)
+        // 2.53.0: disc storage is off by default, so sneak + right-click stays vanilla (no storage page).
+        val screensWhileOff = op.openedScreenCount()
+        op.setSneaking(true)
+        Thread.sleep(300)
+        op.useItemOnBlock(3, -60, -1)
+        Thread.sleep(1500)
+        op.setSneaking(false)
+        assertEquals(screensWhileOff, op.openedScreenCount(), "[$platform] Disc storage opened while disc-storage.enabled is false")
+        val storageConfig = Files.readString(jukeboxConfig)
+        assertTrue(Regex("disc-storage:\\R  enabled: false") in storageConfig, "[$platform] disc-storage.enabled: false in the default jukebox/config.yml")
+        Files.writeString(jukeboxConfig, storageConfig.replace("  enabled: false", "  enabled: true"))
+        val opChatBeforeStorageOn = op.chatCount()
+        op.sendCommand("femjukebox reload")
+        op.awaitChatContaining("[FemJukebox] Loaded", sinceIndex = opChatBeforeStorageOn)
+        var playlistScreens = op.openedScreenCount()
+        op.setSneaking(true)
+        Thread.sleep(300)
+        op.useItemOnBlock(3, -60, -1)
+        var playlistPage = op.awaitScreenTitleContaining("Jukebox • Playlist", sinceIndex = playlistScreens)
+        op.setSneaking(false)
+        assertTrue("Admin" !in playlistPage.toString() && "Custom" !in playlistPage.toString(), "[$platform] Not a vanilla jukebox page: $playlistPage")
+        // Container slots 81 and 82 are hotbar slots 0 and 1 under a 6-row menu.
+        for ((hotbarSlot, title) in listOf(81 to "Cat", 82 to "13")) {
+            playlistScreens = op.openedScreenCount()
+            val slotsBefore = op.slotUpdateCount()
+            op.clickContainerSlot(playlistPage, hotbarSlot)
+            playlistPage = op.awaitScreenTitleContaining("Jukebox • Playlist", sinceIndex = playlistScreens)
+            op.awaitSlotUpdate("the stored $title disc", sinceIndex = slotsBefore) { update ->
+                update.containerId == playlistPage.id && update.slot == (hotbarSlot - 81) && "Click to take it out" in update.item.toString()
+            }
+        }
+        assertFalse(conditional(op, "execute if items entity @s container.* minecraft:music_disc_cat"), "[$platform] The stored Cat disc is still in the inventory")
+        val opChatBeforePlaylist = op.chatCount()
+        val opSoundsBeforePlaylist = op.soundCount()
+        op.clickContainerSlot(playlistPage, 45) // Play in order
+        op.awaitChatContaining("[FemJukebox] Now playing: Cat", sinceIndex = opChatBeforePlaylist)
+        op.awaitSoundContaining("music_disc.cat", sinceIndex = opSoundsBeforePlaylist)
+        // Stop, then take the Cat disc out again.
+        playlistScreens = op.openedScreenCount()
+        op.setSneaking(true)
+        Thread.sleep(300)
+        op.useItemOnBlock(3, -60, -1)
+        playlistPage = op.awaitScreenTitleContaining("Jukebox • Playlist", sinceIndex = playlistScreens)
+        op.setSneaking(false)
+        val opStopsBeforePlaylist = op.stoppedSoundCount()
+        op.clickContainerSlot(playlistPage, 47)
+        op.awaitStoppedSoundContaining("music_disc.cat", sinceIndex = opStopsBeforePlaylist)
+        playlistScreens = op.openedScreenCount()
+        op.clickContainerSlot(playlistPage, 0)
+        playlistPage = op.awaitScreenTitleContaining("Jukebox • Playlist", sinceIndex = playlistScreens)
+        Thread.sleep(500)
+        assertTrue(conditional(op, "execute if items entity @s container.* minecraft:music_disc_cat"), "[$platform] Taking the Cat disc out didn't give it back")
+        op.closeContainer(playlistPage)
+        // Breaking the jukebox drops the 13 disc that is still stored (and the jukebox, as in vanilla).
+        assertFalse(conditional(op, "execute if items entity @s container.* minecraft:music_disc_13"), "[$platform] The 13 disc should be stored, not held")
+        server.sendConsoleCommand("effect give FakeOp minecraft:haste 60 255 true")
+        op.breakBlock(3, -60, -1)
+        Thread.sleep(1000)
+        op.sendCommand("tp @e[type=minecraft:item,distance=..8] @s")
+        Thread.sleep(1000)
+        assertTrue(conditional(op, "execute if items entity @s container.* minecraft:music_disc_13"), "[$platform] Breaking the jukebox didn't drop its stored disc")
+        server.sendConsoleCommand("effect clear FakeOp minecraft:haste")
+
+        // J15 (2.53.0). The Admin Jukebox plays every kind of music: a plain vanilla disc too.
+        op.sendCommand("""setblock 3 -60 1 minecraft:jukebox{PublicBukkitValues:{"femjukebox:custom_jukebox":1b}}""")
+        Thread.sleep(500)
+        holdItem(op, "minecraft:music_disc_cat")
+        val opChatBeforeAdminDisc = op.chatCount()
+        op.useItemOnBlock(3, -60, 1)
+        op.awaitChatContaining("[FemJukebox] Now playing: Cat", sinceIndex = opChatBeforeAdminDisc)
+        op.sendCommand("femjukebox stop")
+        op.awaitChatContaining("[FemJukebox] Playback stopped.", sinceIndex = opChatBeforeAdminDisc)
+        op.sendCommand("setblock 3 -60 1 minecraft:air")
     }
 
     /** Writes a real PNG (solid colour) so the generated resource pack contains valid textures. */
@@ -1678,6 +1813,71 @@ class LiveServerFakePlayerIT {
         tomeMark = op.chatCount()
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = tomeMark)
+
+        // C9e (2.52.0). The craftable Custom Jukebox is a content-pack item with a jukebox base: /items shows it with its
+        // recipe, /femjukebox give ... custom hands out that item, and placing it makes a Custom Jukebox.
+        Files.writeString(gemsItemsFile, gemsBefore + "  custom_jukebox:\n    name: \"&dCustom Jukebox\"\n    material: JUKEBOX\n    category: gems\n")
+        val jukeboxRecipe = "recipes:\n  custom_jukebox_test:\n    type: shaped\n    shape: [ANA, NDN, ANA]\n" +
+            "    ingredients: { A: AMETHYST_SHARD, N: NOTE_BLOCK, D: DIAMOND }\n    result: { item: livetest:custom_jukebox }\n"
+        Files.writeString(tomeConfigFile, tomeConfigBefore.replaceFirst("recipes:\n", jukeboxRecipe))
+        val jukeboxSettingsFile = server.pluginDataDir().resolve("jukebox").resolve("config.yml")
+        val jukeboxSettingsBefore = Files.readString(jukeboxSettingsFile)
+        Files.writeString(jukeboxSettingsFile, jukeboxSettingsBefore.replace("item: custom:custom_jukebox", "item: livetest:custom_jukebox"))
+        var jukeMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = jukeMark)
+        op.sendCommand("femjukebox reload")
+        op.awaitChatContaining("[FemJukebox] Loaded", sinceIndex = jukeMark)
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.sendCommand("items")
+        val jukeHome = guest.awaitScreenTitleContaining("Items", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("the Gems entry", sinceIndex = guestSlots) { it.containerId == jukeHome.id && it.slot == 14 }
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(jukeHome, 14)
+        val jukeGems = guest.awaitScreenTitleContaining("Items • Gems", sinceIndex = guestScreens)
+        val jukeCell = guest.awaitSlotUpdate("the Custom Jukebox on the Gems page", sinceIndex = guestSlots) { update ->
+            update.containerId == jukeGems.id && "livetest:custom_jukebox" in update.item?.dataComponentsPatch?.toString().orEmpty()
+        }
+        assertTrue("Click to see the recipe" in jukeCell.item.toString(), "[$platform] /items: the Custom Jukebox has no recipe hint: ${jukeCell.item}")
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(jukeGems, jukeCell.slot)
+        val jukeRecipeScreen = guest.awaitScreenTitleContaining("Recipe • Custom Jukebox", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("the Custom Jukebox as the recipe's result", sinceIndex = guestSlots) { update ->
+            update.containerId == jukeRecipeScreen.id && update.slot == 25 && "livetest:custom_jukebox" in update.item?.dataComponentsPatch?.toString().orEmpty()
+        }
+        guest.closeContainer(jukeRecipeScreen)
+        // The given item is the content-pack item, and placing it makes a Custom Jukebox (found by its custom id).
+        op.sendCommand("tp @s 0.5 -60 0.5")
+        op.sendCommand("setblock -2 -60 2 minecraft:air")
+        op.sendCommand("kill @e[type=minecraft:item]")
+        // No `clear`: the teleport test below (C10) needs the ruby sword that's in the hotbar.
+        Thread.sleep(500)
+        jukeMark = op.chatCount()
+        val jukeItems = op.receivedItemCount()
+        op.sendCommand("femjukebox give FakeOp 1 custom")
+        op.awaitChatContaining("[FemJukebox] Gave 1 Custom Jukebox item(s) to FakeOp.", sinceIndex = jukeMark)
+        op.awaitItemMatching("the content-pack Custom Jukebox", sinceIndex = jukeItems) { item ->
+            item.dataComponentsPatch?.toString().orEmpty().contains("livetest:custom_jukebox")
+        }
+        holdItem(op, "minecraft:jukebox")
+        op.useItemOnBlock(-2, -61, 2) // top face of the ground -> places at (-2, -60, 2)
+        Thread.sleep(1000)
+        assertBlock(op, "-2 -60 2", "minecraft:jukebox", expected = true)
+        val jukeScreens = op.openedScreenCount()
+        op.useItemOnBlock(-2, -60, 2)
+        op.closeContainer(op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = jukeScreens))
+        op.sendCommand("setblock -2 -60 2 minecraft:air")
+        Files.writeString(jukeboxSettingsFile, jukeboxSettingsBefore)
+        Files.writeString(tomeConfigFile, tomeConfigBefore)
+        Files.writeString(gemsItemsFile, gemsBefore)
+        jukeMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = jukeMark)
+        op.sendCommand("femjukebox reload")
+        op.awaitChatContaining("[FemJukebox] Loaded", sinceIndex = jukeMark)
 
         // C10. Teleport ability (ruby sword: 5 blocks, 2 s cooldown): right-click dashes forward, a second
         // click right away says to wait and does not move, and a wall stops the dash in front of it.
@@ -2970,7 +3170,7 @@ class LiveServerFakePlayerIT {
                 visitor.awaitChatContaining("[FemJukebox] Shuffle enabled.", sinceIndex = chat)
                 val screens = visitor.openedScreenCount()
                 visitor.sendCommand("femjukebox gui")
-                val gui = visitor.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = screens)
+                val gui = visitor.awaitScreenTitleContaining("Jukebox • home", sinceIndex = screens)
                 visitor.clickContainerSlot(gui, 17)
                 visitor.awaitChatContaining("[FemJukebox] Playback volume: 110%", sinceIndex = chat)
                 visitor.awaitSoundContaining("note_block.harp", sinceIndex = sounds) // listener sets are populated

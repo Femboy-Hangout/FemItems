@@ -12,3 +12,23 @@ playback:
   default-volume: 1.0
   # Server ticks between playback clock steps (1 = smoothest).
   tick-interval: 1
+# Disc storage and playlists: sneak + right-click a vanilla jukebox with an empty hand to store up to 18 discs and
+# play them in order or shuffled; the Admin Jukebox gets a storage button in its menu. Off: vanilla jukeboxes act as
+# in vanilla. Discs already stored still drop when the jukebox is broken.
+disc-storage:
+  enabled: false
+# The Custom Jukebox players can craft. It works like the Admin Jukebox (/femjukebox give ... admin), but only
+# plays these songs: in its Songs page, from discs put in it, and on shuffle.
+player-jukebox:
+  # The content-pack item (items.yml) that is a Custom Jukebox; its base material must be jukebox.
+  item: custom:custom_jukebox
+  # Song ids, as /femjukebox songs lists them (the .nbs or .gnbs file name without the extension).
+  songs:
+    - Pixel Sunrise
+    - Rainy Window
+    - Neon Highway
+    - Tavern Jig
+    - Smoky Room
+    - Cactus Road
+    - Island Breeze
+    - Clockwork Waltz
