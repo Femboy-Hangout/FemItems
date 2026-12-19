@@ -74,6 +74,15 @@ class LoadedItems(
 
     companion object {
         val EMPTY = LoadedItems(emptyList(), emptyMap(), emptyMap(), null, ResourcePackSettings())
+
+        /**
+         * Whether players online must be sent the pack again after loading [loaded] over [previous]: the pack or its
+         * settings changed. That includes right after enabling ([previous] is [EMPTY]): after `plm reload FemItems`
+         * the players still online would otherwise keep the old pack until they rejoin. On a normal startup nobody
+         * is online yet, so it sends nothing.
+         */
+        fun packChanged(previous: LoadedItems, loaded: LoadedItems): Boolean =
+            loaded.resourcePack?.sha1 != previous.resourcePack?.sha1 || loaded.settings != previous.settings
     }
 }
 
@@ -181,8 +190,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
             }
         } else {
             externalStatus = ExternalPackStatus.NotConfigured
-            val changed = pack?.sha1 != previous.resourcePack?.sha1 || loaded.settings != previous.settings
-            if (changed && previous !== LoadedItems.EMPTY) sendToOnlinePlayers()
+            if (LoadedItems.packChanged(previous, loaded)) sendToOnlinePlayers()
         }
     }
 
