@@ -1146,6 +1146,29 @@ class LiveServerFakePlayerIT {
         op.awaitItemMatching("the textured shield with its own item model", sinceIndex = opItemsBeforeGear) { item ->
             item.dataComponentsPatch?.toString().orEmpty().contains("livegear:aegis")
         }
+
+        // C2h2 (2.54.1). A pack split over several files: an item in a second .yml file loads like one in items.yml,
+        //      and the same id in two files fails the reload, naming the file and the other one.
+        Files.writeString(gear.resolve("charms.yml"), "items:\n  split_charm:\n    material: PAPER\n    texture: item/aegis\n    player-menu: false\n", StandardCharsets.UTF_8)
+        val opChatBeforeSplit = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 7 custom items)", sinceIndex = opChatBeforeSplit)
+        val opItemsBeforeSplit = op.receivedItemCount()
+        op.sendCommand("femitems give FakeOp livegear:split_charm")
+        op.awaitItemMatching("the item from the pack's second file", sinceIndex = opItemsBeforeSplit) { item ->
+            item.dataComponentsPatch?.toString().orEmpty().contains("livegear:split_charm")
+        }
+        Files.writeString(gear.resolve("zz-copy.yml"), "items:\n  aegis:\n    material: PAPER\n    texture: item/aegis\n", StandardCharsets.UTF_8)
+        val logBeforeDuplicate = server.readLog().length
+        val opChatBeforeDuplicate = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("Content pack error in contents/livegear/zz-copy.yml at line 2", sinceIndex = opChatBeforeDuplicate)
+        server.awaitLog(Regex("""contents/livegear/zz-copy\.yml.*'aegis' is already in items\.yml"""), fromOffset = logBeforeDuplicate)
+        Files.delete(gear.resolve("zz-copy.yml"))
+        val opChatAfterDuplicate = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 7 custom items)", sinceIndex = opChatAfterDuplicate)
+
         server.sendConsoleCommand("clear FakeOp")
         gear.toFile().deleteRecursively()
 

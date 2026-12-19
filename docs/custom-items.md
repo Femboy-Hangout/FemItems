@@ -28,6 +28,20 @@ plugins/FemItems/contents/blossom_studios/
   textures/armor/platinum_layer_2.png     (64x32 worn armour: leggings)
 ```
 
+A big pack is easier to edit split over several files: `items:`, `sets:`, `equipment:` and `categories:` can be in any of them, and FemItems puts them together. For example:
+
+```
+plugins/FemItems/contents/custom/
+  categories.yml     the /items tabs: order, icons, colours
+  equipment.yml      worn-armour textures
+  crafted-gear.yml   items:
+  platinum.yml       items:
+  boss-loot.yml      items:
+  sets.yml           sets: (the set bonuses)
+```
+
+The files are read in alphabetical order, which is also the order items show up in a tab when one tab's items are spread over several files. An item, set or equipment id can only be in one file of a pack; the same id in two files is an error that names both files (since 2.54.1). Error messages name the file a mistake is in.
+
 ```yaml
 equipment:                       # worn-armour textures, referenced by armour items
   platinum:

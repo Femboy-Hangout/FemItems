@@ -1233,6 +1233,41 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `a pack can be split over several files, and an id in two files is refused`(@TempDir root: Path) {
+        pack(root, "ns", "categories:\n  Boss Loot: { color: \"#ff5c5c\" }\n", "plate_layer_1", "t")
+        val folder = root.resolve("ns")
+        fun write(name: String, yaml: String) = Files.writeString(folder.resolve(name), yaml)
+        write("equipment.yml", "equipment:\n  plate: { layer-1: plate_layer_1 }\n")
+        write(
+            "boss-loot.yml",
+            "items:\n" +
+                "  plate_helmet: { material: NETHERITE_HELMET, texture: t, equipment: plate, category: Boss Loot }\n" +
+                "  plate_boots: { material: NETHERITE_BOOTS, texture: t, equipment: plate, category: Boss Loot }\n",
+        )
+        val goodSets = "sets:\n  plate:\n    pieces: [plate_helmet, plate_boots]\n    attributes: { max_health: 2 }\n"
+        write("sets.yml", goodSets)
+        val pack = loader(root).load().single()
+        assertEquals(listOf("ns:plate_boots", "ns:plate_helmet"), pack.items.map { it.id }.sorted())
+        assertEquals(listOf("plate"), pack.sets.map { it.key })
+        assertEquals(listOf("Boss Loot"), pack.categories.map { it.name })
+        assertEquals("boss-loot.yml", pack.fileOf("items", "plate_helmet").name)
+        assertEquals("sets.yml", pack.fileOf("sets", "plate").name)
+
+        // A mistake names the file it's in, not items.yml.
+        write("sets.yml", goodSets.replace("plate_boots]", "ghost]"))
+        val setError = assertFailsWith<ContentPackException> { loader(root).load() }
+        assertEquals("sets.yml", setError.file.name)
+        assertContains(setError.message!!, "contents/ns/sets.yml sets.plate.pieces: unknown item 'ns:ghost'")
+        write("sets.yml", goodSets)
+
+        // The same item in two files: refused, naming both files.
+        write("trophies.yml", "items:\n  plate_boots: { material: PAPER, texture: t }\n")
+        val duplicate = assertFailsWith<ContentPackException> { loader(root).load() }
+        assertEquals("trophies.yml", duplicate.file.name)
+        assertContains(duplicate.message!!, "'plate_boots' is already in boss-loot.yml")
+    }
+
+    @Test
     fun `two pieces for the same slot can never complete a set`(@TempDir root: Path) {
         pack(
             root, "ns",

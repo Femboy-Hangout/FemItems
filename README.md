@@ -141,7 +141,7 @@ Players need the server resource pack to see the textures. Without it, custom it
 | `drops/` | Mob drop rules, one per id, in any `.yml` file there (sub-folders too). Written on the first start only: delete or replace them freely, nothing is put back. Older servers may still have them under `mobs:` in `config.yml`; that keeps working. |
 | `recipes/` | Recipes, the same way (older servers: `recipes:` in `config.yml`). |
 | `messages.yml` | Every chat message and the words in the `/items` menus (`menus:`), in [MiniMessage](https://docs.advntr.dev/minimessage/format.html). Set a prefix to `""` to remove it. A deleted or broken message falls back to the default. |
-| `contents/<namespace>/` | Content packs: `*.yml` item files, `textures/`, `models/` |
+| `contents/<namespace>/` | Content packs: `textures/`, `models/` and any number of `.yml` files with `items:`, `sets:`, `equipment:` and `categories:`, so a big pack can be split (e.g. `boss-loot.yml`, `sets.yml`); an id can only be in one of them ([how](docs/custom-items.md#content-packs)) |
 | `resourcepack/femitems-items.zip` | The built pack to upload |
 | `resourcepack/include/assets/` | Extra files copied into the pack (sounds, discs, translations) |
 | `jukebox/` | Jukebox settings and songs |

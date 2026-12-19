@@ -44,7 +44,7 @@ Parsing and building are **pure** (no server needed), so they're unit-tested dir
 
 | File | What |
 | --- | --- |
-| `CustomItems.kt` | The item model (`CustomItemDefinition`, sets, abilities, auras, equipment) and `ContentPackLoader`, which reads `contents/<namespace>/` and checks textures and models |
+| `CustomItems.kt` | The item model (`CustomItemDefinition`, sets, abilities, auras, equipment) and `ContentPackLoader`, which reads every `.yml` file in `contents/<namespace>/` and checks textures and models. `ContentPack.sources` remembers which file each item, set, equipment and category came from, for error messages and to refuse an id in two files |
 | `CustomItemService.kt` | Holds `LoadedItems`; builds item stacks (`item_model`, equippable, attributes, PDC `femitems:item`), updates players' existing copies, sends the pack on join and on change, blocks custom items in vanilla recipes |
 | `ResourcePackBuilder.kt`, `BlockbenchModel.kt` | Builds the deterministic pack zip and SHA-1; Blockbench model import |
 | `PackServer.kt` | `ResourcePackSettings` (external, self-host, off), `ExternalPackVerifier` (downloads the uploaded pack off-thread and compares SHA-1), the optional built-in HTTP host |
