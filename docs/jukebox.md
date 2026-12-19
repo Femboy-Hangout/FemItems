@@ -8,7 +8,7 @@ The jukebox feature (formerly the standalone **FemJukebox** plugin) plays Note B
 
 | File / folder | Purpose |
 | :--- | :--- |
-| `config.yml` | Bossbar on/off and color, hearing `radius` (default 32 blocks), `default-volume`, and `tick-interval`. |
+| `config.yml` | Bossbar on/off and color, hearing `radius` (default 32 blocks), `default-volume`, `tick-interval`, `disc-storage` (disc storage and playlists, off by default) and `player-jukebox` (the craftable Custom Jukebox's item and songs). |
 | `convert/` | Drop `.nbs` files here. They are converted to `.gnbs` in `gnbs/` (the originals are kept). |
 | `gnbs/` | GMusic-format `.gnbs` songs (timed rows, repeats, reusable parts, note stoppers, custom instruments). |
 | `gnbs-sounds.yml` | Maps custom-instrument sample paths (with or without `.ogg`) to resource-pack sound events. |
@@ -27,11 +27,11 @@ Drop `.nbs` files (from [Open Note Block Studio](https://opennbs.org)) into `con
 | Command | Permission | What it does |
 | :--- | :--- | :--- |
 | `/femjukebox` | — | Shows the command list. |
-| `/femjukebox gui` | — | Opens playback controls and the song list. |
+| `/femjukebox gui` | — | Opens your own playback controls and the song list (titled "Jukebox"; not tied to a jukebox block). |
 | `/femjukebox songs` | — | Lists songs (admins also see resource-pack disc tracks). |
 | `/femjukebox play <song>` | — | Plays a song to you and players within the radius. Disc-only tracks require `femjukebox.admin`. |
 | `/femjukebox pause` / `resume` / `stop` / `shuffle` | — | Controls your playback; shuffle picks a random song when one ends. |
-| `/femjukebox give [player] [amount]` | `femjukebox.admin` | Gives Custom Jukebox items. |
+| `/femjukebox give [player] [amount] [admin\|custom]` | `femjukebox.admin` | Gives jukeboxes: an **Admin Jukebox** (the default; every song) or a **Custom Jukebox** (`custom`; the craftable one with its own songs). |
 | `/femjukebox disc <song> [player]` | `femjukebox.admin` | Gives a disc mapped to a song. |
 | `/femjukebox map <song>` | `femjukebox.admin` | Maps the item in your main hand to a song, keeping its look and other data. |
 | `/femjukebox reload` | `femjukebox.admin` | Converts NBS imports and reloads songs and jukebox settings. |
@@ -42,6 +42,58 @@ Drop `.nbs` files (from [Open Note Block Studio](https://opennbs.org)) into `con
 
 FemCore's `/settings` menu (FemCore 1.0-039-DEV or newer) gets a **Music** page from FemItems: shuffle on/off, and your own playback volume (click louder, right-click quieter, 0–200%). Both last until you leave, like the commands. Its texts are `jukebox.settings` in `messages.yml`. Without FemCore nothing changes. Since 2.49.0 the shuffle button tells FemCore whether it's on (its glint override is set to `false` when off), so FemCore 1.0-040-DEV or newer shows a lime ON or gray OFF dye under it; the volume button has none.
 
-## Using a Custom Jukebox
+## Admin Jukebox and Custom Jukebox
 
-Place a Custom Jukebox item, then right-click it while holding a mapped disc (or a configured resource-pack disc) to insert it and start playback for everyone nearby. Right-clicking a jukebox that already holds a disc opens the GUI instead of replacing the disc. The disc pops out on top of the jukebox when the song ends, playback is stopped, or another song is chosen; the GUI's **Deposited discs** page ejects it into your inventory. The GUI's **Volume -/+** buttons change that jukebox's shared volume (0–200%), saved on the block. Breaking the jukebox stops playback and drops both the jukebox item and its disc. Ordinary jukeboxes keep vanilla behaviour. Resource-pack tracks cannot seek, so resuming one restarts it.
+There are three kinds of jukebox:
+
+| Jukebox | How you get it | Songs |
+| :--- | :--- | :--- |
+| **Vanilla jukebox** | Crafted as usual | Works exactly like vanilla, plus [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. |
+| **Admin Jukebox** | `/femjukebox give [player] [amount]` | All music: every song, plain vanilla discs, mapped discs and resource-pack discs, plus the admin **Custom discs** page for admins and [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. Jukeboxes and items from before 2.52.0 (called Custom Jukebox then) are Admin Jukeboxes. |
+| **Custom Jukebox** | Crafted, once you add its recipe (see below), or `/femjukebox give [player] [amount] custom` | Only the songs in `player-jukebox.songs` of `jukebox/config.yml`: its Songs page lists only those, it refuses discs of other songs (with a message), and shuffle only picks from them. |
+
+The Custom Jukebox is a content-pack item, so it shows up in `/items` with its recipe once both are added. Add it to your `items.yml` (the id must match `player-jukebox.item`, `custom:custom_jukebox` by default) with `material: jukebox`, for example:
+
+```yaml
+items:
+  custom_jukebox:
+    material: jukebox
+    name: "<gradient:#ff7eb6:#c084fc>Custom Jukebox</gradient>"
+    lore: ["<gray>Plays the server's own songs.", "<gray>Right-click it for the controls."]
+    category: Crafted Gear
+```
+
+The recipe isn't added by default: the bundled `config.yml` has it as `recipes.custom_jukebox`, commented out (amethyst shards in the corners, note blocks on the sides, a diamond in the middle). Remove the `#` in front of those lines and run `/femitems reload` to add it. Without the item, the recipe is skipped like any recipe for a missing item.
+
+```yaml
+# jukebox/config.yml
+player-jukebox:
+  item: custom:custom_jukebox
+  songs:
+    - Pixel Sunrise
+    - Rainy Window
+```
+
+Breaking a jukebox drops the same kind again. An Admin Jukebox only drops as one for players with `femjukebox.admin`; anyone else gets a plain jukebox, so admin jukeboxes don't spread. The Songs page has 45 songs a page, with **Previous page** / **Next page** buttons when there are more.
+
+## Disc storage and playlists
+
+Vanilla jukeboxes and the Admin Jukebox can store up to 18 discs and play them as a playlist (the Custom Jukebox can't; it only plays its own songs). It's **off by default**; switch it on in `jukebox/config.yml` and run `/femjukebox reload`:
+
+```yaml
+disc-storage:
+  enabled: true
+```
+
+While it's off, sneak + right-click does what it does in vanilla and the Admin Jukebox has no storage button. Discs stored while it was on stay stored and still drop when the jukebox is broken.
+
+- **Open the storage page:** sneak and right-click a vanilla jukebox with an empty hand (vanilla would pop the record out). On an Admin Jukebox, use **Disc storage & playlist** in its menu. Protection plugins (like Lands) that block using the jukebox also block this.
+- **Store a disc:** click it in your inventory while the page is open. A vanilla jukebox takes music discs; the Admin Jukebox takes anything it can play.
+- **Take one out:** click it on the page.
+- **Play in order** plays the stored discs one after another and starts over after the last; **Shuffle** picks a random different one each time; **Stop** stops. Storing or taking out discs while it plays updates the playlist.
+- The discs stay stored while they play (the sound comes from the jukebox, like a song), so a vanilla jukebox's own record slot is left alone: starting a playlist pops out a record that's in it, and putting a record in stops the playlist.
+- Breaking the jukebox, or an explosion or fire destroying it, drops the stored discs. They are saved on the block, so they survive restarts; a playlist that was playing doesn't start again by itself after a restart.
+
+## Using a jukebox
+
+Place an Admin Jukebox or Custom Jukebox item, then right-click it while holding a mapped disc (or a configured resource-pack disc) to insert it and start playback for everyone nearby. Right-clicking a jukebox that already holds a disc opens the GUI instead of replacing the disc. The disc pops out on top of the jukebox when the song ends, playback is stopped, or another song is chosen; the GUI's **Deposited discs** page ejects it into your inventory. The GUI's **Volume -/+** buttons change that jukebox's shared volume (0–200%), saved on the block. Breaking the jukebox stops playback and drops both the jukebox item and its disc. Ordinary jukeboxes keep vanilla behaviour. Resource-pack tracks cannot seek, so resuming one restarts it.

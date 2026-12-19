@@ -95,7 +95,7 @@ The full list of item options is in [Custom items](docs/custom-items.md#all-item
 | Armour set bonuses | Wear all pieces of a set. The action bar says when the bonus turns on or off. `/items` shows each set's bonus. |
 | Item abilities | Right-click with the item in the air or at a block. Sneak to use it on chests and doors. If it's on cooldown, you're told how long is left. |
 | Hide item particles | `/items particles` hides auras, hit and ability particles for you only. Run it again to show them. It is remembered. |
-| Custom Jukebox | Place one, then right-click it with a music disc to play it for everyone nearby. Right-click again for the controls and volume. |
+| Custom Jukebox | Place one, then pick a song from its menu or right-click it with a music disc to play it for everyone nearby. Admins give the Admin Jukebox, with every song; the server can also add a craftable Custom Jukebox with its own songs, and disc storage with playlists for jukeboxes ([both off by default](docs/jukebox.md#admin-jukebox-and-custom-jukebox)). |
 | Music | `/femjukebox gui` or `/femjukebox play <song>` plays a song to you and the players near you. With FemCore, `/settings` → Music sets shuffle and your own volume. |
 | Soulbound and personal items | Soulbound items stay with you when you die and come back in the same slot when you respawn. They never end up in a grave from a graves plugin. Personal items are bound to you and can't be dropped, stored or given away. |
 
@@ -133,7 +133,7 @@ Players need the server resource pack to see the textures. Without it, custom it
 | `femitems.give` | op | `/femitems give`, and taking items from `/femitems gui` |
 | `femitems.skin` | op | `/femitems skin ...` |
 | `femitems.skins.<namespace>.<skin>` | op | Wearing that skin (or the skin's own `permission:`) |
-| `femjukebox.admin` | op | `/femjukebox give`, `disc`, `map`, `reload`, disc-only tracks and the admin disc page |
+| `femjukebox.admin` | op | `/femjukebox give`, `disc`, `map`, `reload`, disc-only tracks, the admin disc page, and keeping an Admin Jukebox when breaking it |
 
 ## Files
 

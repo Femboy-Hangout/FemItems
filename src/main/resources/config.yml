@@ -982,6 +982,21 @@ recipes:
       D: DIAMOND
     result:
       item: custom:deepdweller_boots
+  # The craftable Custom Jukebox (a jukebox that plays the songs in player-jukebox.songs of
+  # jukebox/config.yml). Not added yet: remove the # in front of these lines to add it. Its item
+  # custom:custom_jukebox goes in the content pack's items.yml.
+  # custom_jukebox:
+  #   type: shaped
+  #   shape:
+  #   - 'ANA'
+  #   - 'NDN'
+  #   - 'ANA'
+  #   ingredients:
+  #     A: AMETHYST_SHARD
+  #     N: NOTE_BLOCK
+  #     D: DIAMOND
+  #   result:
+  #     item: custom:custom_jukebox
 
 # Vanilla items taken out of vanilla loot: a creeper killed by a skeleton, structure chests, and brushing
 # suspicious sand or gravel. Drops from the mobs: rules above are not affected. These four are the discs the
