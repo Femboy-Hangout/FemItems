@@ -1,0 +1,271 @@
+# FemItems mob drops: every .yml file in plugins/FemItems/drops/ is read (any name, sub-folders too); each
+# rule's id must be unique across them. Drops are added to the mob's own. Edit, then /femitems reload.
+
+# Mob drops are additional to the mob's vanilla drops.
+# entity: Bukkit EntityType, or ANY to match any base entity type.
+# entity-tag: required scoreboard tag that uniquely identifies this custom mob.
+# name-contains: case-insensitive custom name substring; set to "" to ignore the name
+# only when entity is a specific type.
+
+archer:
+  entity: SKELETON
+  entity-tag: "forsaken.archer"
+  name-contains: "Archer"
+  drops:
+    - { material: ARROW, min: 4, max: 8, chance: 0.90 }
+    - { material: BONE, min: 2, max: 4, chance: 0.60 }
+    - { material: STRING, min: 1, max: 3, chance: 0.35 }
+    - { material: GOLD_NUGGET, min: 2, max: 4, chance: 0.30 }
+    - { material: SPECTRAL_ARROW, min: 2, max: 4, chance: 0.20 }
+    - { material: EMERALD, min: 1, max: 1, chance: 0.15 }
+    - { material: BOW, min: 1, max: 1, chance: 0.08 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.03, random-enchantment: true }
+grunt:
+  entity: ZOMBIE
+  entity-tag: "forsaken.grunt"
+  name-contains: "Grunt"
+  drops:
+    - { material: ROTTEN_FLESH, min: 1, max: 3, chance: 0.60 }
+    - { material: IRON_NUGGET, min: 3, max: 6, chance: 0.60 }
+    - { material: GOLD_NUGGET, min: 2, max: 4, chance: 0.30 }
+    - { material: COOKED_BEEF, min: 1, max: 2, chance: 0.25 }
+    - { material: IRON_INGOT, min: 1, max: 1, chance: 0.20 }
+    - { material: EMERALD, min: 1, max: 2, chance: 0.22 }
+    - { material: EXPERIENCE_BOTTLE, min: 1, max: 1, chance: 0.10 }
+    - { material: IRON_SWORD, min: 1, max: 1, chance: 0.05 }
+champion:
+  entity: ANY
+  entity-tag: "forsaken.champion"
+  name-contains: "Champion"
+  drops:
+    # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+    - { item: custom:champion_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
+    # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+    - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+    - { material: GOLD_INGOT, min: 5, max: 8, chance: 1.0 }
+    - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
+    - { material: EMERALD, min: 4, max: 8, chance: 0.65 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
+    - { item: custom:champion_greatsword, min: 1, max: 1, chance: 0.15 }   # boss weapon
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
+    - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
+dreadbound:
+  entity: HUSK
+  entity-tag: "forsaken.dreadbound"
+  name-contains: "Dreadbound"
+  drops:
+    # Platinum: less than the Forsaken bosses, 25% for 2-4 nuggets. FemMobs gives every helper the same amount.
+    - { item: custom:platinum_nugget, min: 2, max: 4, chance: 0.25 }
+    - { material: GOLD_INGOT, min: 2, max: 4, chance: 0.65 }
+    - { material: EMERALD, min: 4, max: 8, chance: 1.0 }
+    - { material: IRON_INGOT, min: 3, max: 5, chance: 0.60 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.50, random-enchantment: true }
+    - { material: DIAMOND, min: 1, max: 2, chance: 0.75 }
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.10 }
+    - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.30 }
+ravager:
+  entity: VINDICATOR
+  entity-tag: "forsaken.ravager"
+  name-contains: "Ravager"
+  drops:
+    - { material: EMERALD, min: 1, max: 2, chance: 0.50 }
+    - { material: IRON_INGOT, min: 1, max: 3, chance: 0.50 }
+    - { material: GOLD_INGOT, min: 1, max: 2, chance: 0.25 }
+    - { material: DIAMOND, min: 1, max: 1, chance: 0.06 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.08, random-enchantment: true }
+    - { material: IRON_AXE, min: 1, max: 1, chance: 0.08 }
+    - { material: SADDLE, min: 1, max: 1, chance: 0.05 }
+
+# ---- FemMobs bosses and their minions (custom weapons are rare: 12% per boss kill) ----
+# The custom: drops (boss weapons, boss armour, platinum) need the custom: content pack (contents/custom/items.yml).
+# A drop or recipe naming a custom item that isn't loaded is skipped (and named in the console); the rest still loads.
+molten_warden:
+  entity: HUSK
+  entity-tag: "forsaken.molten_warden"
+  name-contains: "Molten Warden"
+  drops:
+    # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+    - { item: custom:molten_warden_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
+    # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+    - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+    # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+    - { item: custom:magmaforged_helmet, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:magmaforged_chestplate, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:magmaforged_leggings, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:magmaforged_boots, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:molten_mace, min: 1, max: 1, chance: 0.15 }   # boss weapon
+    - { material: GOLD_INGOT, min: 6, max: 10, chance: 1.0 }
+    - { material: MAGMA_CREAM, min: 3, max: 6, chance: 0.90 }
+    - { material: BLAZE_ROD, min: 2, max: 4, chance: 0.60 }
+    - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
+    - { material: ANCIENT_DEBRIS, min: 1, max: 1, chance: 0.10 }
+    - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
+
+cinder_thrall:
+  entity: ANY
+  entity-tag: "forsaken.cinder_thrall"
+  name-contains: ""
+  drops:
+    - { item: custom:phoenix_feather, min: 1, max: 1, chance: 0.03 }
+ember_blaze:
+  entity: ANY
+  entity-tag: "forsaken.ember_blaze"
+  name-contains: ""
+  drops:
+    - { item: custom:phoenix_feather, min: 1, max: 1, chance: 0.03 }
+molten_spawn:
+  entity: MAGMA_CUBE
+  entity-tag: "forsaken.molten_spawn"
+  name-contains: "Molten Spawn"
+  drops:
+    - { material: MAGMA_CREAM, min: 1, max: 2, chance: 0.40 }
+
+cosmic_wraith:
+  entity: WITHER_SKELETON
+  entity-tag: "forsaken.cosmic_wraith"
+  name-contains: "Cosmic Wraith"
+  drops:
+    # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+    - { item: custom:cosmic_wraith_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
+    # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+    - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+    # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+    - { item: custom:voidwoven_helmet, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:voidwoven_chestplate, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:voidwoven_leggings, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:voidwoven_boots, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:cosmic_sword, min: 1, max: 1, chance: 0.15 }   # boss weapon
+    - { material: AMETHYST_SHARD, min: 6, max: 12, chance: 1.0 }
+    - { material: ENDER_PEARL, min: 2, max: 4, chance: 0.80 }
+    - { material: EXPERIENCE_BOTTLE, min: 4, max: 8, chance: 0.70 }
+    - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
+    - { material: ECHO_SHARD, min: 1, max: 2, chance: 0.40 }
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
+    - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
+
+cosmic_shade:
+  entity: WITHER_SKELETON
+  entity-tag: "forsaken.cosmic_shade"
+  name-contains: "Cosmic Shade"
+  drops:
+    - { material: ENDER_PEARL, min: 1, max: 1, chance: 0.25 }
+
+hollow_reaper:
+  entity: SKELETON
+  entity-tag: "forsaken.hollow_reaper"
+  name-contains: "Hollow Reaper"
+  drops:
+    # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+    - { item: custom:hollow_reaper_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
+    # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+    - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+    # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+    - { item: custom:gravebound_helmet, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:gravebound_chestplate, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:gravebound_leggings, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:gravebound_boots, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:reapers_scythe, min: 1, max: 1, chance: 0.15 }   # boss weapon
+    - { material: BONE_BLOCK, min: 3, max: 6, chance: 1.0 }
+    - { material: SOUL_LANTERN, min: 1, max: 2, chance: 0.60 }
+    - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
+    - { material: WITHER_SKELETON_SKULL, min: 1, max: 1, chance: 0.15 }
+    - { material: ECHO_SHARD, min: 1, max: 2, chance: 0.35 }
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
+    - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
+
+lost_soul:
+  entity: VEX
+  entity-tag: "forsaken.lost_soul"
+  name-contains: "Lost Soul"
+  drops:
+    - { material: PHANTOM_MEMBRANE, min: 1, max: 1, chance: 0.30 }
+
+frost_jarl:
+  entity: STRAY
+  entity-tag: "forsaken.frost_jarl"
+  name-contains: "Frost Jarl"
+  drops:
+    # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+    - { item: custom:frost_jarl_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
+    # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+    - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+    # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+    - { item: custom:jarlsplate_helmet, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:jarlsplate_chestplate, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:jarlsplate_leggings, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:jarlsplate_boots, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:frost_axe, min: 1, max: 1, chance: 0.15 }   # boss weapon
+    - { material: BLUE_ICE, min: 4, max: 8, chance: 1.0 }
+    - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
+    - { material: PRISMARINE_CRYSTALS, min: 3, max: 6, chance: 0.60 }
+    - { material: GOLDEN_APPLE, min: 1, max: 2, chance: 0.50 }
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
+
+frost_wisp:
+  entity: STRAY
+  entity-tag: "forsaken.frost_wisp"
+  name-contains: "Frost Wisp"
+  drops:
+    - { material: SNOWBALL, min: 2, max: 4, chance: 0.70 }
+    - { material: ARROW, min: 2, max: 4, chance: 0.50 }
+
+storm_ronin:
+  entity: ZOMBIE
+  entity-tag: "forsaken.storm_ronin"
+  name-contains: "Storm Ronin"
+  drops:
+    # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+    - { item: custom:storm_ronin_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
+    # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+    - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+    # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+    - { item: custom:stormcaller_helmet, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:stormcaller_chestplate, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:stormcaller_leggings, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:stormcaller_boots, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:storm_katana, min: 1, max: 1, chance: 0.15 }   # boss weapon
+    - { material: COPPER_INGOT, min: 8, max: 16, chance: 1.0 }
+    - { material: LIGHTNING_ROD, min: 1, max: 2, chance: 0.70 }
+    - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
+    - { material: BREEZE_ROD, min: 1, max: 3, chance: 0.40 }
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
+    - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
+
+venom_stalker:
+  entity: BOGGED
+  entity-tag: "forsaken.venom_stalker"
+  name-contains: "Venom Stalker"
+  drops:
+    # Trophy: sure on a player's first kill of this boss, then 10% (the one who gets the loot).
+    - { item: custom:venom_stalker_trophy, min: 1, max: 1, chance: 0.10, first-kill-chance: 1.0 }
+    # Platinum comes only from bosses: 50% for 4-6 nuggets (9 make an ingot). FemMobs gives every helper the same amount.
+    - { item: custom:platinum_nugget, min: 4, max: 6, chance: 0.50 }
+    # Boss armour: each piece 8% per kill (a piece about 1 kill in 4, a full set about 26 kills; soulbound).
+    - { item: custom:venomweave_helmet, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:venomweave_chestplate, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:venomweave_leggings, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:venomweave_boots, min: 1, max: 1, chance: 0.08 }
+    - { item: custom:poison_dagger, min: 1, max: 1, chance: 0.15 }   # boss weapon
+    - { material: SPIDER_EYE, min: 3, max: 6, chance: 1.0 }
+    - { material: FERMENTED_SPIDER_EYE, min: 1, max: 3, chance: 0.60 }
+    - { material: SLIME_BALL, min: 2, max: 5, chance: 0.60 }
+    - { material: DIAMOND, min: 3, max: 5, chance: 1.0 }
+    - { material: NETHERITE_SCRAP, min: 1, max: 1, chance: 0.60 }
+    - { material: ENCHANTED_BOOK, min: 1, max: 1, chance: 0.60, random-enchantment: true }
+    - { material: GOLDEN_APPLE, min: 1, max: 1, chance: 0.50 }
+
+venom_spider:
+  entity: CAVE_SPIDER
+  entity-tag: "forsaken.venom_spider"
+  name-contains: "Venom Spider"
+  drops:
+    - { material: STRING, min: 1, max: 2, chance: 0.50 }
+    - { material: SPIDER_EYE, min: 1, max: 1, chance: 0.30 }
+
+# These examples use shaped recipes, ordinary materials, and item metadata.

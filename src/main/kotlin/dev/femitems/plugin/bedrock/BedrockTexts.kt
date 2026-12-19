@@ -9,8 +9,8 @@ import org.bukkit.plugin.Plugin
 
 /** FemItems' small helpers around [BedrockForms]: button texts and long chat texts. */
 object BedrockTexts {
-    const val CLOSE = "Close"
-    const val BACK = "Back"
+    val CLOSE: String get() = dev.femitems.plugin.MessageTexts.words("menus.close")
+    val BACK: String get() = dev.femitems.plugin.MessageTexts.words("menus.back")
 
     /**
      * A button's text: [name] on line 1, an optional short [detail] in dark gray on line 2. White is dropped from the

@@ -253,6 +253,9 @@ class JukeboxParsingTest {
         // The Custom Jukebox recipe is in the bundled config.yml only as a comment, so nobody can craft it by default.
         val femItemsConfig = YamlConfiguration.loadConfiguration(resource("config.yml").reader())
         assertFalse(femItemsConfig.contains("recipes.custom_jukebox"))
+        for (file in dev.femitems.plugin.ContentFiles.RECIPES.bundled) {
+            assertFalse(YamlConfiguration.loadConfiguration(resource("recipes/$file").reader()).contains("custom_jukebox"))
+        }
 
         val custom = YamlConfiguration().apply {
             set("jukebox.bossbar", false)

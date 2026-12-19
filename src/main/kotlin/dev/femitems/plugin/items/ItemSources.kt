@@ -1,5 +1,6 @@
 package dev.femitems.plugin.items
 
+import dev.femitems.plugin.MessageTexts
 import dev.femitems.plugin.CookingMachine
 import dev.femitems.plugin.CookingRecipeDefinition
 import dev.femitems.plugin.Ingredient
@@ -36,11 +37,11 @@ object ItemSources {
         for (recipe in recipes) {
             val id = recipe.result.customItem ?: continue
             when (recipe) {
-                is ShapedRecipeDefinition, is ShapelessRecipeDefinition -> add(id, "Crafting table")
-                is CookingRecipeDefinition -> add(id, "${machines(recipe.machines)}: smelt ${ingredient(recipe.ingredient)}")
+                is ShapedRecipeDefinition, is ShapelessRecipeDefinition -> add(id, MessageTexts.words("menus.crafting-table"))
+                is CookingRecipeDefinition -> add(id, MessageTexts.words("menus.source-smelt", "machines" to machines(recipe.machines), "ingredient" to ingredient(recipe.ingredient)))
                 is SmithingRecipeDefinition -> {
                     val parts = listOfNotNull(recipe.template, recipe.base, recipe.addition).map(::ingredient)
-                    add(id, "Smithing table: " + parts.joinToString(" + "))
+                    add(id, MessageTexts.words("menus.source-smithing", "parts" to parts.joinToString(" + ")))
                 }
             }
         }
@@ -57,8 +58,8 @@ object ItemSources {
         for ((id, byChance) in drops) {
             for ((chance, mobs) in byChance) {
                 val listed = mobs.take(MAX_LISTED_MOBS).joinToString(", ")
-                val more = if (mobs.size > MAX_LISTED_MOBS) " and ${mobs.size - MAX_LISTED_MOBS} more" else ""
-                add(id, "Dropped by $listed$more (${percent(chance)})")
+                val more = if (mobs.size > MAX_LISTED_MOBS) MessageTexts.words("menus.source-more", "count" to mobs.size - MAX_LISTED_MOBS) else ""
+                add(id, MessageTexts.words("menus.source-drop", "mobs" to listed + more, "chance" to percent(chance)))
             }
         }
         return lines

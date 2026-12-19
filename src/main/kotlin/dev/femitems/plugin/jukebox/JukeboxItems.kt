@@ -31,9 +31,12 @@ object JukeboxKeys {
  * [ADMIN] (1, what every jukebox made before 2.52.0 has) plays every song; [PLAYER] (2) is the craftable
  * Custom Jukebox, which only plays the songs in `player-jukebox.songs` of `jukebox/config.yml`.
  */
-enum class JukeboxTier(val code: Byte, val title: String) {
-    ADMIN(1, "Admin Jukebox"),
-    PLAYER(2, "Custom Jukebox");
+enum class JukeboxTier(val code: Byte, private val key: String) {
+    ADMIN(1, "jukebox.menu.admin-jukebox"),
+    PLAYER(2, "jukebox.menu.custom-jukebox");
+
+    /** Its name, from messages.yml. */
+    val title: String get() = dev.femitems.plugin.MessageTexts.words(key)
 
     companion object {
         fun of(code: Byte?): JukeboxTier? = when (code) {
@@ -65,7 +68,8 @@ object JukeboxItems {
     fun createJukebox(amount: Int = 1): ItemStack = ItemStack(Material.JUKEBOX, amount).apply {
         editMeta { meta ->
             meta.displayName(plain(JukeboxTier.ADMIN.title, NamedTextColor.LIGHT_PURPLE))
-            meta.lore(listOf(plain("Plays every song", NamedTextColor.GRAY), plain("Right-click for more options", NamedTextColor.GRAY)))
+            meta.lore(listOf(plain(dev.femitems.plugin.MessageTexts.words("jukebox.menu.admin-lore"), NamedTextColor.GRAY),
+                plain(dev.femitems.plugin.MessageTexts.words("jukebox.menu.right-click"), NamedTextColor.GRAY)))
             meta.persistentDataContainer.set(JukeboxKeys.CUSTOM_JUKEBOX, PersistentDataType.BYTE, JukeboxTier.ADMIN.code)
         }
     }
@@ -78,7 +82,7 @@ object JukeboxItems {
         items.create(itemId, amount) ?: ItemStack(Material.JUKEBOX, amount).apply {
             editMeta { meta ->
                 meta.displayName(plain(JukeboxTier.PLAYER.title, NamedTextColor.LIGHT_PURPLE))
-                meta.lore(listOf(plain("Right-click for more options", NamedTextColor.GRAY)))
+                meta.lore(listOf(plain(dev.femitems.plugin.MessageTexts.words("jukebox.menu.right-click"), NamedTextColor.GRAY)))
                 meta.persistentDataContainer.set(JukeboxKeys.CUSTOM_JUKEBOX, PersistentDataType.BYTE, JukeboxTier.PLAYER.code)
             }
         }

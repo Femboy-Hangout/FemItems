@@ -1,5 +1,6 @@
 package dev.femitems.plugin.jukebox
 
+import dev.femitems.plugin.MessageTexts
 import dev.femitems.plugin.bedrock.BedrockForms
 import dev.femitems.plugin.bedrock.BedrockTexts
 import net.kyori.adventure.text.Component
@@ -48,11 +49,13 @@ class JukeboxMenu(
     private val items: JukeboxCustomItems = JukeboxCustomItems.NONE,
 ) : Listener {
 
-    enum class Page(val title: String) {
-        HOME("home"),
-        SONGS("Songs"),
-        CUSTOM_DISCS("Custom discs"),
-        DISCS("Discs"),
+    enum class Page(private val key: String) {
+        HOME("jukebox.menu.page-home"),
+        SONGS("jukebox.menu.page-songs"),
+        CUSTOM_DISCS("jukebox.menu.page-custom-discs"),
+        DISCS("jukebox.menu.page-discs");
+
+        val title: String get() = MessageTexts.words(key)
     }
 
     sealed interface MenuAction {
@@ -120,7 +123,7 @@ class JukeboxMenu(
         val holder = Holder(jukebox, page, tier)
         val paged = page == Page.SONGS || page == Page.CUSTOM_DISCS
         // /femjukebox gui (no block) is personal playback with every song: just "Jukebox".
-        val name = tier?.title ?: "Jukebox"
+        val name = tier?.title ?: MessageTexts.words("jukebox.menu.jukebox")
         val title = JukeboxItems.plain("$name • ${page.title}", NamedTextColor.LIGHT_PURPLE)
         val inventory = Bukkit.createInventory(holder, if (paged) 54 else 27, title)
         holder.backing = inventory
@@ -132,22 +135,22 @@ class JukeboxMenu(
         when (page) {
             Page.HOME -> {
                 val current = if (jukebox != null) music.currentAt(jukebox) else music.current(player.uniqueId)
-                put(10, button(Material.MUSIC_DISC_13, current?.let { "Playing: ${it.title}" } ?: "Nothing playing",
-                    "Click to view deposited discs"), MenuAction.Open(Page.DISCS))
-                put(11, button(Material.BOOK, "Browse songs"), MenuAction.Open(Page.SONGS))
-                put(12, button(Material.REDSTONE, "Pause / resume"), MenuAction.TogglePause)
-                put(13, button(Material.COMPASS, "Toggle shuffle",
-                    "Currently ${if (music.isShuffling(player.uniqueId)) "on" else "off"}"), MenuAction.ToggleShuffle)
-                put(14, button(Material.BARRIER, "Stop"), MenuAction.Stop)
+                put(10, button(Material.MUSIC_DISC_13, current?.let { MessageTexts.words("jukebox.menu.playing", "song" to it.title) } ?: MessageTexts.words("jukebox.menu.nothing-playing"),
+                    MessageTexts.words("jukebox.menu.view-discs")), MenuAction.Open(Page.DISCS))
+                put(11, button(Material.BOOK, MessageTexts.words("jukebox.menu.browse")), MenuAction.Open(Page.SONGS))
+                put(12, button(Material.REDSTONE, MessageTexts.words("jukebox.menu.pause")), MenuAction.TogglePause)
+                put(13, button(Material.COMPASS, MessageTexts.words("jukebox.menu.shuffle"),
+                    MessageTexts.words(if (music.isShuffling(player.uniqueId)) "jukebox.menu.shuffle-on" else "jukebox.menu.shuffle-off")), MenuAction.ToggleShuffle)
+                put(14, button(Material.BARRIER, MessageTexts.words("jukebox.menu.stop")), MenuAction.Stop)
                 // A Custom Jukebox only plays its own songs, so it has no admin page.
-                if (admin && tier != JukeboxTier.PLAYER) put(15, button(Material.MUSIC_DISC_PIGSTEP, "Custom discs (admin)"), MenuAction.Open(Page.CUSTOM_DISCS))
+                if (admin && tier != JukeboxTier.PLAYER) put(15, button(Material.MUSIC_DISC_PIGSTEP, MessageTexts.words("jukebox.menu.custom-discs")), MenuAction.Open(Page.CUSTOM_DISCS))
                 val volume = snapshot?.volume ?: music.personalVolume(player.uniqueId)
                 val label = "${Math.round(volume * 100f)}%"
-                put(16, button(Material.MAGMA_CREAM, "Volume - ($label)"), MenuAction.Volume(-0.1f))
-                put(17, button(Material.GLOWSTONE_DUST, "Volume + ($label)"), MenuAction.Volume(0.1f))
+                put(16, button(Material.MAGMA_CREAM, MessageTexts.words("jukebox.menu.volume-down", "volume" to label)), MenuAction.Volume(-0.1f))
+                put(17, button(Material.GLOWSTONE_DUST, MessageTexts.words("jukebox.menu.volume-up", "volume" to label)), MenuAction.Volume(0.1f))
                 // The Admin Jukebox also stores discs for a playlist (like vanilla jukeboxes; not the Custom Jukebox).
                 if (tier == JukeboxTier.ADMIN && jukebox != null && settings().discStorage) {
-                    put(22, button(Material.CHEST, "Disc storage & playlist", "Store discs and play them in order or shuffled"), MenuAction.OpenPlaylist)
+                    put(22, button(Material.CHEST, MessageTexts.words("jukebox.menu.storage"), MessageTexts.words("jukebox.menu.storage-about")), MenuAction.OpenPlaylist)
                 }
             }
 
@@ -162,10 +165,12 @@ class JukeboxMenu(
                         editMeta { it.displayName(JukeboxItems.plain(song.title)) }
                     }, MenuAction.PlaySong(song.id, adminOnly))
                 }
-                if (songs.isEmpty()) put(22, button(Material.PAPER, "No songs here yet"), null)
-                if (current > 0) put(45, button(Material.SPECTRAL_ARROW, "Previous page", "Page $current of $pages"), MenuAction.Open(page, current - 1))
-                put(49, button(Material.ARROW, "Back"), MenuAction.Open(Page.HOME))
-                if (current < pages - 1) put(53, button(Material.SPECTRAL_ARROW, "Next page", "Page ${current + 2} of $pages"), MenuAction.Open(page, current + 1))
+                if (songs.isEmpty()) put(22, button(Material.PAPER, MessageTexts.words("jukebox.menu.no-songs")), null)
+                if (current > 0) put(45, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.previous-page"),
+                    MessageTexts.words("menus.page", "page" to current, "pages" to pages)), MenuAction.Open(page, current - 1))
+                put(49, button(Material.ARROW, MessageTexts.words("menus.back")), MenuAction.Open(Page.HOME))
+                if (current < pages - 1) put(53, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.next-page"),
+                    MessageTexts.words("menus.page", "page" to current + 2, "pages" to pages)), MenuAction.Open(page, current + 1))
             }
 
             Page.DISCS -> {
@@ -173,14 +178,14 @@ class JukeboxMenu(
                 val legacy = legacyDiscs.get(player.uniqueId)
                 when {
                     inserted != null -> put(13, inserted.clone().apply {
-                        editMeta { it.lore(listOf(JukeboxItems.plain("Click to eject this disc", NamedTextColor.GRAY))) }
+                        editMeta { it.lore(listOf(JukeboxItems.plain(MessageTexts.words("jukebox.menu.eject"), NamedTextColor.GRAY))) }
                     }, MenuAction.Eject)
 
                     legacy.isNotEmpty() -> legacy.mapNotNull(music.catalog::song).take(26).forEachIndexed { slot, song ->
                         put(slot, JukeboxItems.createDisc(song), MenuAction.TakeLegacyDisc(song.id))
                     }
 
-                    else -> put(13, button(Material.PAPER, "No disc inserted"), null)
+                    else -> put(13, button(Material.PAPER, MessageTexts.words("jukebox.menu.no-disc")), null)
                 }
                 put(26, button(Material.ARROW, "Back"), MenuAction.Open(Page.HOME))
             }
