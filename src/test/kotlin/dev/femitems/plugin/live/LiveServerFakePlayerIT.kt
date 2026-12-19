@@ -205,7 +205,7 @@ class LiveServerFakePlayerIT {
                         sinceIndex = opChatBeforeReload,
                     )
                     server.awaitLog(Regex("""Loaded 1 mob rules and 3 recipes\."""), fromOffset = logBeforeReload)
-                    // That config has no resource-pack section, blocked-loot list, item-effects section or advancements setting: the console names each once.
+                    // That config has no resource-pack section, blocked-loot list, item-effects section, advancements or bedrock-forms setting: the console names each once.
                     // The default mobs and recipes it left out are the server's own lists and are never reported.
                     val reloadLog = server.readLog().substring(logBeforeReload)
                     assertTrue(
@@ -225,8 +225,12 @@ class LiveServerFakePlayerIT {
                         "[$platform] Expected the missing custom-items-count-for-advancements setting to be reported on reload:\n$reloadLog",
                     )
                     assertTrue(
-                        reloadLog.contains("[config.yml] 4 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
-                        "[$platform] Expected exactly four missing settings (own lists skipped):\n$reloadLog",
+                        reloadLog.contains("[config.yml] 'bedrock-forms' is missing"),
+                        "[$platform] Expected the missing bedrock-forms setting to be reported on reload:\n$reloadLog",
+                    )
+                    assertTrue(
+                        reloadLog.contains("[config.yml] 5 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
+                        "[$platform] Expected exactly five missing settings (own lists skipped):\n$reloadLog",
                     )
 
                     // Every recipe-manager change makes the server re-send advancements, tags and the full recipe
