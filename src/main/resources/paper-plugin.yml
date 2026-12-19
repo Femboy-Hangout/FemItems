@@ -34,3 +34,6 @@ permissions:
   femjukebox.admin:
     description: Allows /femjukebox give, disc, map, reload, and the admin-only Custom discs GUI page.
     default: op
+  femjukebox.use.admin:
+    description: Allows using a placed Admin Jukebox (its menu and putting discs in). femjukebox.admin holders may too.
+    default: op

@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.55.0 on `main` (2026-12-19); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.56.0 on `main` (2026-12-19); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -20,7 +20,7 @@ For mandatory coding standards, Folia rules, version bumping, and testing workfl
 - **Commands:**
   - `/femitems` and `/femi`: the info panel, `reload`, `debug`, `items`, `give <player> <item> [amount]`, `gui`, `pack`, `stats`.
   - `/femjukebox`: `help`, `gui`, `songs`, `play`, `pause`, `resume`, `stop`, `shuffle`, plus admin `give`, `disc`, `map`, `reload`.
-- **Permissions:** `femitems.reload`, `femitems.give` and `femjukebox.admin`, all default `op`.
+- **Permissions:** `femitems.reload`, `femitems.give`, `femitems.skin`, `femjukebox.admin` and `femjukebox.use.admin`, all default `op`.
 - **Source (`src/main/kotlin/dev/femitems/plugin/`):**
   - `FemItemsPlugin.kt`:
     - Brigadier commands.
@@ -597,6 +597,13 @@ Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked o
 - Old Custom Jukebox blocks and items (from before this version) are Admin Jukeboxes now; broken by a player without `femjukebox.admin` they drop a plain jukebox.
 - Tested: unit tests (settings, recipe not in the bundled files) and the live Paper + Folia jukebox steps (J1-J15; J14 checks that sneak + right-click stays vanilla until `disc-storage.enabled: true`).
 - To turn things on later: `disc-storage.enabled: true` + `/femjukebox reload`; for the Custom Jukebox, add the `custom:custom_jukebox` item to the content pack and the recipe to a `recipes/` file (or config.yml `recipes:`).
+
+## Admin Jukebox needs a permission (2.56.0)
+
+- Using a placed Admin Jukebox (right-click: its menu, putting a disc in) now needs `femjukebox.use.admin` or `femjukebox.admin`, both default `op`. Anyone else gets `jukebox.admin-jukebox-locked` from messages.yml and nothing else happens (no menu, no vanilla disc insert). Before this, anyone who could reach one could play every song on it.
+- The check comes after the protection-plugin check, so a Lands claim that blocks the click still wins. Custom Jukeboxes and vanilla jukeboxes are unchanged; breaking an Admin Jukebox works as before.
+- Admin Jukeboxes from before 2.55.0 (the old Custom Jukeboxes) are locked too; give `femjukebox.use.admin` to a group if players should keep using them.
+- Tested: `PluginDescriptorTest` (the new permission is `op`) and live step J8b on Paper + Folia (FakeGuest right-clicks the Admin Jukebox: gets the message, no menu opens).
 
 ## Keeping this file current
 

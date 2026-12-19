@@ -188,6 +188,8 @@ jukebox:
   gave-jukebox: "<color:#7ee8a2>Gave <amount> <kind> item(s) to <target>.</color>"
   # A Custom Jukebox (the craftable one) only plays the songs in player-jukebox.songs of jukebox/config.yml.
   not-on-this-jukebox: "<color:#ff6b81>This Custom Jukebox can't play that song. Pick one from its Songs page.</color>"
+  # Right-clicking an Admin Jukebox without femjukebox.use.admin (or femjukebox.admin).
+  admin-jukebox-locked: "<color:#ff6b81>Only staff can use this Admin Jukebox.</color>"
   # Disc storage of vanilla jukebox and the Admin Jukebox (sneak + right-click a vanilla one with an empty hand). <capacity>.
   storage-full: "<color:#ff6b81>This jukebox's storage is full (<capacity> discs).</color>"
   playlist-empty: "<color:#ff6b81>No discs stored yet. Click a disc in your inventory to store it.</color>"

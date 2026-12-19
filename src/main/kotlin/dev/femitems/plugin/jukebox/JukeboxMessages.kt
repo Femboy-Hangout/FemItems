@@ -51,6 +51,9 @@ object JukeboxMessages {
     /** A Custom Jukebox was asked to play a song that isn't on its list. */
     fun notOnThisJukebox(): Component = render("not-on-this-jukebox")
 
+    /** A player without femjukebox.use.admin right-clicked an Admin Jukebox. */
+    fun adminJukeboxLocked(): Component = render("admin-jukebox-locked")
+
     fun gaveDisc(title: String, target: String): Component =
         render("gave-disc", value("title", title), value("target", target))
 

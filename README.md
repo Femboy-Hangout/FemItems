@@ -131,7 +131,8 @@ Players need the server resource pack to see the textures. Without it, custom it
 | `femitems.give` | op | `/femitems give`, and taking items from `/femitems gui` |
 | `femitems.skin` | op | `/femitems skin ...` |
 | `femitems.skins.<namespace>.<skin>` | op | Wearing that skin (or the skin's own `permission:`) |
-| `femjukebox.admin` | op | `/femjukebox give`, `disc`, `map`, `reload`, disc-only tracks, the admin disc page, and keeping an Admin Jukebox when breaking it |
+| `femjukebox.admin` | op | `/femjukebox give`, `disc`, `map`, `reload`, disc-only tracks, the admin disc page, using an Admin Jukebox, and keeping one when breaking it |
+| `femjukebox.use.admin` | op | Using a placed Admin Jukebox (its menu and discs) without the other admin rights |
 
 ## Files
 

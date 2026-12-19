@@ -313,6 +313,9 @@ class JukeboxMenu(
     }
 
     /** What shuffle may pick next at a jukebox of [tier]: a Custom Jukebox's own songs, or everything. */
+    private fun mayUseAdminJukebox(player: Player): Boolean =
+        player.hasPermission(JukeboxFeature.USE_ADMIN_JUKEBOX_PERMISSION) || player.hasPermission(JukeboxFeature.ADMIN_PERMISSION)
+
     private fun allowedFor(tier: JukeboxTier): Set<String>? =
         if (tier == JukeboxTier.PLAYER) settings().playerSongs else null
 
@@ -342,6 +345,11 @@ class JukeboxMenu(
         val player = event.player
         val pos = BlockPos.of(block)
         val snapshot = snapshot(state)
+        // An Admin Jukebox is staff-only: no menu, no discs in or out, nothing vanilla either.
+        if (snapshot.tier == JukeboxTier.ADMIN && !mayUseAdminJukebox(player)) {
+            player.sendMessage(JukeboxMessages.adminJukeboxLocked())
+            return
+        }
         val inventory = player.inventory
         val (hand, track) = listOf(EquipmentSlot.HAND, EquipmentSlot.OFF_HAND)
             .firstNotNullOfOrNull { slot -> JukeboxItems.trackFor(inventory.getItem(slot), music.catalog)?.let { slot to it } }

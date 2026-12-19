@@ -49,7 +49,7 @@ There are three kinds of jukebox:
 | Jukebox | How you get it | Songs |
 | :--- | :--- | :--- |
 | **Vanilla jukebox** | Crafted as usual | Works exactly like vanilla, plus [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. |
-| **Admin Jukebox** | `/femjukebox give [player] [amount]` | All music: every song, plain vanilla discs, mapped discs and resource-pack discs, plus the admin **Custom discs** page for admins and [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. Jukeboxes and items from before 2.55.0 (called Custom Jukebox then) are Admin Jukeboxes. |
+| **Admin Jukebox** | `/femjukebox give [player] [amount]` | All music: every song, plain vanilla discs, mapped discs and resource-pack discs, plus the admin **Custom discs** page for admins and [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. Only players with `femjukebox.use.admin` or `femjukebox.admin` (both op by default) can use one; anyone else gets a message when right-clicking it. Jukeboxes and items from before 2.55.0 (called Custom Jukebox then) are Admin Jukeboxes. |
 | **Custom Jukebox** | Crafted, once you add its recipe (see below), or `/femjukebox give [player] [amount] custom` | Only the songs in `player-jukebox.songs` of `jukebox/config.yml`: its Songs page lists only those, it refuses discs of other songs (with a message), and shuffle only picks from them. |
 
 The Custom Jukebox is a content-pack item, so it shows up in `/items` with its recipe once both are added. Add it to your `items.yml` (the id must match `player-jukebox.item`, `custom:custom_jukebox` by default) with `material: jukebox`, for example:

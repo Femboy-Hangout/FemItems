@@ -749,6 +749,18 @@ class LiveServerFakePlayerIT {
         op.awaitChatContaining("[FemJukebox] Finished: Live Test Tune", sinceIndex = opChatBeforeGui)
         op.closeContainer(guiAtFirstJukebox) // a real player closes the menu before doing anything else
 
+        // J8b (2.56.0). Without femjukebox.use.admin a player can't use the Admin Jukebox: a message, no menu.
+        op.sendCommand("tp FakeGuest 1.5 -60 -1.5")
+        Thread.sleep(1000)
+        val guestChatBeforeLocked = guest.chatCount()
+        val guestScreensBeforeLocked = guest.openedScreenCount()
+        guest.useItemOnBlock(2, -60, 0)
+        guest.awaitChatContaining("Only staff can use this Admin Jukebox.", sinceIndex = guestChatBeforeLocked)
+        Thread.sleep(500)
+        assertEquals(guestScreensBeforeLocked, guest.openedScreenCount(), "[$platform] Non-admin opened the Admin Jukebox menu")
+        op.sendCommand("tp FakeGuest -6.5 -60 0.5")
+        Thread.sleep(500)
+
         // ---- Everything below is driven purely by player actions: placing, right-clicking, GUI clicks, mining.
 
         // J9. Place a Custom Jukebox from the real item (BlockPlaceEvent tags the block).

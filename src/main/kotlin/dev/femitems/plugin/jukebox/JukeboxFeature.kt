@@ -150,6 +150,8 @@ class JukeboxFeature(
 
     companion object {
         const val ADMIN_PERMISSION = "femjukebox.admin"
+        /** Using a placed Admin Jukebox (menu, discs). `femjukebox.admin` holders may too. */
+        const val USE_ADMIN_JUKEBOX_PERMISSION = "femjukebox.use.admin"
         private val DEFAULT_RESOURCES = listOf("config.yml", "resource-pack-discs.yml")
     }
 }
