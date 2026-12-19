@@ -510,6 +510,23 @@ class LiveServerFakePlayerIT {
         return player.awaitChatContaining("commands.execute.conditional", sinceIndex = mark).contains(".pass")
     }
 
+    /**
+     * Clears [player] from the console until the inventory and armour really are empty. One `clear` plus a fixed sleep
+     * was flaky: items still in a just-closed container (a smithing table's inputs) come back to the inventory when
+     * the server handles the close, which can be after the clear - so the next "wear the piece in hotbar 0" put on a
+     * leftover plain netherite helmet instead.
+     */
+    private fun clearInventory(server: LiveServerHarness, player: FakePlayerClient, platform: String) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            server.sendConsoleCommand("clear ${player.username}")
+            Thread.sleep(300) // the console runs it on its own
+            if (!conditional(player, "execute if items entity @s container.* *") &&
+                !conditional(player, "execute if items entity @s armor.* *")) return
+        }
+        throw AssertionError("[$platform] /clear never emptied ${player.username}'s inventory")
+    }
+
     /** Waits for [item] to reach the hotbar, then holds that slot (like a player would) and waits until it's in hand. */
     private fun holdItem(player: FakePlayerClient, item: String) {
         val deadline = System.currentTimeMillis() + 10_000
@@ -1885,8 +1902,7 @@ class LiveServerFakePlayerIT {
         // C16. Soulbound (2.51.0: set aside at the very start of the death, so a graves plugin never sees it): the
         //      ruby sword isn't dropped, comes back in its own slot after respawning; ordinary items still drop.
         server.sendConsoleCommand("kill @e[type=minecraft:item]") // nothing left to pick up into the hotbar
-        server.sendConsoleCommand("clear FakeOp")
-        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        clearInventory(server, op, platform) // until really empty (a just-closed container can hand items back after a clear)
         server.sendConsoleCommand("give FakeOp minecraft:dirt 64") // takes the first free slot, so the sword lands after it
         val dirtDeadline = System.currentTimeMillis() + 10_000
         while (!conditional(op, "execute if items entity @s hotbar.* minecraft:dirt")) {
@@ -2172,8 +2188,7 @@ class LiveServerFakePlayerIT {
 
         // C19. Set bonus: wearing both Forged pieces gives +3 hearts and Regeneration I and says so in the action
         //      bar; a cleared effect comes back; a reload's new numbers apply; taking a piece off ends it all.
-        server.sendConsoleCommand("clear FakeOp")
-        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        clearInventory(server, op, platform) // until really empty (a just-closed container can hand items back after a clear)
         // Put on like a player: right-click the piece in hand (Folia has no /item command).
         fun wear(id: String) {
             giveCustom(id) // hotbar 0
@@ -2733,8 +2748,7 @@ class LiveServerFakePlayerIT {
             "[$platform] held-scale didn't give the War Blade bigger hand poses: $bladeModel",
         )
         server.sendConsoleCommand("gamemode survival FakeOp")
-        server.sendConsoleCommand("clear FakeOp")
-        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        clearInventory(server, op, platform) // until really empty (a just-closed container can hand items back after a clear)
         op.sendCommand("tp @s 0.5 -60 0.5 0 0")
         val trophyItem = """minecraft:paper[minecraft:item_model="livetest:trophy"]"""
         fun killTestBoss() {
@@ -2782,8 +2796,7 @@ class LiveServerFakePlayerIT {
         assertFalse(conditional(op, "execute if entity @e[type=minecraft:item_display,distance=..6]"), "[$platform] The trophy model is still there after hitting it")
         op.sendCommand("tp @e[type=minecraft:item,distance=..8] @s")
         holdItem(op, trophyItem) // it dropped back as an item
-        server.sendConsoleCommand("clear FakeOp")
-        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        clearInventory(server, op, platform) // until really empty (a just-closed container can hand items back after a clear)
 
         // consume-effects: the Sun Apple gives Absorption III (amplifier 2), not a golden apple's Absorption I.
         op.sendCommand("femitems give FakeOp livetest:sun_apple")
@@ -2858,8 +2871,7 @@ class LiveServerFakePlayerIT {
         assertTrue(shotHit, "[$platform] The bow's on-hit did not land through its arrow")
         server.sendConsoleCommand("kill @e[type=minecraft:zombie,tag=femitems.target]")
         server.sendConsoleCommand("kill @e[type=minecraft:arrow]")
-        server.sendConsoleCommand("clear FakeOp")
-        Thread.sleep(700) // the console runs it on its own; let it finish before the next give
+        clearInventory(server, op, platform) // until really empty (a just-closed container can hand items back after a clear)
         server.sendConsoleCommand("effect clear FakeOp")
         Files.delete(extrasFile)
         Files.writeString(configFile, configBeforeTrophy)
