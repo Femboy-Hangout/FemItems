@@ -42,8 +42,17 @@ object JukeboxMessages {
         else value("list", (if (separator == ", ") "" else separator) + ids.joinToString(separator)),
     )
 
-    fun gaveJukebox(amount: Int, target: String): Component =
-        render("gave-jukebox", value("amount", amount), value("target", target))
+    fun gaveJukebox(amount: Int, target: String, kind: String = JukeboxTier.ADMIN.title): Component =
+        render("gave-jukebox", value("amount", amount), value("target", target), value("kind", kind))
+
+    fun storageFull(capacity: Int): Component = render("storage-full", value("capacity", capacity))
+    fun playlistEmpty(): Component = render("playlist-empty")
+
+    /** A Custom Jukebox was asked to play a song that isn't on its list. */
+    fun notOnThisJukebox(): Component = render("not-on-this-jukebox")
+
+    /** A player without femjukebox.use.admin right-clicked an Admin Jukebox. */
+    fun adminJukeboxLocked(): Component = render("admin-jukebox-locked")
 
     fun gaveDisc(title: String, target: String): Component =
         render("gave-disc", value("title", title), value("target", target))
@@ -78,7 +87,7 @@ object JukeboxMessages {
             add("/femjukebox pause | resume | stop" to "controls")
             add("/femjukebox shuffle" to "shuffle")
             if (admin) {
-                add("/femjukebox give [player] [amount]" to "give")
+                add("/femjukebox give [player] [amount] [admin|custom]" to "give")
                 add("/femjukebox disc <song> [player]" to "disc")
                 add("/femjukebox map <song>" to "map")
                 add("/femjukebox reload" to "reload")

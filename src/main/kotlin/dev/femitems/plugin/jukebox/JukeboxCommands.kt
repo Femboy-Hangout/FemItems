@@ -57,7 +57,14 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
                 .then(Commands.argument("player", ArgumentTypes.player())
                     .executes { ctx -> giveJukebox(ctx, ctx.targetPlayer(), 1) }
                     .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
-                        .executes { ctx -> giveJukebox(ctx, ctx.targetPlayer(), IntegerArgumentType.getInteger(ctx, "amount")) })))
+                        .executes { ctx -> giveJukebox(ctx, ctx.targetPlayer(), IntegerArgumentType.getInteger(ctx, "amount")) }
+                        // The kind: admin (every song, the default) or custom (the craftable one with its own songs).
+                        .then(Commands.literal("admin").executes { ctx ->
+                            giveJukebox(ctx, ctx.targetPlayer(), IntegerArgumentType.getInteger(ctx, "amount"), JukeboxTier.ADMIN)
+                        })
+                        .then(Commands.literal("custom").executes { ctx ->
+                            giveJukebox(ctx, ctx.targetPlayer(), IntegerArgumentType.getInteger(ctx, "amount"), JukeboxTier.PLAYER)
+                        }))))
             .then(admin("disc").then(Commands.argument("song", StringArgumentType.string()).suggests(songSuggestions)
                 .executes { ctx -> giveDisc(ctx, ctx.senderPlayerOrNull()) }
                 .then(Commands.argument("player", ArgumentTypes.player())
@@ -117,12 +124,16 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
         builder.buildFuture()
     }
 
-    private fun giveJukebox(ctx: CommandContext<CommandSourceStack>, target: Player?, amount: Int): Int {
+    private fun giveJukebox(ctx: CommandContext<CommandSourceStack>, target: Player?, amount: Int, tier: JukeboxTier = JukeboxTier.ADMIN): Int {
         if (target == null) return ctx.reply(JukeboxMessages.playersOnly())
         val sender = ctx.source.sender
         target.scheduler.run(plugin, {
-            giveTo(target, JukeboxItems.createJukebox(amount))
-            sender.sendMessage(JukeboxMessages.gaveJukebox(amount, target.name))
+            val item = when (tier) {
+                JukeboxTier.ADMIN -> JukeboxItems.createJukebox(amount)
+                JukeboxTier.PLAYER -> JukeboxItems.createPlayerJukebox(feature.items, feature.settings.playerJukeboxItem, amount)
+            }
+            giveTo(target, item)
+            sender.sendMessage(JukeboxMessages.gaveJukebox(amount, target.name, tier.title))
         }, null)
         return Command.SINGLE_SUCCESS
     }

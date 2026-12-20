@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Recipes live under `recipes:` in `plugins/FemItems/config.yml`. The default config ships the server's own recipes (Crafted Gear, Platinum, and the armour-set upgrades). Run `/femitems reload` after editing; a recipe with a mistake is reported with its line number and the rest still load.
+Recipes live in `plugins/FemItems/recipes/`: every `.yml` file there (any name, sub-folders too) holds recipes by id, written without a `recipes:` line. The first start writes the server's own recipes (`gear.yml`: Crafted Gear and the special items, `platinum.yml`, `armor-sets.yml`); after that the folder is used as it is. A server from before 2.54.0 keeps `recipes:` in `config.yml`, which still works. The examples below show the `recipes:` line so they also fit there. Run `/femitems reload` after editing; a recipe with a mistake is reported with its line number and the rest still load.
 
 Four types exist: `shaped`, `shapeless`, `smelting` and `smithing`. A shaped recipe looks like this:
 

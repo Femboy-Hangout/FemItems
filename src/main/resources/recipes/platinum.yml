@@ -1,0 +1,240 @@
+# FemItems recipes: every .yml file in plugins/FemItems/recipes/ is read (any name, sub-folders too); each
+# recipe's id must be unique across them. Edit, then /femitems reload.
+
+# ---- Platinum Set (custom: items) ----
+# ---- Platinum recipes: disabled for now. Remove the leading '# ' from these lines
+# ---- (keeping the indentation) and run /femitems reload to enable them.
+platinum_block_craft:
+  type: shaped
+  shape:
+  - III
+  - III
+  - III
+  ingredients:
+    I: custom:platinum_ingot
+  result:
+    item: custom:platinum_block
+    amount: 1
+platinum_block_uncraft:
+  type: shaped
+  shape:
+  - B
+  ingredients:
+    B: custom:platinum_block
+  result:
+    item: custom:platinum_ingot
+    amount: 9
+#   platinum_raw_block_craft:
+#     type: shaped
+#     shape:
+#     - RRR
+#     - RRR
+#     - RRR
+#     ingredients:
+#       R: custom:raw_platinum
+#     result:
+#       item: custom:platinum_raw_block
+#       amount: 1
+#   platinum_raw_block_uncraft:
+#     type: shaped
+#     shape:
+#     - B
+#     ingredients:
+#       B: custom:platinum_raw_block
+#     result:
+#       item: custom:raw_platinum
+#       amount: 9
+# Disabled with raw platinum. Remove the leading "# " to bring it back.
+# Disabled with raw platinum. Remove the leading "# " to bring it back.
+platinum_ingot_from_nuggets:
+  type: shaped
+  shape:
+  - NNN
+  - NNN
+  - NNN
+  ingredients:
+    N: custom:platinum_nugget
+  result:
+    item: custom:platinum_ingot
+    amount: 1
+platinum_nuggets_from_ingot:
+  type: shaped
+  shape:
+  - I
+  ingredients:
+    I: custom:platinum_ingot
+  result:
+    item: custom:platinum_nugget
+    amount: 9
+#   raw_platinum_smelt:
+#     type: smelting
+#     ingredient: custom:raw_platinum
+#     machines:
+#     - furnace
+#     - blast_furnace
+#     experience: 0.7
+#     cook-time: 200
+#     result:
+#       item: custom:platinum_ingot
+#       amount: 1
+# Disabled with raw platinum. Remove the leading "# " to bring it back.
+stone_platinum_ore_smelt:
+  type: smelting
+  ingredient: custom:stone_platinum_ore
+  machines:
+  - furnace
+  - blast_furnace
+  experience: 0.7
+  cook-time: 200
+  result:
+    item: custom:platinum_ingot
+    amount: 1
+deepslate_platinum_ore_smelt:
+  type: smelting
+  ingredient: custom:deepslate_platinum_ore
+  machines:
+  - furnace
+  - blast_furnace
+  experience: 0.7
+  cook-time: 200
+  result:
+    item: custom:platinum_ingot
+    amount: 1
+# ---- Platinum: netherite gear + a Platinum Ingot in a smithing table (no template) ----
+platinum_sword_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_SWORD
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_sword
+platinum_pickaxe_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_PICKAXE
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_pickaxe
+platinum_axe_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_AXE
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_axe
+platinum_shovel_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_SHOVEL
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_shovel
+platinum_hoe_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_HOE
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_hoe
+platinum_helmet_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_HELMET
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_helmet
+platinum_chestplate_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_CHESTPLATE
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_chestplate
+platinum_leggings_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_LEGGINGS
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_leggings
+platinum_boots_upgrade:
+  type: smithing
+  template: none
+  base: NETHERITE_BOOTS
+  addition: custom:platinum_ingot
+  result:
+    item: custom:platinum_boots
+# ---- Reinforced Platinum Ingot: 1 Platinum Ingot + 1 Netherite Ingot ----
+reinforced_platinum_ingot_craft:
+  type: shapeless
+  ingredients:
+  - custom:platinum_ingot
+  - custom:platinum_ingot
+  - NETHERITE_INGOT
+  result:
+    item: custom:reinforced_platinum_ingot
+    amount: 1
+# ---- Reinforced Platinum: Platinum gear + a Reinforced Platinum Ingot in a smithing table ----
+reinforced_platinum_sword_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_sword
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_sword
+reinforced_platinum_pickaxe_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_pickaxe
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_pickaxe
+reinforced_platinum_axe_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_axe
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_axe
+reinforced_platinum_shovel_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_shovel
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_shovel
+reinforced_platinum_hoe_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_hoe
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_hoe
+reinforced_platinum_helmet_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_helmet
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_helmet
+reinforced_platinum_chestplate_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_chestplate
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_chestplate
+reinforced_platinum_leggings_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_leggings
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_leggings
+reinforced_platinum_boots_upgrade:
+  type: smithing
+  template: none
+  base: custom:platinum_boots
+  addition: custom:reinforced_platinum_ingot
+  result:
+    item: custom:reinforced_platinum_boots

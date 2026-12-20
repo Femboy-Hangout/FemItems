@@ -1,5 +1,6 @@
 package dev.femitems.plugin.jukebox
 
+import dev.femitems.plugin.MessageTexts
 import dev.femitems.plugin.bedrock.BedrockForms
 import dev.femitems.plugin.bedrock.BedrockTexts
 import net.kyori.adventure.text.Component
@@ -44,17 +45,21 @@ class JukeboxMenu(
     private val plugin: JavaPlugin,
     private val music: MusicService,
     private val legacyDiscs: DepositedDiscStore,
+    private val settings: () -> JukeboxSettings = { JukeboxSettings() },
+    private val items: JukeboxCustomItems = JukeboxCustomItems.NONE,
 ) : Listener {
 
-    enum class Page(val title: String) {
-        HOME("home"),
-        SONGS("Songs"),
-        CUSTOM_DISCS("Custom discs"),
-        DISCS("Discs"),
+    enum class Page(private val key: String) {
+        HOME("jukebox.menu.page-home"),
+        SONGS("jukebox.menu.page-songs"),
+        CUSTOM_DISCS("jukebox.menu.page-custom-discs"),
+        DISCS("jukebox.menu.page-discs");
+
+        val title: String get() = MessageTexts.words(key)
     }
 
     sealed interface MenuAction {
-        data class Open(val page: Page) : MenuAction
+        data class Open(val page: Page, val index: Int = 0) : MenuAction
         data class PlaySong(val songId: String, val adminOnly: Boolean) : MenuAction
         data object TogglePause : MenuAction
         data object ToggleShuffle : MenuAction
@@ -62,40 +67,65 @@ class JukeboxMenu(
         data class Volume(val delta: Float) : MenuAction
         data object Eject : MenuAction
         data class TakeLegacyDisc(val songId: String) : MenuAction
+        data object OpenPlaylist : MenuAction
     }
 
     /** Identifies our inventories (instead of matching titles) and remembers the jukebox and slot actions. */
-    class Holder(val jukebox: BlockPos?, val page: Page) : InventoryHolder {
+    class Holder(val jukebox: BlockPos?, val page: Page, val tier: JukeboxTier?) : InventoryHolder {
         val actions = HashMap<Int, MenuAction>()
         lateinit var backing: Inventory
         override fun getInventory(): Inventory = backing
     }
 
     /** What the GUI needs to know about a jukebox block; read on the block's region thread. */
-    data class JukeboxSnapshot(val volume: Float, val inserted: ItemStack?, val trackId: String?)
+    data class JukeboxSnapshot(val volume: Float, val inserted: ItemStack?, val trackId: String?, val tier: JukeboxTier)
+
+    /** Opens an Admin Jukebox's disc storage page and drops a broken one's stored discs; set by [JukeboxFeature]. */
+    @Volatile
+    var openPlaylist: (Player, BlockPos) -> Unit = { _, _ -> }
+
+    @Volatile
+    var dropStored: (Block) -> Unit = {}
 
     init {
         music.discEjector = { pos, token -> onRegion(pos) { block -> ejectIfToken(block, token) } }
     }
 
+    /** Pops out a disc inserted in a jukebox (before a playlist starts there). Region thread. */
+    fun releaseInserted(block: Block) {
+        takeDisc(block)?.let { ejectOnTop(block, it) }
+    }
+
     // ---------------------------------------------------------------- GUI
 
     /** Opens the GUI for [player]; call on the player's thread. */
-    fun open(player: Player, jukebox: BlockPos?, page: Page = Page.HOME) {
+    fun open(player: Player, jukebox: BlockPos?, page: Page = Page.HOME, index: Int = 0) {
         if (jukebox == null) {
-            show(player, null, page, null)
+            show(player, null, page, null, index)
             return
         }
         onRegion(jukebox) { block ->
             val snapshot = snapshot(block) ?: return@onRegion
-            player.scheduler.run(plugin, { show(player, jukebox, page, snapshot) }, null)
+            player.scheduler.run(plugin, { show(player, jukebox, page, snapshot, index) }, null)
         }
     }
 
-    private fun show(player: Player, jukebox: BlockPos?, page: Page, snapshot: JukeboxSnapshot?) {
-        val holder = Holder(jukebox, page)
-        val title = JukeboxItems.plain("Custom Jukebox • ${page.title}", NamedTextColor.LIGHT_PURPLE)
-        val inventory = Bukkit.createInventory(holder, 27, title)
+    /** The songs a jukebox of [tier] lists and plays (personal playback, [tier] null, has them all). */
+    private fun songsFor(tier: JukeboxTier?): List<Song> {
+        val all = music.catalog.noteSongs
+        if (tier != JukeboxTier.PLAYER) return all
+        val current = settings()
+        return all.filter { current.playerMayPlay(it.id) }
+    }
+
+    private fun show(player: Player, jukebox: BlockPos?, page: Page, snapshot: JukeboxSnapshot?, index: Int = 0) {
+        val tier = snapshot?.tier
+        val holder = Holder(jukebox, page, tier)
+        val paged = page == Page.SONGS || page == Page.CUSTOM_DISCS
+        // /femjukebox gui (no block) is personal playback with every song: just "Jukebox".
+        val name = tier?.title ?: MessageTexts.words("jukebox.menu.jukebox")
+        val title = JukeboxItems.plain("$name • ${page.title}", NamedTextColor.LIGHT_PURPLE)
+        val inventory = Bukkit.createInventory(holder, if (paged) 54 else 27, title)
         holder.backing = inventory
         fun put(slot: Int, item: ItemStack, action: MenuAction?) {
             inventory.setItem(slot, item)
@@ -105,29 +135,42 @@ class JukeboxMenu(
         when (page) {
             Page.HOME -> {
                 val current = if (jukebox != null) music.currentAt(jukebox) else music.current(player.uniqueId)
-                put(10, button(Material.MUSIC_DISC_13, current?.let { "Playing: ${it.title}" } ?: "Nothing playing",
-                    "Click to view deposited discs"), MenuAction.Open(Page.DISCS))
-                put(11, button(Material.BOOK, "Browse songs"), MenuAction.Open(Page.SONGS))
-                put(12, button(Material.REDSTONE, "Pause / resume"), MenuAction.TogglePause)
-                put(13, button(Material.COMPASS, "Toggle shuffle",
-                    "Currently ${if (music.isShuffling(player.uniqueId)) "on" else "off"}"), MenuAction.ToggleShuffle)
-                put(14, button(Material.BARRIER, "Stop"), MenuAction.Stop)
-                if (admin) put(15, button(Material.MUSIC_DISC_PIGSTEP, "Custom discs (admin)"), MenuAction.Open(Page.CUSTOM_DISCS))
+                put(10, button(Material.MUSIC_DISC_13, current?.let { MessageTexts.words("jukebox.menu.playing", "song" to it.title) } ?: MessageTexts.words("jukebox.menu.nothing-playing"),
+                    MessageTexts.words("jukebox.menu.view-discs")), MenuAction.Open(Page.DISCS))
+                put(11, button(Material.BOOK, MessageTexts.words("jukebox.menu.browse")), MenuAction.Open(Page.SONGS))
+                put(12, button(Material.REDSTONE, MessageTexts.words("jukebox.menu.pause")), MenuAction.TogglePause)
+                put(13, button(Material.COMPASS, MessageTexts.words("jukebox.menu.shuffle"),
+                    MessageTexts.words(if (music.isShuffling(player.uniqueId)) "jukebox.menu.shuffle-on" else "jukebox.menu.shuffle-off")), MenuAction.ToggleShuffle)
+                put(14, button(Material.BARRIER, MessageTexts.words("jukebox.menu.stop")), MenuAction.Stop)
+                // A Custom Jukebox only plays its own songs, so it has no admin page.
+                if (admin && tier != JukeboxTier.PLAYER) put(15, button(Material.MUSIC_DISC_PIGSTEP, MessageTexts.words("jukebox.menu.custom-discs")), MenuAction.Open(Page.CUSTOM_DISCS))
                 val volume = snapshot?.volume ?: music.personalVolume(player.uniqueId)
                 val label = "${Math.round(volume * 100f)}%"
-                put(16, button(Material.MAGMA_CREAM, "Volume - ($label)"), MenuAction.Volume(-0.1f))
-                put(17, button(Material.GLOWSTONE_DUST, "Volume + ($label)"), MenuAction.Volume(0.1f))
+                put(16, button(Material.MAGMA_CREAM, MessageTexts.words("jukebox.menu.volume-down", "volume" to label)), MenuAction.Volume(-0.1f))
+                put(17, button(Material.GLOWSTONE_DUST, MessageTexts.words("jukebox.menu.volume-up", "volume" to label)), MenuAction.Volume(0.1f))
+                // The Admin Jukebox also stores discs for a playlist (like vanilla jukeboxes; not the Custom Jukebox).
+                if (tier == JukeboxTier.ADMIN && jukebox != null && settings().discStorage) {
+                    put(22, button(Material.CHEST, MessageTexts.words("jukebox.menu.storage"), MessageTexts.words("jukebox.menu.storage-about")), MenuAction.OpenPlaylist)
+                }
             }
 
             Page.SONGS, Page.CUSTOM_DISCS -> {
                 val adminOnly = page == Page.CUSTOM_DISCS
-                val songs = if (adminOnly) music.catalog.customDiscSongs else music.catalog.noteSongs
-                for ((slot, song) in songs.take(26).withIndex()) {
+                val songs = if (adminOnly) music.catalog.customDiscSongs else songsFor(tier)
+                // 45 songs a page, with Previous / Back / Next on the bottom row.
+                val pages = ((songs.size + SONGS_PER_PAGE - 1) / SONGS_PER_PAGE).coerceAtLeast(1)
+                val current = index.coerceIn(0, pages - 1)
+                for ((slot, song) in songs.drop(current * SONGS_PER_PAGE).take(SONGS_PER_PAGE).withIndex()) {
                     put(slot, ItemStack(JukeboxItems.discMaterial(song)).apply {
                         editMeta { it.displayName(JukeboxItems.plain(song.title)) }
                     }, MenuAction.PlaySong(song.id, adminOnly))
                 }
-                put(26, button(Material.ARROW, "Back"), MenuAction.Open(Page.HOME))
+                if (songs.isEmpty()) put(22, button(Material.PAPER, MessageTexts.words("jukebox.menu.no-songs")), null)
+                if (current > 0) put(45, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.previous-page"),
+                    MessageTexts.words("menus.page", "page" to current, "pages" to pages)), MenuAction.Open(page, current - 1))
+                put(49, button(Material.ARROW, MessageTexts.words("menus.back")), MenuAction.Open(Page.HOME))
+                if (current < pages - 1) put(53, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.next-page"),
+                    MessageTexts.words("menus.page", "page" to current + 2, "pages" to pages)), MenuAction.Open(page, current + 1))
             }
 
             Page.DISCS -> {
@@ -135,14 +178,14 @@ class JukeboxMenu(
                 val legacy = legacyDiscs.get(player.uniqueId)
                 when {
                     inserted != null -> put(13, inserted.clone().apply {
-                        editMeta { it.lore(listOf(JukeboxItems.plain("Click to eject this disc", NamedTextColor.GRAY))) }
+                        editMeta { it.lore(listOf(JukeboxItems.plain(MessageTexts.words("jukebox.menu.eject"), NamedTextColor.GRAY))) }
                     }, MenuAction.Eject)
 
                     legacy.isNotEmpty() -> legacy.mapNotNull(music.catalog::song).take(26).forEachIndexed { slot, song ->
                         put(slot, JukeboxItems.createDisc(song), MenuAction.TakeLegacyDisc(song.id))
                     }
 
-                    else -> put(13, button(Material.PAPER, "No disc inserted"), null)
+                    else -> put(13, button(Material.PAPER, MessageTexts.words("jukebox.menu.no-disc")), null)
                 }
                 put(26, button(Material.ARROW, "Back"), MenuAction.Open(Page.HOME))
             }
@@ -192,7 +235,8 @@ class JukeboxMenu(
     /** What a menu button does, from a chest click or a Bedrock form; on [player]'s thread. */
     private fun perform(player: Player, jukebox: BlockPos?, action: MenuAction) {
         when (action) {
-            is MenuAction.Open -> open(player, jukebox, action.page)
+            is MenuAction.Open -> open(player, jukebox, action.page, action.index)
+            MenuAction.OpenPlaylist -> if (jukebox != null) openPlaylist(player, jukebox)
             MenuAction.TogglePause -> {
                 music.togglePause(player, jukebox)
                 // The chest stays open; a form closed on the press, so show it again.
@@ -217,9 +261,13 @@ class JukeboxMenu(
                     // Choosing a song at a jukebox replaces (ejects) whatever disc it holds.
                     onRegion(jukebox) { block ->
                         val state = block.state as? Jukebox ?: return@onRegion
-                        if (!JukeboxItems.isCustomJukebox(state)) return@onRegion
+                        val tier = JukeboxItems.tierOf(state) ?: return@onRegion
+                        if (tier == JukeboxTier.PLAYER && !settings().playerMayPlay(song.id)) {
+                            player.sendMessage(JukeboxMessages.notOnThisJukebox())
+                            return@onRegion
+                        }
                         takeDisc(block)?.let { ejectOnTop(block, it) }
-                        music.play(player, song, JukeboxStart(jukebox, volumeOf(state), null))
+                        music.play(player, song, JukeboxStart(jukebox, volumeOf(state), null, allowedFor(tier)))
                     }
                 }
             }
@@ -264,13 +312,20 @@ class JukeboxMenu(
         }
     }
 
+    /** What shuffle may pick next at a jukebox of [tier]: a Custom Jukebox's own songs, or everything. */
+    private fun mayUseAdminJukebox(player: Player): Boolean =
+        player.hasPermission(JukeboxFeature.USE_ADMIN_JUKEBOX_PERMISSION) || player.hasPermission(JukeboxFeature.ADMIN_PERMISSION)
+
+    private fun allowedFor(tier: JukeboxTier): Set<String>? =
+        if (tier == JukeboxTier.PLAYER) settings().playerSongs else null
+
     // ---------------------------------------------------------------- block events (block's region thread)
 
     @EventHandler(ignoreCancelled = true)
     fun onPlace(event: BlockPlaceEvent) {
-        if (!JukeboxItems.isCustomJukeboxItem(event.itemInHand)) return
+        val tier = JukeboxItems.tierOf(event.itemInHand, items, settings().playerJukeboxItem) ?: return
         val state = event.blockPlaced.state as? Jukebox ?: return
-        state.persistentDataContainer.set(JukeboxKeys.CUSTOM_JUKEBOX, PersistentDataType.BYTE, 1)
+        state.persistentDataContainer.set(JukeboxKeys.CUSTOM_JUKEBOX, PersistentDataType.BYTE, tier.code)
         state.update(true, false)
     }
 
@@ -290,12 +345,23 @@ class JukeboxMenu(
         val player = event.player
         val pos = BlockPos.of(block)
         val snapshot = snapshot(state)
+        // An Admin Jukebox is staff-only: no menu, no discs in or out, nothing vanilla either.
+        if (snapshot.tier == JukeboxTier.ADMIN && !mayUseAdminJukebox(player)) {
+            player.sendMessage(JukeboxMessages.adminJukeboxLocked())
+            return
+        }
         val inventory = player.inventory
         val (hand, track) = listOf(EquipmentSlot.HAND, EquipmentSlot.OFF_HAND)
             .firstNotNullOfOrNull { slot -> JukeboxItems.trackFor(inventory.getItem(slot), music.catalog)?.let { slot to it } }
             ?: (null to null)
         // An already inserted disc is never replaced by clicking; the GUI's Discs page ejects it.
         if (snapshot.inserted != null || hand == null || track == null) {
+            show(player, pos, Page.HOME, snapshot)
+            return
+        }
+        // A Custom Jukebox only takes discs of its own songs; anything else stays in the hand.
+        if (snapshot.tier == JukeboxTier.PLAYER && !settings().playerMayPlay(track.id)) {
+            player.sendMessage(JukeboxMessages.notOnThisJukebox())
             show(player, pos, Page.HOME, snapshot)
             return
         }
@@ -308,7 +374,7 @@ class JukeboxMenu(
         pdc.set(JukeboxKeys.INSERTED_TOKEN, PersistentDataType.STRING, token)
         state.update(true, false)
         if (player.gameMode != GameMode.CREATIVE) inventory.setItem(hand, held.subtract())
-        music.play(player, track, JukeboxStart(pos, snapshot.volume, token))
+        music.play(player, track, JukeboxStart(pos, snapshot.volume, token, allowedFor(snapshot.tier)))
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -316,13 +382,24 @@ class JukeboxMenu(
         val block = event.block
         if (block.type != Material.JUKEBOX) return
         val state = block.state as? Jukebox ?: return
-        if (!JukeboxItems.isCustomJukebox(state)) return
+        val tier = JukeboxItems.tierOf(state) ?: return
         val pos = BlockPos.of(block)
         music.stopAt(pos)
         closeViewers(pos)
         event.isDropItems = false
-        if (event.player.gameMode != GameMode.CREATIVE) dropAt(block, JukeboxItems.createJukebox())
+        if (event.player.gameMode != GameMode.CREATIVE) dropAt(block, dropFor(tier, event.player))
         takeDisc(block)?.let { dropAt(block, it) }
+        dropStored(block)
+    }
+
+    /**
+     * What a broken jukebox drops: the same kind of jukebox. An Admin Jukebox only stays one for admins; anyone
+     * else gets a plain jukebox, so admin jukeboxes can't spread to players.
+     */
+    private fun dropFor(tier: JukeboxTier, breaker: Player): ItemStack = when (tier) {
+        JukeboxTier.PLAYER -> JukeboxItems.createPlayerJukebox(items, settings().playerJukeboxItem)
+        JukeboxTier.ADMIN ->
+            if (breaker.hasPermission(JukeboxFeature.ADMIN_PERMISSION)) JukeboxItems.createJukebox() else ItemStack(Material.JUKEBOX)
     }
 
     @EventHandler
@@ -352,7 +429,8 @@ class JukeboxMenu(
 
     private fun snapshot(state: Jukebox): JukeboxSnapshot {
         val pdc = state.persistentDataContainer
-        return JukeboxSnapshot(volumeOf(state), readDisc(state), pdc.get(JukeboxKeys.INSERTED_TRACK, PersistentDataType.STRING))
+        return JukeboxSnapshot(volumeOf(state), readDisc(state), pdc.get(JukeboxKeys.INSERTED_TRACK, PersistentDataType.STRING),
+            JukeboxItems.tierOf(state) ?: JukeboxTier.ADMIN)
     }
 
     private fun volumeOf(state: Jukebox): Float =
@@ -402,6 +480,8 @@ class JukeboxMenu(
         player.inventory.addItem(item).values.forEach { player.world.dropItemNaturally(player.location, it) }
     }
 }
+
+private const val SONGS_PER_PAGE = 45
 
 /**
  * Read-only compatibility for `deposited-discs.yml` from early FemJukebox versions (per-player lists of

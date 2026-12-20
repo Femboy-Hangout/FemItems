@@ -1,0 +1,248 @@
+# FemItems recipes: every .yml file in plugins/FemItems/recipes/ is read (any name, sub-folders too); each
+# recipe's id must be unique across them. Edit, then /femitems reload.
+
+# ---- Tidecaller: prismarine shards + iron, a nautilus shell in the chestplate ----
+tidecaller_helmet_craft:
+  type: shaped
+  shape:
+  - 'PIP'
+  - 'P P'
+  ingredients:
+    P: PRISMARINE_SHARD
+    I: IRON_INGOT
+  result:
+    item: custom:tidecaller_helmet
+    amount: 1
+tidecaller_chestplate_craft:
+  type: shaped
+  shape:
+  - 'P P'
+  - 'INI'
+  - 'PIP'
+  ingredients:
+    P: PRISMARINE_SHARD
+    I: IRON_INGOT
+    N: NAUTILUS_SHELL
+  result:
+    item: custom:tidecaller_chestplate
+    amount: 1
+tidecaller_leggings_craft:
+  type: shaped
+  shape:
+  - 'PIP'
+  - 'P P'
+  - 'P P'
+  ingredients:
+    P: PRISMARINE_SHARD
+    I: IRON_INGOT
+  result:
+    item: custom:tidecaller_leggings
+    amount: 1
+tidecaller_boots_craft:
+  type: shaped
+  shape:
+  - 'P P'
+  - 'I I'
+  ingredients:
+    P: PRISMARINE_SHARD
+    I: IRON_INGOT
+  result:
+    item: custom:tidecaller_boots
+    amount: 1
+# ---- Berserker: leather + iron, blaze powder in the chestplate ----
+berserker_helmet_craft:
+  type: shaped
+  shape:
+  - 'LIL'
+  - 'L L'
+  ingredients:
+    L: LEATHER
+    I: IRON_INGOT
+  result:
+    item: custom:berserker_helmet
+    amount: 1
+berserker_chestplate_craft:
+  type: shaped
+  shape:
+  - 'L L'
+  - 'LBL'
+  - 'LIL'
+  ingredients:
+    L: LEATHER
+    I: IRON_INGOT
+    B: BLAZE_POWDER
+  result:
+    item: custom:berserker_chestplate
+    amount: 1
+berserker_leggings_craft:
+  type: shaped
+  shape:
+  - 'LIL'
+  - 'L L'
+  - 'L L'
+  ingredients:
+    L: LEATHER
+    I: IRON_INGOT
+  result:
+    item: custom:berserker_leggings
+    amount: 1
+berserker_boots_craft:
+  type: shaped
+  shape:
+  - 'L L'
+  - 'I I'
+  ingredients:
+    L: LEATHER
+    I: IRON_INGOT
+  result:
+    item: custom:berserker_boots
+    amount: 1
+# ---- Bulwark: iron + obsidian, a shield in the chestplate ----
+bulwark_helmet_craft:
+  type: shaped
+  shape:
+  - 'IOI'
+  - 'I I'
+  ingredients:
+    I: IRON_INGOT
+    O: OBSIDIAN
+  result:
+    item: custom:bulwark_helmet
+    amount: 1
+bulwark_chestplate_craft:
+  type: shaped
+  shape:
+  - 'I I'
+  - 'ISI'
+  - 'IOI'
+  ingredients:
+    I: IRON_INGOT
+    O: OBSIDIAN
+    S: SHIELD
+  result:
+    item: custom:bulwark_chestplate
+    amount: 1
+bulwark_leggings_craft:
+  type: shaped
+  shape:
+  - 'IOI'
+  - 'I I'
+  - 'I I'
+  ingredients:
+    I: IRON_INGOT
+    O: OBSIDIAN
+  result:
+    item: custom:bulwark_leggings
+    amount: 1
+bulwark_boots_craft:
+  type: shaped
+  shape:
+  - 'I I'
+  - 'O O'
+  ingredients:
+    I: IRON_INGOT
+    O: OBSIDIAN
+  result:
+    item: custom:bulwark_boots
+    amount: 1
+# ---- Windrunner: iron nuggets + feathers, a rabbit's foot in the chestplate ----
+windrunner_helmet_craft:
+  type: shaped
+  shape:
+  - 'NFN'
+  - 'N N'
+  ingredients:
+    N: IRON_NUGGET
+    F: FEATHER
+  result:
+    item: custom:windrunner_helmet
+    amount: 1
+windrunner_chestplate_craft:
+  type: shaped
+  shape:
+  - 'N N'
+  - 'NRN'
+  - 'NFN'
+  ingredients:
+    N: IRON_NUGGET
+    F: FEATHER
+    R: RABBIT_FOOT
+  result:
+    item: custom:windrunner_chestplate
+    amount: 1
+windrunner_leggings_craft:
+  type: shaped
+  shape:
+  - 'NFN'
+  - 'N N'
+  - 'N N'
+  ingredients:
+    N: IRON_NUGGET
+    F: FEATHER
+  result:
+    item: custom:windrunner_leggings
+    amount: 1
+windrunner_boots_craft:
+  type: shaped
+  shape:
+  - 'N N'
+  - 'F F'
+  ingredients:
+    N: IRON_NUGGET
+    F: FEATHER
+  result:
+    item: custom:windrunner_boots
+    amount: 1
+
+deepdweller_helmet_craft:
+  type: shaped
+  shape:
+  - 'AGA'
+  - 'AHA'
+  - ' D '
+  ingredients:
+    A: AMETHYST_SHARD
+    G: GLOW_INK_SAC
+    H: IRON_HELMET
+    D: DIAMOND
+  result:
+    item: custom:deepdweller_helmet
+deepdweller_chestplate_craft:
+  type: shaped
+  shape:
+  - 'AGA'
+  - 'ACA'
+  - 'ADA'
+  ingredients:
+    A: AMETHYST_SHARD
+    G: GLOW_INK_SAC
+    C: IRON_CHESTPLATE
+    D: DIAMOND
+  result:
+    item: custom:deepdweller_chestplate
+deepdweller_leggings_craft:
+  type: shaped
+  shape:
+  - 'AGA'
+  - 'ALA'
+  - 'ADA'
+  ingredients:
+    A: AMETHYST_SHARD
+    G: GLOW_INK_SAC
+    L: IRON_LEGGINGS
+    D: DIAMOND
+  result:
+    item: custom:deepdweller_leggings
+deepdweller_boots_craft:
+  type: shaped
+  shape:
+  - 'AGA'
+  - 'ABA'
+  - ' D '
+  ingredients:
+    A: AMETHYST_SHARD
+    G: GLOW_INK_SAC
+    B: IRON_BOOTS
+    D: DIAMOND
+  result:
+    item: custom:deepdweller_boots

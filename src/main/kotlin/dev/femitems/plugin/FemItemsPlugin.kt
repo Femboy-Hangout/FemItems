@@ -121,7 +121,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     private var recipeLogFilter: RecipeLogFilter? = null
 
     override fun onEnable() {
+        val firstStart = !File(dataFolder, "config.yml").exists()
         saveDefaultConfig()
+        ContentFiles.createOnFirstStart(this, firstStart)
         recipeLogFilter = RecipeLogFilter.install(name.lowercase())
         dropLimiterPrune = server.asyncScheduler.runAtFixedRate(this, { _ -> dropLimiter.prune() }, 10L, 10L, java.util.concurrent.TimeUnit.MINUTES)
         runCatching { firstKills.load() }.onFailure { logger.warning("first-kills.yml could not be read: ${it.message}") }
@@ -180,7 +182,12 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             return
         }
         jukebox = try {
-            JukeboxFeature(this).also(JukeboxFeature::enable)
+            // The craftable Custom Jukebox is a content-pack item, looked up through the live custom-item service.
+            val items = object : dev.femitems.plugin.jukebox.JukeboxCustomItems {
+                override fun idOf(item: org.bukkit.inventory.ItemStack?): String? = customItems.idOf(item)
+                override fun create(id: String, amount: Int): org.bukkit.inventory.ItemStack? = customItems.create(id, amount)
+            }
+            JukeboxFeature(this, items).also(JukeboxFeature::enable)
         } catch (exception: Exception) {
             logger.log(Level.SEVERE, "Could not enable the jukebox feature", exception)
             null
@@ -615,6 +622,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             // Report only - the code already falls back to the same defaults. mobs/recipes are the server's own lists.
             MissingKeys.check(this, "config.yml", newConfig, false, "mobs", "recipes")
             dev.femitems.plugin.bedrock.BedrockForms.setEnabled(newConfig.getBoolean("bedrock-forms", true))
+            // advanced: numbers that used to be built in (a missing one keeps its default).
+            dev.femitems.plugin.items.Decorations.MAX_PER_CHUNK = newConfig.getInt("advanced.decorations-per-chunk", 24).coerceIn(1, 512)
+            dev.femitems.plugin.items.ItemParticles.VIEW_RANGE = newConfig.getDouble("advanced.particle-view-range", 32.0).coerceIn(4.0, 128.0)
             // A bad resource-pack setting must never stop items, recipes and drops from loading.
             val settings = try {
                 ResourcePackSettings.from(newConfig.getConfigurationSection("resource-pack"))
@@ -623,6 +633,12 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 ResourcePackSettings(mode = dev.femitems.plugin.items.PackMode.OFF)
             }
             val items = customItems.load(settings)
+            // drops/ and recipes/ join config.yml's own mobs:/recipes: (each file is checked on its own first,
+            // so a mistake names its file and line).
+            ContentFiles.merge(dataFolder, newConfig, logger::warning) { wrapped ->
+                ConfigParser.parse(wrapped, customItems = items.definitions.mapValues { it.value.material },
+                    customStackSize = { id -> items.templates[id]?.maxStackSize ?: 64 })
+            }
             val parsed = ConfigParser.parse(
                 newConfig,
                 customItems = items.definitions.mapValues { it.value.material },
@@ -633,7 +649,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             checkDisplayOnly(parsed, items.definitions)
             val recipes = parsed.recipes.filter { it.id !in parsed.displayOnlyRecipes }.flatMap { definition -> toBukkitRecipes(definition, items) }
             // A drop or recipe naming a missing custom item is left out; everything else still loads.
-            for (entry in parsed.skipped) logger.warning("config.yml: $entry. Everything else in config.yml still loads.")
+            for (entry in parsed.skipped) logger.warning("config.yml, drops/ or recipes/: $entry. Everything else still loads.")
             val sources = dev.femitems.plugin.items.ItemSources.describe(parsed.recipes, parsed.mobRules) { id ->
                 items.definitions[id]?.let { definition ->
                     definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key

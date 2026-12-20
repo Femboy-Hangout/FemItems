@@ -533,6 +533,12 @@ class FakePlayerClient(
         send(ServerboundSetCarriedItemPacket(slot))
     }
 
+    /** Holds or releases the sneak key (the player-input packet's shift flag). */
+    fun setSneaking(sneaking: Boolean) {
+        send(org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundPlayerInputPacket(
+            false, false, false, false, false, sneaking, false))
+    }
+
     /** Left-clicks (attacks) the entity with network id [entityId] using the held item. */
     fun attack(entityId: Int) {
         send(ServerboundAttackPacket(entityId))

@@ -359,7 +359,15 @@ data class ContentPack(
     val sets: List<SetBonusDefinition> = emptyList(),
     /** `categories:` - how the item browser shows its tabs, in the order listed. */
     val categories: List<CategoryStyle> = emptyList(),
+    /** The file each entry came from, keyed `items.<key>`, `sets.<key>`, `equipment.<key>` or `categories.<name>`. */
+    val sources: Map<String, File> = emptyMap(),
 ) {
+    /** The file [section]`.`[key] is in (a pack may spread its entries over several .yml files). */
+    fun fileOf(section: String, key: String): File = sources["$section.$key"] ?: folder.resolve("items.yml").toFile()
+
+    /** Where [section]`.`[key] is, for messages: `contents/<namespace>/<file> <section>.<key>`. */
+    fun where(section: String, key: String): String = "contents/$namespace/${fileOf(section, key).name} $section.$key"
+
     fun texturePath(texture: String): Path = folder.resolve("textures").resolve("$texture.png")
 
     /** A `model-file:` model (see [CustomItemDefinition.modelFile]). */
@@ -427,8 +435,8 @@ class ContentPackLoader(
                 val repairWith = item.repairWith ?: continue
                 if (!repairWith.startsWith("minecraft:") && repairWith !in ids) {
                     throw ContentPackException(
-                        pack.folder.resolve("items.yml").toFile(),
-                        "contents/${pack.namespace} items.${item.key}.repair-with: unknown custom item '$repairWith'",
+                        pack.fileOf("items", item.key),
+                        "${pack.where("items", item.key)}.repair-with: unknown custom item '$repairWith'",
                     )
                 }
             }
@@ -443,8 +451,8 @@ class ContentPackLoader(
                 val icon = category.icon ?: continue
                 if (!icon.startsWith("minecraft:") && icon !in ids) {
                     throw ContentPackException(
-                        pack.folder.resolve("items.yml").toFile(),
-                        "contents/${pack.namespace} categories.${category.name}.icon: unknown custom item '$icon'",
+                        pack.fileOf("categories", category.name),
+                        "${pack.where("categories", category.name)}.icon: unknown custom item '$icon'",
                     )
                 }
             }
@@ -455,9 +463,9 @@ class ContentPackLoader(
     private fun validateSets(packs: List<ContentPack>) {
         val items = packs.flatMap(ContentPack::items).associateBy(CustomItemDefinition::id)
         for (pack in packs) {
-            val file = pack.folder.resolve("items.yml").toFile()
             for (set in pack.sets) {
-                val where = "contents/${pack.namespace} sets.${set.key}"
+                val file = pack.fileOf("sets", set.key)
+                val where = pack.where("sets", set.key)
                 val slots = HashMap<ArmorSlot, String>()
                 for (piece in set.pieces) {
                     val item = items[piece] ?: throw ContentPackException(file, "$where.pieces: unknown item '$piece'")
@@ -486,6 +494,14 @@ class ContentPackLoader(
         val equipment = ArrayList<EquipmentDefinition>()
         val sets = ArrayList<SetBonusDefinition>()
         val categories = ArrayList<CategoryStyle>()
+        val sources = LinkedHashMap<String, File>()
+        // The same id in two files would silently replace the first, so it is refused (categories: first one wins).
+        fun claim(section: String, key: String, file: File, where: String) {
+            val other = sources.putIfAbsent("$section.$key", file) ?: return
+            if (section != "categories") {
+                throw ContentPackException(file, "$where: '$key' is already in ${other.name}; an id can only be in one file of contents/$namespace")
+            }
+        }
         for (path in yamlFiles) {
             val file = path.toFile()
             val yaml = YamlConfiguration()
@@ -497,26 +513,30 @@ class ContentPackLoader(
             val where = "contents/$namespace/${path.fileName}"
             yaml.getConfigurationSection("equipment")?.let { section ->
                 for (key in section.getKeys(false)) {
+                    claim("equipment", key, file, "$where equipment.$key")
                     equipment += readEquipment(section.getConfigurationSection(key), namespace, key, "$where equipment.$key", file)
                 }
             }
             yaml.getConfigurationSection("items")?.let { section ->
                 for (key in section.getKeys(false)) {
+                    claim("items", key, file, "$where items.$key")
                     items += readItem(section.getConfigurationSection(key), namespace, key, "$where items.$key", file)
                 }
             }
             yaml.getConfigurationSection("sets")?.let { section ->
                 for (key in section.getKeys(false)) {
+                    claim("sets", key, file, "$where sets.$key")
                     sets += readSet(section.getConfigurationSection(key), namespace, key, "$where sets.$key", file)
                 }
             }
             yaml.getConfigurationSection("categories")?.let { section ->
                 for (key in section.getKeys(false)) {
+                    claim("categories", key, file, "$where categories.$key")
                     categories += readCategory(section.getConfigurationSection(key), key, "$where categories.$key", file)
                 }
             }
         }
-        val pack = ContentPack(namespace, folder, items, equipment, sets, categories)
+        val pack = ContentPack(namespace, folder, items, equipment, sets, categories, sources)
         validate(pack)
         return pack
     }
@@ -1075,17 +1095,17 @@ class ContentPackLoader(
     }
 
     private fun validate(pack: ContentPack) {
-        val file = pack.folder.resolve("items.yml").toFile()
         val equipmentIds = pack.equipment.map(EquipmentDefinition::id).toSet()
         for (item in pack.items) {
+            val file = pack.fileOf("items", item.key)
             if (item.texture != null && !Files.isRegularFile(pack.texturePath(item.texture))) {
-                throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: texture file textures/${item.texture}.png not found")
+                throw ContentPackException(file, "${pack.where("items", item.key)}: texture file textures/${item.texture}.png not found")
             }
             if (item.texture != null && item.material == Material.BOW) {
                 // A bow's draw frames are optional, but all three or none: a missing one would show vanilla's bow.
                 val missing = ResourcePackBuilder.bowFrames(item.texture).filterNot { Files.isRegularFile(pack.texturePath(it)) }
                 if (missing.size in 1..2) {
-                    throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: bow draw frames need all three textures; missing ${missing.joinToString { "textures/$it.png" }}")
+                    throw ContentPackException(file, "${pack.where("items", item.key)}: bow draw frames need all three textures; missing ${missing.joinToString { "textures/$it.png" }}")
                 }
             }
             if (item.texture != null && item.material == Material.CROSSBOW) {
@@ -1093,29 +1113,30 @@ class ContentPackLoader(
                 val frames = ResourcePackBuilder.crossbowFrames(item.texture)
                 val missing = frames.filterNot { Files.isRegularFile(pack.texturePath(it)) }
                 if (missing.isNotEmpty() && missing.size < frames.size) {
-                    throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: crossbow frames need all five textures; missing ${missing.joinToString { "textures/$it.png" }}")
+                    throw ContentPackException(file, "${pack.where("items", item.key)}: crossbow frames need all five textures; missing ${missing.joinToString { "textures/$it.png" }}")
                 }
             }
             if (item.modelFile != null) {
                 if (!Files.isRegularFile(pack.modelPath(item.modelFile))) {
-                    throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: model file models/${item.modelFile}.json not found")
+                    throw ContentPackException(file, "${pack.where("items", item.key)}: model file models/${item.modelFile}.json not found")
                 }
                 // Reads the model and finds its textures now, so a broken export fails the load, not the pack build.
                 try {
                     BlockbenchModel.convert(pack, item)
                 } catch (e: IllegalArgumentException) {
-                    throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: ${e.message}")
+                    throw ContentPackException(file, "${pack.where("items", item.key)}: ${e.message}")
                 }
             }
             val equipment = item.equipment
             if (equipment != null && equipment.startsWith("${pack.namespace}:") && equipment !in equipmentIds) {
-                throw ContentPackException(file, "contents/${pack.namespace} items.${item.key}: equipment '$equipment' is not defined")
+                throw ContentPackException(file, "${pack.where("items", item.key)}: equipment '$equipment' is not defined")
             }
         }
         for (equipment in pack.equipment) {
+            val file = pack.fileOf("equipment", equipment.key)
             for (layer in listOfNotNull(equipment.layer1, equipment.layer2, equipment.wings)) {
                 if (!Files.isRegularFile(pack.texturePath(layer))) {
-                    throw ContentPackException(file, "contents/${pack.namespace} equipment.${equipment.key}: texture file textures/$layer.png not found")
+                    throw ContentPackException(file, "${pack.where("equipment", equipment.key)}: texture file textures/$layer.png not found")
                 }
             }
         }

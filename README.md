@@ -38,7 +38,7 @@ Everything is in YAML and reloads live with `/femitems reload`.
 
 1. Get the jar: download `femitems-<version>.jar` from the [latest release](../../releases/latest), or build it (see [Development](docs/development.md)).
 2. Put it in the `plugins` folder of a **Paper 26.3** or **Folia 26.3** server running **Java 25**, and start the server.
-3. FemItems creates `plugins/FemItems/` with `config.yml` (drops, recipes, resource pack), `messages.yml`, `contents/` (your items) and `jukebox/`.
+3. FemItems creates `plugins/FemItems/` with `config.yml` (settings), `drops/` (mob drops), `recipes/`, `messages.yml`, `contents/` (your items) and `jukebox/`.
 4. Set up the resource pack so players see the textures: [Resource pack](docs/resource-pack.md). Behind Velocity, keep `mode: external`.
 5. After editing any file, run `/femitems reload`. A config with a mistake is rejected with its line number, and the previous config stays active.
 
@@ -62,25 +62,23 @@ Everything is in YAML and reloads live with `/femitems reload`.
 
 4. Run `/femitems reload`, then upload the new pack (`plugins/FemItems/resourcepack/femitems-items.zip`) and run `/femitems pack` until it says the pack matches.
 5. Try it: `/femitems give <you> myserver:ruby_sword`.
-6. Let players get it. A recipe in `config.yml`:
+6. Let players get it. A recipe in any `.yml` file in `recipes/` (for example `recipes/myserver.yml`), written without the `recipes:` line:
 
    ```yaml
-   recipes:
-     ruby_sword:
-       type: shaped
-       shape: [" R ", " R ", " S "]
-       ingredients: { R: REDSTONE_BLOCK, S: STICK }
-       result: { item: myserver:ruby_sword }
+   ruby_sword:
+     type: shaped
+     shape: [" R ", " R ", " S "]
+     ingredients: { R: REDSTONE_BLOCK, S: STICK }
+     result: { item: myserver:ruby_sword }
    ```
 
-   or a drop from a mob:
+   or a drop from a mob, in a file in `drops/`:
 
    ```yaml
-   mobs:
-     ruby_zombies:
-       entity: ZOMBIE
-       drops:
-         - { item: myserver:ruby_sword, chance: 0.01 }
+   ruby_zombies:
+     entity: ZOMBIE
+     drops:
+       - { item: myserver:ruby_sword, chance: 0.01 }
    ```
 
    Run `/femitems reload` again. Players can now look the item up in `/items`, which says how to get it.
@@ -95,7 +93,7 @@ The full list of item options is in [Custom items](docs/custom-items.md#all-item
 | Armour set bonuses | Wear all pieces of a set. The action bar says when the bonus turns on or off. `/items` shows each set's bonus. |
 | Item abilities | Right-click with the item in the air or at a block. Sneak to use it on chests and doors. If it's on cooldown, you're told how long is left. |
 | Hide item particles | `/items particles` hides auras, hit and ability particles for you only. Run it again to show them. It is remembered. |
-| Custom Jukebox | Place one, then right-click it with a music disc to play it for everyone nearby. Right-click again for the controls and volume. |
+| Custom Jukebox | Place one, then pick a song from its menu or right-click it with a music disc to play it for everyone nearby. Admins give the Admin Jukebox, with every song; the server can also add a craftable Custom Jukebox with its own songs, and disc storage with playlists for jukeboxes ([both off by default](docs/jukebox.md#admin-jukebox-and-custom-jukebox)). |
 | Music | `/femjukebox gui` or `/femjukebox play <song>` plays a song to you and the players near you. With FemCore, `/settings` → Music sets shuffle and your own volume. |
 | Soulbound and personal items | Soulbound items stay with you when you die and come back in the same slot when you respawn. They never end up in a grave from a graves plugin. Personal items are bound to you and can't be dropped, stored or given away. |
 
@@ -133,15 +131,18 @@ Players need the server resource pack to see the textures. Without it, custom it
 | `femitems.give` | op | `/femitems give`, and taking items from `/femitems gui` |
 | `femitems.skin` | op | `/femitems skin ...` |
 | `femitems.skins.<namespace>.<skin>` | op | Wearing that skin (or the skin's own `permission:`) |
-| `femjukebox.admin` | op | `/femjukebox give`, `disc`, `map`, `reload`, disc-only tracks and the admin disc page |
+| `femjukebox.admin` | op | `/femjukebox give`, `disc`, `map`, `reload`, disc-only tracks, the admin disc page, using an Admin Jukebox, and keeping one when breaking it |
+| `femjukebox.use.admin` | op | Using a placed Admin Jukebox (its menu and discs) without the other admin rights |
 
 ## Files
 
 | Path | What's in it |
 | --- | --- |
-| `config.yml` | `mobs:` drop rules, `recipes:`, `blocked-loot`, `resource-pack:`, item effects in PvP, advancements, `bedrock-forms` |
-| `messages.yml` | Every chat message, in [MiniMessage](https://docs.advntr.dev/minimessage/format.html). Set a prefix to `""` to remove it. A deleted or broken message falls back to the default. |
-| `contents/<namespace>/` | Content packs: `*.yml` item files, `textures/`, `models/` |
+| `config.yml` | Settings: `blocked-loot`, item effects in PvP, advancements, `bedrock-forms`, `advanced:` (decorations per chunk, particle range), `resource-pack:` |
+| `drops/` | Mob drop rules, one per id, in any `.yml` file there (sub-folders too). Written on the first start only: delete or replace them freely, nothing is put back. Older servers may still have them under `mobs:` in `config.yml`; that keeps working. |
+| `recipes/` | Recipes, the same way (older servers: `recipes:` in `config.yml`). |
+| `messages.yml` | Every chat message and the words in the `/items` and jukebox menus (`menus:`, `jukebox.menu:`), in [MiniMessage](https://docs.advntr.dev/minimessage/format.html). Set a prefix to `""` to remove it. A deleted or broken message falls back to the default. |
+| `contents/<namespace>/` | Content packs: `textures/`, `models/` and any number of `.yml` files with `items:`, `sets:`, `equipment:` and `categories:`, so a big pack can be split (e.g. `boss-loot.yml`, `sets.yml`); an id can only be in one of them ([how](docs/custom-items.md#content-packs)) |
 | `resourcepack/femitems-items.zip` | The built pack to upload |
 | `resourcepack/include/assets/` | Extra files copied into the pack (sounds, discs, translations) |
 | `jukebox/` | Jukebox settings and songs |

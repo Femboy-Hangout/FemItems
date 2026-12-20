@@ -1,5 +1,6 @@
 package dev.femitems.plugin.items
 
+import dev.femitems.plugin.MessageTexts
 import dev.femitems.plugin.ConfigParser
 import dev.femitems.plugin.CookingRecipeDefinition
 import dev.femitems.plugin.Ingredient
@@ -88,7 +89,7 @@ object ItemCategories {
     }
 
     /** Name of the menu entry that lists every armour set. */
-    const val ARMOR_SETS = "Armor Sets"
+    val ARMOR_SETS: String get() = MessageTexts.words("menus.armor-sets")
 
     /**
      * Where each set is listed: in the category holding all its pieces when that category also has other items
@@ -181,28 +182,29 @@ object ItemCategories {
         val lines = ArrayList<String>()
         set.effects.mapTo(lines) { effect -> words(effect.effect.key) + if (effect.level > 1) " " + roman(effect.level) else "" }
         set.attributes.mapTo(lines, ::describeAttribute)
-        val immune = set.immuneTo.map { words(it.key) } + if (set.freezeImmune) listOf("Freezing") else emptyList()
-        if (immune.isNotEmpty()) lines += "Immune to " + immune.joinToString(", ")
+        val immune = set.immuneTo.map { words(it.key) } + if (set.freezeImmune) listOf(MessageTexts.words("menus.freezing")) else emptyList()
+        if (immune.isNotEmpty()) lines += MessageTexts.words("menus.immune-to", "things" to immune.joinToString(", "))
         set.whenHit?.let(::describeWhenHit)?.let(lines::add)
         if (set.healOnKill > 0) {
             val hearts = set.healOnKill / 2
-            lines += "Heal ${number(hearts)} heart${if (hearts == 1.0) "" else "s"} per kill"
+            lines += MessageTexts.words(if (hearts == 1.0) "menus.heal-per-kill-one" else "menus.heal-per-kill", "hearts" to number(hearts))
         }
         set.weapon?.let { weapon ->
             val names = weapon.items.joinToString(" or ") { words(it.substringAfter(':')) }
-            lines += "With $names: " + weapon.attributes.joinToString(", ", transform = ::describeAttribute)
+            lines += MessageTexts.words("menus.with-weapon", "weapons" to names, "bonus" to weapon.attributes.joinToString(", ", transform = ::describeAttribute))
         }
         return lines
     }
 
     private fun describeWhenHit(effect: WhenHitEffect): String? {
         val parts = ArrayList<String>()
-        effect.effect?.let { parts += words(it.key) + (if (effect.level > 1) " " + roman(effect.level) else "") + " for ${number(effect.durationSeconds)}s" }
-        if (effect.fireSeconds > 0) parts += "${number(effect.fireSeconds)}s of fire"
-        if (effect.damage > 0) parts += "${number(effect.damage)} damage"
+        effect.effect?.let { parts += MessageTexts.words("menus.when-hit-effect", "effect" to words(it.key) + (if (effect.level > 1) " " + roman(effect.level) else ""),
+            "seconds" to number(effect.durationSeconds)) }
+        if (effect.fireSeconds > 0) parts += MessageTexts.words("menus.when-hit-fire", "seconds" to number(effect.fireSeconds))
+        if (effect.damage > 0) parts += MessageTexts.words("menus.when-hit-damage", "damage" to number(effect.damage))
         if (parts.isEmpty()) return null
         val chance = if (effect.chancePercent >= 100.0) "" else "${number(effect.chancePercent)}%: "
-        return "Attackers get $chance${parts.joinToString(", ")}"
+        return MessageTexts.words("menus.when-hit", "chance" to chance, "effects" to parts.joinToString(", "))
     }
 
     private fun describeAttribute(spec: AttributeSpec): String {
@@ -420,7 +422,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                     icon.amount = 1
                     val takeThis = canTake && takeable(id)
                     icon.editMeta { meta ->
-                        meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (takeThis) "Click: take 1 · Shift-click: take a stack" else null))
+                        meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (takeThis) MessageTexts.words("menus.click-take-stack") else null))
                     }
                     inventory.setItem(slot, icon)
                     holder.actions[slot] = Action.ItemCell(id, takeThis, here)
@@ -448,17 +450,17 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         icon.amount = 1
         icon.editMeta { meta ->
             meta.displayName(CustomItemService.legacy(set.name ?: set.key))
-            meta.lore(bonusLore(set) + listOf(Component.empty(), plain("Click to see the set", NamedTextColor.YELLOW)))
+            meta.lore(bonusLore(set) + listOf(Component.empty(), plain(MessageTexts.words("menus.click-see-set"), NamedTextColor.YELLOW)))
             meta.setEnchantmentGlintOverride(true)
         }
         hideVanillaTooltip(icon)
         inventory.setItem(slot, icon)
         holder.actions[slot] = Action.OpenSet(set.id, from)
-        holder.details[slot] = "${set.pieces.size}-piece armour set"
+        holder.details[slot] = MessageTexts.words("menus.set-details", "pieces" to set.pieces.size)
     }
 
     private fun bonusLore(set: SetBonusDefinition): List<Component> =
-        listOf(plain("Full set bonus:", NamedTextColor.LIGHT_PURPLE)) +
+        listOf(plain(MessageTexts.words("menus.full-set-bonus"), NamedTextColor.LIGHT_PURPLE)) +
             ItemCategories.describeBonus(set).map { plain("  $it", NamedTextColor.GRAY) }
 
     /**
@@ -496,14 +498,14 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val info = ItemStack(Material.NETHER_STAR)
         info.editMeta { meta ->
             meta.displayName(CustomItemService.legacy(set.name ?: set.key))
-            meta.lore(bonusLore(set) + listOf(Component.empty(), plain("Wear all ${set.pieces.size} pieces for the bonus", NamedTextColor.DARK_GRAY)))
+            meta.lore(bonusLore(set) + listOf(Component.empty(), plain(MessageTexts.words("menus.wear-all", "pieces" to set.pieces.size), NamedTextColor.DARK_GRAY)))
         }
         inventory.setItem(SET_INFO_SLOT, info)
         if (canTake) {
-            inventory.setItem(SET_TAKE_SLOT, button(Material.CHEST, "Take the whole set"))
+            inventory.setItem(SET_TAKE_SLOT, button(Material.CHEST, MessageTexts.words("menus.take-set")))
             holder.actions[SET_TAKE_SLOT] = Action.TakeSet(set.id)
         }
-        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back"))
+        inventory.setItem(BACK_SLOT, button(Material.ARROW, MessageTexts.words("menus.back")))
         holder.actions[BACK_SLOT] = back
         // Bedrock: the pieces helmet to boots, then the weapons, then the buttons.
         val order = listOf(SET_HEAD_SLOT, SET_CHEST_SLOT, SET_LEGS_SLOT, SET_FEET_SLOT) + SET_WEAPON_SLOTS + listOf(SET_TAKE_SLOT, BACK_SLOT)
@@ -515,7 +517,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val icon = items.create(id) ?: return
         val canTake = canTakeAny && takeable(id)
         icon.amount = 1
-        icon.editMeta { meta -> meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) "Click: take 1" else null)) }
+        icon.editMeta { meta -> meta.lore(meta.lore().orEmpty() + extraLore(id, staff, if (canTake) MessageTexts.words("menus.click-take") else null)) }
         inventory.setItem(slot, icon)
         holder.actions[slot] = Action.ItemCell(id, canTake, here)
     }
@@ -563,7 +565,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val how = sources[id].orEmpty()
         if (how.isNotEmpty()) {
             lore += Component.empty()
-            lore += plain("How to get:", NamedTextColor.LIGHT_PURPLE)
+            lore += plain(MessageTexts.words("menus.how-to-get"), NamedTextColor.LIGHT_PURPLE)
             how.mapTo(lore) { plain("  $it", NamedTextColor.GRAY) }
         }
         if (staff) {
@@ -585,7 +587,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val recipe = list[index]
         val holder = Holder(staff)
         val suffix = if (list.size > 1) " (${index + 1}/${list.size})" else ""
-        val title = title("Recipe • ${plainName(id)}$suffix")
+        val title = title(MessageTexts.words("menus.recipe-title", "item" to plainName(id)) + suffix)
         if (recipeForm(player, title, id, list, index, back, staff)) return
         val inventory = Bukkit.createInventory(holder, 54, title)
         holder.backing = inventory
@@ -602,15 +604,15 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         }
         inventory.setItem(RecipeLayout.ARROW_SLOT, button(Material.ARROW, "Makes"))
         items.create(id, recipe.result.amount.coerceIn(1, 99))?.let { inventory.setItem(RecipeLayout.RESULT_SLOT, it) }
-        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back"))
+        inventory.setItem(BACK_SLOT, button(Material.ARROW, MessageTexts.words("menus.back")))
         holder.actions[BACK_SLOT] = back
-        if (list.size > 1) inventory.setItem(PAGE_SLOT, button(Material.PAPER, "Recipe ${index + 1} of ${list.size}"))
+        if (list.size > 1) inventory.setItem(PAGE_SLOT, button(Material.PAPER, MessageTexts.words("menus.recipe-page", "recipe" to index + 1, "recipes" to list.size)))
         if (index > 0) {
-            inventory.setItem(PREVIOUS_SLOT, button(Material.SPECTRAL_ARROW, "Previous recipe"))
+            inventory.setItem(PREVIOUS_SLOT, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.previous-recipe")))
             holder.actions[PREVIOUS_SLOT] = Action.OpenRecipe(id, index - 1, back)
         }
         if (index < list.size - 1) {
-            inventory.setItem(NEXT_SLOT, button(Material.SPECTRAL_ARROW, "Next recipe"))
+            inventory.setItem(NEXT_SLOT, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.next-recipe")))
             holder.actions[NEXT_SLOT] = Action.OpenRecipe(id, index + 1, back)
         }
         player.openInventory(inventory)
@@ -619,8 +621,8 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
     /** The recipe's station, named, with what else to know (shapeless, cooking time). */
     private fun station(recipe: RecipeDefinition): ItemStack {
         val (material, name, notes) = when (recipe) {
-            is ShapedRecipeDefinition -> Triple(Material.CRAFTING_TABLE, "Crafting table", emptyList())
-            is ShapelessRecipeDefinition -> Triple(Material.CRAFTING_TABLE, "Crafting table", listOf("Any arrangement"))
+            is ShapedRecipeDefinition -> Triple(Material.CRAFTING_TABLE, MessageTexts.words("menus.crafting-table"), emptyList())
+            is ShapelessRecipeDefinition -> Triple(Material.CRAFTING_TABLE, MessageTexts.words("menus.crafting-table"), listOf(MessageTexts.words("menus.any-arrangement")))
             is CookingRecipeDefinition -> Triple(
                 when (recipe.machines.firstOrNull()) {
                     dev.femitems.plugin.CookingMachine.BLAST_FURNACE -> Material.BLAST_FURNACE
@@ -629,9 +631,9 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
                     else -> Material.FURNACE
                 },
                 recipe.machines.joinToString(" / ") { machine -> machine.configName.split('_').joinToString(" ") { it.replaceFirstChar(Char::titlecase) } },
-                listOf("Cooks in ${RecipeLayout.seconds(recipe.cookTime)}"),
+                listOf(MessageTexts.words("menus.cooks-in", "time" to RecipeLayout.seconds(recipe.cookTime))),
             )
-            is SmithingRecipeDefinition -> Triple(Material.SMITHING_TABLE, "Smithing table", emptyList())
+            is SmithingRecipeDefinition -> Triple(Material.SMITHING_TABLE, MessageTexts.words("menus.smithing-table"), emptyList())
         }
         return ItemStack(material).apply {
             editMeta { meta ->
@@ -656,19 +658,19 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         return definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key
     }
 
-    private fun homeTitle(staff: Boolean): String = if (staff) "Custom items" else "Items"
+    private fun homeTitle(staff: Boolean): String = MessageTexts.words(if (staff) "menus.home-staff" else "menus.home")
 
     /** The bottom row (over the border): back to the categories, previous / next page and where you are. */
     private fun navigation(inventory: Inventory, holder: Holder, page: Int, pages: Int, open: (Int) -> Action) {
-        inventory.setItem(BACK_SLOT, button(Material.ARROW, "Back to categories"))
+        inventory.setItem(BACK_SLOT, button(Material.ARROW, MessageTexts.words("menus.back-to-categories")))
         holder.actions[BACK_SLOT] = Action.Home
-        if (pages > 1) inventory.setItem(PAGE_SLOT, button(Material.PAPER, "Page ${page + 1} of $pages"))
+        if (pages > 1) inventory.setItem(PAGE_SLOT, button(Material.PAPER, MessageTexts.words("menus.page", "page" to page + 1, "pages" to pages)))
         if (page > 0) {
-            inventory.setItem(PREVIOUS_SLOT, button(Material.SPECTRAL_ARROW, "Previous page"))
+            inventory.setItem(PREVIOUS_SLOT, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.previous-page")))
             holder.actions[PREVIOUS_SLOT] = open(page - 1)
         }
         if (page < pages - 1) {
-            inventory.setItem(NEXT_SLOT, button(Material.SPECTRAL_ARROW, "Next page"))
+            inventory.setItem(NEXT_SLOT, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.next-page")))
             holder.actions[NEXT_SLOT] = open(page + 1)
         }
     }
@@ -766,11 +768,11 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val content = BedrockForms.legacy(icon.lore().orEmpty() + infoLore(cell.id, staff))
         val buttons = ArrayList<BedrockForms.Button>()
         if (staff && cell.take) {
-            buttons += BedrockForms.Button("Take 1") { take(player, cell.id, stack = false); itemForm(player, cell, staff) }
-            buttons += BedrockForms.Button("Take a stack") { take(player, cell.id, stack = true); itemForm(player, cell, staff) }
+            buttons += BedrockForms.Button(MessageTexts.words("menus.take-one")) { take(player, cell.id, stack = false); itemForm(player, cell, staff) }
+            buttons += BedrockForms.Button(MessageTexts.words("menus.take-stack")) { take(player, cell.id, stack = true); itemForm(player, cell, staff) }
         }
         if (recipes[cell.id].orEmpty().isNotEmpty()) {
-            buttons += BedrockForms.Button("See the recipe") { openRecipe(player, cell.id, 0, cell.back, staff) }
+            buttons += BedrockForms.Button(MessageTexts.words("menus.see-recipe")) { openRecipe(player, cell.id, 0, cell.back, staff) }
         }
         buttons += BedrockForms.Button(BedrockTexts.BACK) { navigate(player, cell.back, staff) }
         BedrockForms.menu(plugin, player, BedrockForms.legacy(icon.effectiveName()), content, buttons, null)
@@ -810,10 +812,10 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         RecipeLayout.inputs(recipe).values.filterIsInstance<Ingredient.Custom>().map { it.id }.distinct()
             .filter { recipes[it].orEmpty().isNotEmpty() }
             .forEach { ingredient ->
-                buttons += BedrockForms.Button("${plainName(ingredient)}\n§8See its recipe") { openRecipe(player, ingredient, 0, here, staff) }
+                buttons += BedrockForms.Button("${plainName(ingredient)}\n§8${MessageTexts.words("menus.see-its-recipe")}") { openRecipe(player, ingredient, 0, here, staff) }
             }
-        if (index > 0) buttons += BedrockForms.Button("Previous recipe") { openRecipe(player, id, index - 1, back, staff) }
-        if (index < list.size - 1) buttons += BedrockForms.Button("Next recipe") { openRecipe(player, id, index + 1, back, staff) }
+        if (index > 0) buttons += BedrockForms.Button(MessageTexts.words("menus.previous-recipe")) { openRecipe(player, id, index - 1, back, staff) }
+        if (index < list.size - 1) buttons += BedrockForms.Button(MessageTexts.words("menus.next-recipe")) { openRecipe(player, id, index + 1, back, staff) }
         buttons += BedrockForms.Button(BedrockTexts.BACK) { navigate(player, back, staff) }
         return BedrockForms.menu(plugin, player, BedrockForms.legacy(title), lines.joinToString("\n"), buttons, null)
     }

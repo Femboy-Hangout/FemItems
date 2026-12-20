@@ -37,6 +37,8 @@ resource-pack:
     public-url: ""   # blank = http://<address the player joined with>:8163/
 ```
 
+A changed pack goes to everyone online straight away: after `/femitems reload`, and (since 2.52.1) after `plm reload FemItems` or a jar update too. Before 2.52.1, players online during a `plm reload` kept the old pack until they rejoined. (With `mode: external` the pack is sent to everyone online once the uploaded link checks out, as before.)
+
 ### `off`
 
  The pack is built but never sent.

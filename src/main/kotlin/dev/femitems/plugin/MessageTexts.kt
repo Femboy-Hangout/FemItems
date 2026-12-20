@@ -72,6 +72,14 @@ object MessageTexts {
         mm.deserialize(bundled.getValue(prefixKey) + bundled.getValue(key), *resolvers)
     }
 
+    /**
+     * [key] as plain words (tags dropped), with [values] filled in (never parsed): for menu items, lore and Bedrock
+     * buttons, which colour the words in code.
+     */
+    fun words(key: String, vararg values: Pair<String, Any?>): String =
+        net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(render(key,
+            *values.map { (name, value) -> net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.unparsed(name, value?.toString() ?: "") }.toTypedArray()))
+
     private fun texts(yaml: YamlConfiguration): Map<String, String> =
         yaml.getKeys(true).filter { yaml.isString(it) }.associateWith { yaml.getString(it)!! }
 }

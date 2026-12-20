@@ -29,6 +29,8 @@ Parsing and building are **pure** (no server needed), so they're unit-tested dir
 
 ## Config: drops and recipes
 
+`ContentFiles.kt` reads `drops/` and `recipes/`: each file is checked alone (wrapped as `mobs:`/`recipes:` and parsed) so an error is a `ContentPackException` with its file and line, then its entries are merged into the config under `mobs.<id>` / `recipes.<id>` (config.yml's own entries first; a duplicate id is skipped with a warning). The bundled folders are written only on a true first start (no config.yml before), so a server that removed its drops never gets them back. Every menu word is a key in `messages.yml` (`menus:`, `jukebox.menu:`), read with `MessageTexts.words`. `advanced:` holds `Decorations.MAX_PER_CHUNK` and `ItemParticles.VIEW_RANGE`, set on each load.
+
 | File | What |
 | --- | --- |
 | `ConfigModels.kt` | Immutable data classes: `MobRule`, `DropRule`, the recipe definitions, `ParsedConfig`, `RolledDrop` |
@@ -42,7 +44,7 @@ Parsing and building are **pure** (no server needed), so they're unit-tested dir
 
 | File | What |
 | --- | --- |
-| `CustomItems.kt` | The item model (`CustomItemDefinition`, sets, abilities, auras, equipment) and `ContentPackLoader`, which reads `contents/<namespace>/` and checks textures and models |
+| `CustomItems.kt` | The item model (`CustomItemDefinition`, sets, abilities, auras, equipment) and `ContentPackLoader`, which reads every `.yml` file in `contents/<namespace>/` and checks textures and models. `ContentPack.sources` remembers which file each item, set, equipment and category came from, for error messages and to refuse an id in two files |
 | `CustomItemService.kt` | Holds `LoadedItems`; builds item stacks (`item_model`, equippable, attributes, PDC `femitems:item`), updates players' existing copies, sends the pack on join and on change, blocks custom items in vanilla recipes |
 | `ResourcePackBuilder.kt`, `BlockbenchModel.kt` | Builds the deterministic pack zip and SHA-1; Blockbench model import |
 | `PackServer.kt` | `ResourcePackSettings` (external, self-host, off), `ExternalPackVerifier` (downloads the uploaded pack off-thread and compares SHA-1), the optional built-in HTTP host |
@@ -64,7 +66,8 @@ Formerly the FemJukebox plugin; its PDC keys keep the `femjukebox:` namespace so
 | --- | --- |
 | `NbsReader.kt`, `GnbsReader.kt`, `NbsToGnbsConverter.kt`, `SongCatalog.kt`, `Songs.kt` | Pure song reading and the song list |
 | `MusicService.kt` | Playback state (changed only on the global region thread); sounds and boss bars through each player's entity scheduler |
-| `JukeboxMenu.kt`, `JukeboxItems.kt` | Custom Jukebox blocks and the GUI (block data through the region scheduler) |
+| `JukeboxMenu.kt`, `JukeboxItems.kt` | Admin and Custom Jukebox blocks (`JukeboxTier`, stored as the `femjukebox:custom_jukebox` byte: 1 admin, 2 custom) and the GUI (block data through the region scheduler). The craftable Custom Jukebox is a content-pack item found through `JukeboxCustomItems` |
+| `JukeboxPlaylists.kt` | Disc storage (`femjukebox:stored_discs` on the block, vanilla jukeboxes and the Admin Jukebox) and playlists: a view-only page, deposits/withdrawals checked on the block's region thread, songs played through `MusicService` with a `Playlist` (in `Songs.kt`) so discs never leave storage. Off unless `disc-storage.enabled` (`JukeboxSettings.discStorage`); stored discs drop on break either way |
 | `JukeboxCommands.kt`, `JukeboxSettings.kt`, `JukeboxMessages.kt`, `JukeboxFeature.kt` | `/femjukebox`, settings, messages, wiring |
 
 ## Other

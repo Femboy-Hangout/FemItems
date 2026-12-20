@@ -11,7 +11,16 @@ data class JukeboxSettings(
     val radius: Double = 32.0,
     val defaultVolume: Float = 1f,
     val tickInterval: Long = 1,
+    /** The content-pack item that is the craftable Custom Jukebox (`player-jukebox.item`). */
+    val playerJukeboxItem: String = DEFAULT_PLAYER_ITEM,
+    /** Song ids (file names without `.nbs`/`.gnbs`) a Custom Jukebox can play (`player-jukebox.songs`). */
+    val playerSongs: Set<String> = emptySet(),
+    /** Disc storage and playlists on vanilla jukeboxes and the Admin Jukebox (`disc-storage.enabled`); off by default. */
+    val discStorage: Boolean = false,
 ) {
+    /** Whether a Custom Jukebox may play [songId]; song ids are matched without case. */
+    fun playerMayPlay(songId: String): Boolean = playerSongs.any { it.equals(songId, ignoreCase = true) }
+
     companion object {
         fun from(config: ConfigurationSection): JukeboxSettings {
             val colorName = config.getString("jukebox.bossbar-color", "PURPLE").orEmpty().trim()
@@ -22,8 +31,14 @@ data class JukeboxSettings(
                 radius = config.getDouble("jukebox.radius", 32.0).coerceAtLeast(0.0),
                 defaultVolume = config.getDouble("playback.default-volume", 1.0).toFloat().coerceIn(0f, 2f),
                 tickInterval = config.getLong("playback.tick-interval", 1).coerceIn(1, 20),
+                playerJukeboxItem = config.getString("player-jukebox.item", DEFAULT_PLAYER_ITEM).orEmpty().trim().lowercase(Locale.ROOT)
+                    .ifEmpty { DEFAULT_PLAYER_ITEM },
+                playerSongs = config.getStringList("player-jukebox.songs").map(String::trim).filter(String::isNotEmpty).toSet(),
+                discStorage = config.getBoolean("disc-storage.enabled", false),
             )
         }
+
+        const val DEFAULT_PLAYER_ITEM = "custom:custom_jukebox"
     }
 }
 
