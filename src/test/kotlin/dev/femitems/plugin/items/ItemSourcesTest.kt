@@ -48,6 +48,16 @@ class ItemSourcesTest {
     }
 
     @Test
+    fun `a skin is unlocked with its voucher, which shows how to get it`() {
+        val mobs = listOf(MobRule("storm_ronin", EntityType.ZOMBIE, "", "forsaken.storm_ronin", listOf(drop("custom:storm_voucher", 0.025))))
+        val lines = ItemSources.describe(emptyList(), mobs, mapOf("custom:storm_voucher" to "custom:storm_wings")) {
+            mapOf("custom:storm_voucher" to "Storm Wings Skin Voucher")[it]
+        }
+        assertEquals(listOf("Dropped by Storm Ronin (2.5%)"), lines["custom:storm_voucher"])
+        assertEquals(listOf("Unlocked with a Storm Wings Skin Voucher", "Dropped by Storm Ronin (2.5%)"), lines["custom:storm_wings"])
+    }
+
+    @Test
     fun `an ingredient that is not loaded shows its id`() {
         val recipe = SmithingRecipeDefinition("d", result("custom:x"), null, Ingredient.Custom("custom:gone"), null)
         assertEquals(listOf("Smithing table: custom:gone"), ItemSources.describe(listOf(recipe), emptyList()) { null }["custom:x"])

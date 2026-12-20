@@ -1890,6 +1890,44 @@ class LiveServerFakePlayerIT {
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = tomeMark)
 
+        // C9d2 (2.59.0). A skin with player-menu: true shows in /items as a preview, and its How to get names the
+        //      voucher that unlocks it and where that voucher drops.
+        Files.writeString(
+            gemsItemsFile,
+            gemsBefore + "  ruby_wings:\n    name: \"&cRuby Wings\"\n    material: ELYTRA\n    texture: item/ruby\n    skin: true\n" +
+                "    player-menu: true\n    category: gems\n" +
+                "  ruby_wings_voucher:\n    name: \"&cRuby Wings Voucher\"\n    material: PAPER\n    texture: item/ruby\n    unlocks-skin: ruby_wings\n    category: gems\n",
+        )
+        Files.writeString(
+            tomeConfigFile,
+            tomeConfigBefore.replaceFirst("mobs:\n", "mobs:\n  wings_boss:\n    entity: ANY\n    entity-tag: femitems.wings_boss\n    drops:\n" +
+                "      - { item: livetest:ruby_wings_voucher, chance: 0.025 }\n"),
+        )
+        var wingsMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = wingsMark)
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.sendCommand("items")
+        val wingsHome = guest.awaitScreenTitleContaining("Items", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("the Gems entry", sinceIndex = guestSlots) { it.containerId == wingsHome.id && it.slot == 14 }
+        guestScreens = guest.openedScreenCount()
+        guestSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(wingsHome, 14)
+        val wingsGems = guest.awaitScreenTitleContaining("Items • Gems", sinceIndex = guestScreens)
+        val wingsCell = guest.awaitSlotUpdate("the Ruby Wings skin on the Gems page", sinceIndex = guestSlots) { update ->
+            update.containerId == wingsGems.id && "livetest:ruby_wings\"" in update.item?.dataComponentsPatch?.toString().orEmpty()
+        }
+        val wingsLore = wingsCell.item.toString()
+        assertTrue("Unlocked with a Ruby Wings Voucher" in wingsLore, "[$platform] /items: the skin doesn't name its voucher: $wingsLore")
+        assertTrue("Dropped by Wings Boss (2.5%)" in wingsLore, "[$platform] /items: the skin doesn't say where its voucher drops: $wingsLore")
+        guest.closeContainer(wingsGems)
+        Files.writeString(tomeConfigFile, tomeConfigBefore)
+        Files.writeString(gemsItemsFile, gemsBefore)
+        wingsMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = wingsMark)
+
         // C9e (2.52.0). The craftable Custom Jukebox is a content-pack item with a jukebox base: /items shows it with its
         // recipe, /femjukebox give ... custom hands out that item, and placing it makes a Custom Jukebox.
         Files.writeString(gemsItemsFile, gemsBefore + "  custom_jukebox:\n    name: \"&dCustom Jukebox\"\n    material: JUKEBOX\n    category: gems\n")

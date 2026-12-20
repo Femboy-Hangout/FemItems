@@ -24,7 +24,12 @@ object ItemSources {
      * Custom item id -> its lines, recipes first, then drops. [nameOf] gives a custom item's plain display name
      * (null = not loaded; the raw id is shown then).
      */
-    fun describe(recipes: List<RecipeDefinition>, mobRules: List<MobRule>, nameOf: (String) -> String?): Map<String, List<String>> {
+    fun describe(
+        recipes: List<RecipeDefinition>,
+        mobRules: List<MobRule>,
+        vouchers: Map<String, String> = emptyMap(),
+        nameOf: (String) -> String?,
+    ): Map<String, List<String>> {
         val lines = LinkedHashMap<String, MutableList<String>>()
         fun add(id: String, line: String) {
             val list = lines.getOrPut(id) { ArrayList() }
@@ -61,6 +66,11 @@ object ItemSources {
                 val more = if (mobs.size > MAX_LISTED_MOBS) MessageTexts.words("menus.source-more", "count" to mobs.size - MAX_LISTED_MOBS) else ""
                 add(id, MessageTexts.words("menus.source-drop", "mobs" to listed + more, "chance" to percent(chance)))
             }
+        }
+        // A skin: the voucher that unlocks it ([vouchers]: voucher id -> skin id), then how to get that voucher.
+        for ((voucher, skin) in vouchers) {
+            add(skin, MessageTexts.words("menus.source-voucher", "voucher" to (nameOf(voucher) ?: voucher)))
+            lines[voucher].orEmpty().toList().forEach { add(skin, it) }
         }
         return lines
     }

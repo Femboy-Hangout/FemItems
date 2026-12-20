@@ -747,7 +747,8 @@ class ContentPackLoader(
                 // Checked against every pack's skins once they are all loaded.
                 if (':' in raw) raw else "$namespace:$raw"
             },
-            playerMenu = if (section.getBoolean("skin")) false else section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: true,
+            // Skins are hidden from /items unless they opt in (player-menu: true): then players can see what they look like.
+            playerMenu = section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: !section.getBoolean("skin"),
             displayOnly = flag(section, "display-only", where, file),
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),

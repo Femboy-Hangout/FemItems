@@ -316,7 +316,7 @@ items:
 
 ### Skins
 
-An item with `skin: true` is a skin, not an item to hand out: its look (`texture:` or `model-file:`, and `equipment:` for the worn look) goes onto a player's own item of the same material, keeping its enchantments, durability and name. An elytra skin is a `material: ELYTRA` item with an `equipment:` that has `wings:`. Skins never show in `/items`.
+An item with `skin: true` is a skin, not an item to hand out: its look (`texture:` or `model-file:`, and `equipment:` for the worn look) goes onto a player's own item of the same material, keeping its enchantments, durability and name. An elytra skin is a `material: ELYTRA` item with an `equipment:` that has `wings:`. Skins are hidden from `/items` unless they have `player-menu: true`: then players see them there as a preview (they can't take them), and "How to get" names the voucher that unlocks the skin and where that voucher drops (`menus.source-voucher` in messages.yml).
 
 - `/femitems skin list`, `/femitems skin apply <player> <skin>` (onto the elytra or other matching item they wear in the chest slot, else hold), `/femitems skin remove <player>`. Permission `femitems.skin` (op). A cosmetics plugin can run these from the console.
 - Or from code: `Bukkit.getServicesManager().load(FemItemsSkins.class)` (`dev.femitems.api.FemItemsSkins`: `skinIds()`, `skinIcon(id)` for menu icons, `skinMaterial(id)`, `applySkin(player, id)`, `removeSkin(player)`, `skinOf(item)`). On Folia call `applySkin`/`removeSkin` on the player's own scheduler.
@@ -329,7 +329,7 @@ While an item wears a skin it is bound to that player like a `personal: true` it
 
 ### Skin vouchers and `/items skin`
 
-A **skin voucher** is an ordinary item with `unlocks-skin: <skin id>` (a key from the same pack, or `namespace:key`). It can drop from mobs, be traded or sold like any item. Right-clicking it runs `skin-vouchers.command` from `config.yml` as the console, by default `lp user {player} permission set {permission} true` (LuckPerms; `{player}`, `{uuid}` and `{permission}` are filled in), uses one voucher up, and a moment later selects the skin for the player so it shows straight away. A player who already has the skin keeps the voucher (`voucher-already`); if the command fails, they keep it too (`voucher-failed`). A voucher whose skin doesn't exist, or names an item that isn't a skin, is a content-pack error. Vouchers are listed in `/items` like other items.
+A **skin voucher** is an ordinary item with `unlocks-skin: <skin id>` (a key from the same pack, or `namespace:key`). It can drop from mobs, be traded or sold like any item. Right-clicking it runs `skin-vouchers.command` from `config.yml` as the console, by default `lp user {player} permission set {permission} true` (LuckPerms; `{player}`, `{uuid}` and `{permission}` are filled in), uses one voucher up, and a moment later selects the skin for the player so it shows straight away. A player who already has the skin keeps the voucher (`voucher-already`); if the command fails, they keep it too (`voucher-failed`). A voucher whose skin doesn't exist, or names an item that isn't a skin, is a content-pack error. Vouchers are listed in `/items` like other items; give the skin itself `player-menu: true` to show it there too.
 
 ```yaml
 items:

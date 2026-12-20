@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.58.0 on `main` (2026-12-20); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.59.0 on `main` (2026-12-20); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -621,6 +621,12 @@ Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked o
 - Messages: `items.voucher-redeemed`, `voucher-already`, `voucher-failed`, `own-skins`, `own-skins-none`, `own-skin-worn`, `own-skin-off`, `own-skin-none-worn`, `own-skin-not-owned`.
 - Why: the boss elytra skins drop as vouchers (2.5% per boss kill) on the server; FemCore's own vouchers can't hand out FemItems skin permissions and can't be dropped by mobs.
 - Tested: `CustomItemsTest` (voucher parsing and errors), live step C2j on Paper + Folia (an op keeps the voucher, a non-op uses it up and the command runs, `/items skin` list/wear/off), the MissingKeys step now expects `skin-vouchers` (7 missing settings).
+
+## Skins can be shown in /items (2.59.0)
+
+- A skin with `player-menu: true` is listed in `/items` as a preview (default still hidden). `ItemSources.describe` takes the vouchers (voucher id -> skin id): the skin's How to get is "Unlocked with a <voucher>" (`menus.source-voucher`) followed by the voucher's own lines ("Dropped by Storm Ronin (2.5%)").
+- Why: players can see every other boss drop in `/items`, and the skins were only visible as voucher icons.
+- Tested: `CustomItemsTest` (hidden by default, shown with player-menu: true), `ItemSourcesTest` (voucher lines), live step C9d2 on Paper + Folia (a player finds the skin on its page with both lines).
 
 ## Keeping this file current
 

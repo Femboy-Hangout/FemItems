@@ -705,7 +705,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             val recipes = parsed.recipes.filter { it.id !in parsed.displayOnlyRecipes }.flatMap { definition -> toBukkitRecipes(definition, items) }
             // A drop or recipe naming a missing custom item is left out; everything else still loads.
             for (entry in parsed.skipped) logger.warning("config.yml, drops/ or recipes/: $entry. Everything else still loads.")
-            val sources = dev.femitems.plugin.items.ItemSources.describe(parsed.recipes, parsed.mobRules) { id ->
+            val vouchers = items.definitions.values.mapNotNull { d -> d.unlocksSkin?.let { d.id to it } }.toMap()
+            val sources = dev.femitems.plugin.items.ItemSources.describe(parsed.recipes, parsed.mobRules, vouchers) { id ->
                 items.definitions[id]?.let { definition ->
                     definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key
                 }
