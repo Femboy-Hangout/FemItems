@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.59.0 on `main` (2026-12-20); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.60.0 on `main` (2026-12-20); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -627,6 +627,13 @@ Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked o
 - A skin with `player-menu: true` is listed in `/items` as a preview (default still hidden). `ItemSources.describe` takes the vouchers (voucher id -> skin id): the skin's How to get is "Unlocked with a <voucher>" (`menus.source-voucher`) followed by the voucher's own lines ("Dropped by Storm Ronin (2.5%)").
 - Why: players can see every other boss drop in `/items`, and the skins were only visible as voucher icons.
 - Tested: `CustomItemsTest` (hidden by default, shown with player-menu: true), `ItemSourcesTest` (voucher lines), live step C9d2 on Paper + Folia (a player finds the skin on its page with both lines).
+
+## menu-row: arranging a category page (2.60.0)
+
+- Item option `menu-row: <1-99>` (`CustomItemDefinition.menuRow`): `ItemCategories.gridRows` puts the set icons first, then one group of rows per number (lowest first, each chunked by 7 and centred), then the items without a number. Paging counts those rows.
+- Why: the Boss Loot page shows the six boss armour sets on row 1, each boss's elytra skin right under its set on row 2 (a row of 6 is centred like the sets, so they line up), the Champion's Greatsword alone in the middle of row 3 and the Champion's Banner under it. The Phoenix Feather moves to its own Event Loot tab on the server (content only).
+- The skin's How to get now reads "Unlocked with the <voucher>" (was "with a", which read "a Emberwing").
+- Tested: `CustomItemsTest` (the boss layout from menu-row, paging, bad values), live step C9d2 (a menu-row 1 skin sits alone in the middle of row 1) on Paper + Folia.
 
 ## Keeping this file current
 

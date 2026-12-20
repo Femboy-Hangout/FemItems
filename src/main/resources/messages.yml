@@ -149,7 +149,7 @@ menus:
   source-drop: "Dropped by <mobs> (<chance>)"
   source-more: " and <count> more"
   # A skin shown in /items (player-menu: true): the voucher that unlocks it, then that voucher's own lines. <voucher>
-  source-voucher: "Unlocked with a <voucher>"
+  source-voucher: "Unlocked with the <voucher>"
   # Armour sets. <pieces>
   click-see-set: "Click to see the set"
   set-details: "<pieces>-piece armour set"

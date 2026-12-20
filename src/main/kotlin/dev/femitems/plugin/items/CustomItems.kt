@@ -211,6 +211,11 @@ data class CustomItemDefinition(
     /** Listed in the players' `/items` menu (false = staff only, e.g. ores players can't get). */
     val playerMenu: Boolean = true,
     /**
+     * `menu-row: 2`: items of a category page with the same number share a row (centred), lowest number first,
+     * after the set icons and before the items without one. Null = filled in after those, 7 per row.
+     */
+    val menuRow: Int? = null,
+    /**
      * Only shown in `/items` (with its recipe), never handed out: another plugin makes the real item, FemItems just
      * shows players what it looks like and how it's made. Nobody can take it from the menu or `/femitems give` it,
      * and no drop or registered recipe may give it.
@@ -749,6 +754,10 @@ class ContentPackLoader(
             },
             // Skins are hidden from /items unless they opt in (player-menu: true): then players can see what they look like.
             playerMenu = section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: !section.getBoolean("skin"),
+            menuRow = section.get("menu-row")?.let {
+                section.getInt("menu-row").takeIf { n -> section.isInt("menu-row") && n in 1..99 }
+                    ?: throw ContentPackException(file, "$where.menu-row must be a whole number from 1 to 99")
+            },
             displayOnly = flag(section, "display-only", where, file),
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),
@@ -1221,7 +1230,7 @@ class ContentPackLoader(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
             "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "unlocks-skin", "announce", "hide-attributes", "repair-with",
             "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file", "consume-effects", "placeable", "aura",
-            "held-scale", "display-only",
+            "held-scale", "display-only", "menu-row",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")

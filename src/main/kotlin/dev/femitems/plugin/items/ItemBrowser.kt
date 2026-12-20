@@ -110,22 +110,30 @@ object ItemCategories {
         data class Item(val index: Int) : Cell
     }
 
-    /** The rows of a category page: set icons first, then the items from a fresh row; at most 7 per row. */
-    private fun gridRows(setCount: Int, itemCount: Int): List<List<Cell>> =
-        (0 until setCount).map { Cell.SetIcon(it) }.chunked(GRID_COLUMNS) +
-            (0 until itemCount).map { Cell.Item(it) }.chunked(GRID_COLUMNS)
+    /**
+     * The rows of a category page: set icons first, then the items from a fresh row; at most 7 per row. [menuRows]
+     * (by item index, `menu-row:` in items.yml) groups items: each number gets its own row(s), lowest first, before
+     * the items without one.
+     */
+    private fun gridRows(setCount: Int, itemCount: Int, menuRows: List<Int?> = emptyList()): List<List<Cell>> {
+        val items = (0 until itemCount).map { Cell.Item(it) }
+        val numbered = items.filter { menuRows.getOrNull(it.index) != null }.groupBy { menuRows[it.index]!! }.toSortedMap().values
+        val rest = items.filter { menuRows.getOrNull(it.index) == null }
+        return (0 until setCount).map { Cell.SetIcon(it) }.chunked(GRID_COLUMNS) +
+            numbered.flatMap { it.chunked(GRID_COLUMNS) } + rest.chunked(GRID_COLUMNS)
+    }
 
     /** Pages of a category with [setCount] set icons and [itemCount] items. */
-    fun categoryPageCount(setCount: Int, itemCount: Int): Int =
-        maxOf(1, (gridRows(setCount, itemCount).size + GRID_ROWS - 1) / GRID_ROWS)
+    fun categoryPageCount(setCount: Int, itemCount: Int, menuRows: List<Int?> = emptyList()): Int =
+        maxOf(1, (gridRows(setCount, itemCount, menuRows).size + GRID_ROWS - 1) / GRID_ROWS)
 
     /**
      * Slot -> what goes there on [page] of a 6-row category page: rows 1-4 inside the border, each row centred
      * (a row of 3 sits in the middle), set icons on their own rows before the items.
      */
-    fun categoryLayout(setCount: Int, itemCount: Int, page: Int): Map<Int, Cell> {
-        val rows = gridRows(setCount, itemCount)
-        val clamped = page.coerceIn(0, categoryPageCount(setCount, itemCount) - 1)
+    fun categoryLayout(setCount: Int, itemCount: Int, page: Int, menuRows: List<Int?> = emptyList()): Map<Int, Cell> {
+        val rows = gridRows(setCount, itemCount, menuRows)
+        val clamped = page.coerceIn(0, categoryPageCount(setCount, itemCount, menuRows) - 1)
         val cells = LinkedHashMap<Int, Cell>()
         rows.drop(clamped * GRID_ROWS).take(GRID_ROWS).forEachIndexed { row, cellsInRow ->
             centredRow(row + 1, cellsInRow.size).zip(cellsInRow).forEach { (slot, cell) -> cells[slot] = cell }
@@ -386,7 +394,8 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         player: Player, staff: Boolean, name: String, sets: List<SetBonusDefinition>, others: List<String>,
         requestedPage: Int, open: (Int) -> Action,
     ) {
-        val pages = ItemCategories.categoryPageCount(sets.size, others.size)
+        val menuRows = others.map { items.current.definitions[it]?.menuRow }
+        val pages = ItemCategories.categoryPageCount(sets.size, others.size, menuRows)
         val page = requestedPage.coerceIn(0, pages - 1)
         val style = style(name)
         val holder = Holder(staff)
@@ -413,7 +422,7 @@ class ItemBrowser(private val plugin: JavaPlugin, private val items: CustomItemS
         val canTake = staff && player.hasPermission(GIVE_PERMISSION)
         val here = open(page)
         holder.here = here
-        for ((slot, cell) in ItemCategories.categoryLayout(sets.size, others.size, page)) {
+        for ((slot, cell) in ItemCategories.categoryLayout(sets.size, others.size, page, menuRows)) {
             when (cell) {
                 is ItemCategories.Cell.SetIcon -> setIcon(inventory, holder, slot, sets[cell.index], here)
                 is ItemCategories.Cell.Item -> {

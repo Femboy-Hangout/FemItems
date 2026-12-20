@@ -1895,7 +1895,7 @@ class LiveServerFakePlayerIT {
         Files.writeString(
             gemsItemsFile,
             gemsBefore + "  ruby_wings:\n    name: \"&cRuby Wings\"\n    material: ELYTRA\n    texture: item/ruby\n    skin: true\n" +
-                "    player-menu: true\n    category: gems\n" +
+                "    player-menu: true\n    category: gems\n    menu-row: 1\n" +
                 "  ruby_wings_voucher:\n    name: \"&cRuby Wings Voucher\"\n    material: PAPER\n    texture: item/ruby\n    unlocks-skin: ruby_wings\n    category: gems\n",
         )
         Files.writeString(
@@ -1919,7 +1919,9 @@ class LiveServerFakePlayerIT {
             update.containerId == wingsGems.id && "livetest:ruby_wings\"" in update.item?.dataComponentsPatch?.toString().orEmpty()
         }
         val wingsLore = wingsCell.item.toString()
-        assertTrue("Unlocked with a Ruby Wings Voucher" in wingsLore, "[$platform] /items: the skin doesn't name its voucher: $wingsLore")
+        // menu-row: 1 puts it on its own row before the other Gems items: alone, in the middle of row 1.
+        assertEquals(13, wingsCell.slot, "[$platform] /items: menu-row 1 didn't put the skin alone in the middle of row 1")
+        assertTrue("Unlocked with the Ruby Wings Voucher" in wingsLore, "[$platform] /items: the skin doesn't name its voucher: $wingsLore")
         assertTrue("Dropped by Wings Boss (2.5%)" in wingsLore, "[$platform] /items: the skin doesn't say where its voucher drops: $wingsLore")
         guest.closeContainer(wingsGems)
         Files.writeString(tomeConfigFile, tomeConfigBefore)

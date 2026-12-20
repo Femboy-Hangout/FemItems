@@ -371,6 +371,19 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `menu-row is a whole number from 1 to 99`(@TempDir contents: Path) {
+        pack(contents, "custom", "items:\n  a:\n    material: PAPER\n    menu-row: 2\n  b:\n    material: PAPER\n")
+        val items = loader(contents).load().single().items.associateBy(CustomItemDefinition::key)
+        assertEquals(2, items.getValue("a").menuRow)
+        assertEquals(null, items.getValue("b").menuRow)
+        for (bad in listOf("0", "100", "two", "1.5")) {
+            val dir = Files.createTempDirectory(contents, "bad")
+            pack(dir, "custom", "items:\n  a:\n    material: PAPER\n    menu-row: $bad\n")
+            assertContains(assertFailsWith<ContentPackException> { loader(dir).load() }.message!!, "menu-row must be a whole number from 1 to 99")
+        }
+    }
+
+    @Test
     fun `bound and untradeable point to personal`(@TempDir contents: Path) {
         pack(contents, "custom", "items:\n  x:\n    material: PAPER\n    bound: true\n")
         assertContains(assertFailsWith<ContentPackException> { loader(contents).load() }.message!!, "personal")
@@ -798,6 +811,17 @@ class CustomItemsTest {
         val second = ItemCategories.categoryLayout(10, 30, 1)
         assertEquals((10..16).associateWith { Item(it + 4) } + (19..25).associateWith { Item(it + 2) } + mapOf(30 to Item(28), 31 to Item(29)), second)
         assertEquals(mapOf(13 to Set(0)), ItemCategories.categoryLayout(1, 0, 5), "a page past the end shows the last one")
+        // menu-row: the boss page. Six sets on row 1; their six elytra skins (menu-row 1) right under them on row 2;
+        // the greatsword (menu-row 2) alone in the middle of row 3; the Champion's elytra (menu-row 3) under it.
+        // Listed out of order on purpose: the numbers decide, items without one come last.
+        val rows = listOf(2, 3, 1, 1, 1, 1, 1, 1, null)
+        val boss = ItemCategories.categoryLayout(6, rows.size, 0, rows)
+        assertEquals(
+            (0..5).associate { 10 + it to Set(it) } + (2..7).associate { 17 + it to Item(it) } + mapOf(31 to Item(0), 40 to Item(1)),
+            boss,
+        )
+        assertEquals(2, ItemCategories.categoryPageCount(6, rows.size, rows), "the item without a row goes to page 2")
+        assertEquals(mapOf(13 to Item(8)), ItemCategories.categoryLayout(6, rows.size, 1, rows))
         // The main menu: entries centred in rows of 7 from row 1.
         assertEquals(listOf(12, 13, 14), ItemCategories.centredSlots(3))
         assertEquals((10..16).toList() + listOf(21, 22), ItemCategories.centredSlots(9))

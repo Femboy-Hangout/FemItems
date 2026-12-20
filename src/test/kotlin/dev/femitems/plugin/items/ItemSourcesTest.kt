@@ -54,7 +54,7 @@ class ItemSourcesTest {
             mapOf("custom:storm_voucher" to "Storm Wings Skin Voucher")[it]
         }
         assertEquals(listOf("Dropped by Storm Ronin (2.5%)"), lines["custom:storm_voucher"])
-        assertEquals(listOf("Unlocked with a Storm Wings Skin Voucher", "Dropped by Storm Ronin (2.5%)"), lines["custom:storm_wings"])
+        assertEquals(listOf("Unlocked with the Storm Wings Skin Voucher", "Dropped by Storm Ronin (2.5%)"), lines["custom:storm_wings"])
     }
 
     @Test
