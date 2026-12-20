@@ -24,6 +24,11 @@ custom-items-count-for-advancements: false
 # and long chat texts. false = they get the Java menus.
 bedrock-forms: true
 
+# Skin vouchers: items with unlocks-skin: <skin id>. Right-clicking one runs this command as the console to give the
+# player the skin's permission, then uses the voucher up. {player}, {uuid}, {permission}.
+skin-vouchers:
+  command: "lp user {player} permission set {permission} true"
+
 # Fine-tuning most servers never change.
 advanced:
   # Most decorations (placed custom furniture) one chunk can hold, so nobody can lag an area with hundreds.

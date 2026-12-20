@@ -327,6 +327,22 @@ Wearing a skin is a permission, so a cosmetics plugin, a shop or LuckPerms decid
 
 While an item wears a skin it is bound to that player like a `personal: true` item (it can't be dropped, stored or handed over) and shows `Skin: <name>` (`skin-lore` in `messages.yml`). If they die with it, the skin comes off and the item drops as usual. Removing a skin from items.yml takes it off players' items when they next join.
 
+### Skin vouchers and `/items skin`
+
+A **skin voucher** is an ordinary item with `unlocks-skin: <skin id>` (a key from the same pack, or `namespace:key`). It can drop from mobs, be traded or sold like any item. Right-clicking it runs `skin-vouchers.command` from `config.yml` as the console, by default `lp user {player} permission set {permission} true` (LuckPerms; `{player}`, `{uuid}` and `{permission}` are filled in), uses one voucher up, and a moment later selects the skin for the player so it shows straight away. A player who already has the skin keeps the voucher (`voucher-already`); if the command fails, they keep it too (`voucher-failed`). A voucher whose skin doesn't exist, or names an item that isn't a skin, is a content-pack error. Vouchers are listed in `/items` like other items.
+
+```yaml
+items:
+  stormcaller_wings_voucher:
+    name: "<aqua>Stormcaller Wings</aqua> <gray>Skin Voucher</gray>"
+    material: PAPER
+    texture: item/stormcaller_wings
+    glow: true
+    unlocks-skin: stormcaller_wings
+```
+
+Players manage the skins they own with **`/items skin`** (lists them), **`/items skin <skin>`** (wears it: selected as below, so it shows on every matching item they wear or hold) and **`/items skin off`**. Owning a skin means having its permission, however they got it.
+
 ### Selected skins (what a cosmetics menu usually wants)
 
 Instead of putting a skin on one item, a player can *select* it: it then shows on whatever matching item they wear (an elytra skin on any elytra in the chest slot; skins for other items on the item in hand) until it is deselected. Swapping elytras, dying or getting a new one doesn't matter. The choice is saved on the player, so it stays across relogs and restarts.

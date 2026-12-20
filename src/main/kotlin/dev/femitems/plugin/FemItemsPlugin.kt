@@ -132,6 +132,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(customItems, this)
         server.pluginManager.registerEvents(itemBrowser, this)
         server.pluginManager.registerEvents(abilities, this)
+        server.pluginManager.registerEvents(dev.femitems.plugin.items.SkinVoucherService(this, customItems, skinSelections), this)
         server.pluginManager.registerEvents(perks, this)
         server.pluginManager.registerEvents(dev.femitems.plugin.items.DeathKeeper(this, customItems), this)
         server.pluginManager.registerEvents(dev.femitems.plugin.items.PersonalItemGuard(customItems), this)
@@ -401,7 +402,59 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                     Command.SINGLE_SUCCESS
                 },
             )
+            .then(
+                // `/items skin [skin|off]`: the skins you own, wear one (it shows on every matching item you wear or
+                // hold until you change it), or take them all off. Owning one = its permission (e.g. from a voucher).
+                Commands.literal("skin")
+                    .executes { context -> ownSkins(context.source.executor as? Player ?: context.source.sender as? Player, context.source.sender) }
+                    .then(
+                        Commands.argument("skin", StringArgumentType.greedyString())
+                            .suggests { context, builder ->
+                                val player = context.source.executor as? Player ?: context.source.sender as? Player
+                                val typed = builder.remainingLowerCase
+                                (listOf("off") + customItems.skins().filter { player != null && player.hasPermission(it.skinPermission) }.map { it.id })
+                                    .filter { it.startsWith(typed) || it.substringAfter(':').startsWith(typed) }.forEach(builder::suggest)
+                                builder.buildFuture()
+                            }
+                            .executes { context ->
+                                wearOwnSkin(context.source.executor as? Player ?: context.source.sender as? Player, context.source.sender, StringArgumentType.getString(context, "skin").trim())
+                            },
+                    ),
+            )
             .build()
+
+    /** `/items skin`: the skins this player may wear. */
+    private fun ownSkins(player: Player?, sender: CommandSender): Int {
+        if (player == null) { sender.sendMessage(Messages.playersOnly()); return 0 }
+        player.scheduler.run(this, { _ ->
+            val owned = customItems.skins().filter { player.hasPermission(it.skinPermission) }.map { it.id }
+            player.sendMessage(if (owned.isEmpty()) Messages.ownSkinsNone() else Messages.ownSkins(owned.joinToString(", ")))
+        }, null)
+        return Command.SINGLE_SUCCESS
+    }
+
+    /** `/items skin <skin|off>`: a skin id (namespace optional) or off. */
+    private fun wearOwnSkin(player: Player?, sender: CommandSender, input: String): Int {
+        if (player == null) { sender.sendMessage(Messages.playersOnly()); return 0 }
+        val typed = input.lowercase(Locale.ROOT)
+        player.scheduler.run(this, { _ ->
+            if (typed == "off") {
+                player.sendMessage(if (skinSelections.deselect(player, null)) Messages.ownSkinOff() else Messages.ownSkinNoneWorn())
+                return@run
+            }
+            val definition = customItems.skins().firstOrNull { it.id == typed || it.key == typed }
+            if (definition == null || !player.hasPermission(definition.skinPermission)) {
+                player.sendMessage(Messages.ownSkinNotOwned(typed))
+                return@run
+            }
+            val name = customItems.create(definition.id)?.effectiveName() ?: Component.text(definition.id)
+            player.sendMessage(
+                if (skinSelections.select(player, definition.id) == dev.femitems.plugin.items.SkinSelectionService.SelectResult.SELECTED) Messages.ownSkinWorn(name)
+                else Messages.ownSkinNotOwned(typed),
+            )
+        }, null)
+        return Command.SINGLE_SUCCESS
+    }
 
     /**
      * `/femitems` for a Bedrock player: the info lines as the form's text and the commands as buttons that run them
@@ -622,6 +675,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
             // Report only - the code already falls back to the same defaults. mobs/recipes are the server's own lists.
             MissingKeys.check(this, "config.yml", newConfig, false, "mobs", "recipes")
             dev.femitems.plugin.bedrock.BedrockForms.setEnabled(newConfig.getBoolean("bedrock-forms", true))
+            newConfig.getString("skin-vouchers.command")?.trim()?.removePrefix("/")?.takeIf(String::isNotEmpty)
+                ?.let { dev.femitems.plugin.items.SkinVoucherService.COMMAND = it }
             // advanced: numbers that used to be built in (a missing one keeps its default).
             dev.femitems.plugin.items.Decorations.MAX_PER_CHUNK = newConfig.getInt("advanced.decorations-per-chunk", 24).coerceIn(1, 512)
             dev.femitems.plugin.items.ItemParticles.VIEW_RANGE = newConfig.getDouble("advanced.particle-view-range", 32.0).coerceIn(4.0, 128.0)

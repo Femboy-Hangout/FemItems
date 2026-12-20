@@ -63,6 +63,17 @@ items:
   skin-unknown: "<color:#ff6b81>Unknown skin: <skin></color> <color:#a1a1aa>(see /femitems skin list)</color>"
   skin-none: "<color:#ff6b81><target> isn't wearing or holding an item with a skin.</color>"
   skin-list: "<color:#a1a1aa>Skins:</color> <white><skins></white>"
+  # Skin vouchers (an item with unlocks-skin:): right-clicked. <skin> is the skin's name.
+  voucher-redeemed: "<color:#7ee8a2>Unlocked the <skin> skin!</color> <color:#a1a1aa>It's on your elytra now; /items skin to switch or take it off.</color>"
+  voucher-already: "<color:#ff6b81>You already have the <skin> skin.</color> <color:#a1a1aa>You keep the voucher.</color>"
+  # /items skin [skin|off] (players). <skins>: the skins they own; <skin>: a skin's name, or what they typed.
+  own-skins: "<color:#a1a1aa>Your skins:</color> <white><skins></white> <color:#a1a1aa>- /items skin <skin> to wear one, /items skin off to take them off.</color>"
+  own-skins-none: "<color:#a1a1aa>You don't have any skins yet. Bosses drop skin vouchers.</color>"
+  own-skin-worn: "<color:#7ee8a2>You now wear the <skin> skin.</color>"
+  own-skin-off: "<color:#a1a1aa>Took your skins off.</color>"
+  own-skin-none-worn: "<color:#a1a1aa>You aren't wearing a skin.</color>"
+  own-skin-not-owned: "<color:#ff6b81>You don't have the skin '<skin>'.</color> <color:#a1a1aa>/items skin lists yours.</color>"
+  voucher-failed: "<color:#ff6b81>That voucher couldn't be used right now; you still have it. Tell staff if it keeps happening.</color>"
 
   # Action bar when a player puts on / takes off the last piece of an armour set (`sets:` in items.yml). <set>
   set-bonus-on: "<color:#7ee8a2>Set bonus active:</color> <set>"

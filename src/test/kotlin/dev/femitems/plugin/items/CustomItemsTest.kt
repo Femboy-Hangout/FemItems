@@ -340,6 +340,31 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `a skin voucher names a skin from any pack`(@TempDir contents: Path) {
+        val skins = "items:\n  heart_wings:\n    material: ELYTRA\n    texture: item/h\n    skin: true\n"
+        pack(
+            contents, "custom",
+            skins + "  heart_voucher:\n    material: PAPER\n    unlocks-skin: heart_wings\n" +
+                "  other_voucher:\n    material: PAPER\n    unlocks-skin: Custom:Heart_Wings\n",
+            "item/h",
+        )
+        val items = loader(contents).load().single().items.associateBy(CustomItemDefinition::key)
+        assertEquals("custom:heart_wings", items.getValue("heart_voucher").unlocksSkin, "a bare key means this pack")
+        assertEquals("custom:heart_wings", items.getValue("other_voucher").unlocksSkin)
+        assertEquals(null, items.getValue("heart_wings").unlocksSkin)
+        assertTrue(items.getValue("heart_voucher").playerMenu, "vouchers are listed in /items (they're boss loot)")
+
+        fun error(extra: String): String {
+            val dir = Files.createTempDirectory(contents, "bad")
+            pack(dir, "custom", skins + extra, "item/h")
+            return assertFailsWith<ContentPackException> { loader(dir).load() }.message!!
+        }
+        assertContains(error("  v:\n    material: PAPER\n    unlocks-skin: custom:missing_wings\n"), "unlocks-skin: unknown skin 'custom:missing_wings'")
+        assertContains(error("  plain:\n    material: PAPER\n  v:\n    material: PAPER\n    unlocks-skin: plain\n"), "'custom:plain' isn't a skin")
+        assertContains(error("  v:\n    material: ELYTRA\n    texture: item/h\n    skin: true\n    unlocks-skin: heart_wings\n"), "a skin can't be a voucher")
+    }
+
+    @Test
     fun `bound and untradeable point to personal`(@TempDir contents: Path) {
         pack(contents, "custom", "items:\n  x:\n    material: PAPER\n    bound: true\n")
         assertContains(assertFailsWith<ContentPackException> { loader(contents).load() }.message!!, "personal")

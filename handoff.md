@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.57.0 on `main` (2026-12-20); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.58.0 on `main` (2026-12-20); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -613,6 +613,14 @@ Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked o
 - Delivery is manual for now: copy the two files to Geyser's `packs/` and `custom_mappings/` on the proxy, then restart the proxy (Geyser reads them only at startup). Nothing warns when the proxy's copy is outdated.
 - Idea, not built: FemItems' Bedrock files go into the FemItems-pack repo next to the Java zip, and FemProxy downloads them at proxy start and hands them to Geyser through its API (`GeyserDefineResourcePacksEvent`, `GeyserDefineCustomItemsEvent` with v2 `CustomItemDefinition`). FemItems' external-pack check could then also warn when they are outdated.
 - Tested: `BedrockPackBuilderTest`; a scratch Paper + Geyser-Spigot 2.12.1 loaded a sample (2 custom items registered, the mcpack accepted while a junk one was rejected); full `verify -P live-test` on Paper + Folia after merging 2.56.0. Not tested with a real Bedrock client yet: tool mining speed, right-click abilities on mapped items, the disc text key, disc hearing distance.
+
+## Skin vouchers and /items skin (2.58.0)
+
+- New item option `unlocks-skin: <skin id>` (`CustomItemDefinition.unlocksSkin`, checked across packs by `validateSkinVouchers`): a skin voucher. `SkinVoucherService`: right-click runs `skin-vouchers.command` (config.yml, default `lp user {player} permission set {permission} true`) as the console on the global region, then on the player's thread takes one voucher and, once the permission has arrived (checked every second, 10 times), selects the skin. Already owned = message, voucher kept; command failed = message, voucher kept; one redeem at a time per player.
+- `/items skin [skin|off]` (permission `femitems.items`, everyone): list own skins, wear one (selected skins), take them off. Before this, only staff could select skins.
+- Messages: `items.voucher-redeemed`, `voucher-already`, `voucher-failed`, `own-skins`, `own-skins-none`, `own-skin-worn`, `own-skin-off`, `own-skin-none-worn`, `own-skin-not-owned`.
+- Why: the boss elytra skins drop as vouchers (2.5% per boss kill) on the server; FemCore's own vouchers can't hand out FemItems skin permissions and can't be dropped by mobs.
+- Tested: `CustomItemsTest` (voucher parsing and errors), live step C2j on Paper + Folia (an op keeps the voucher, a non-op uses it up and the command runs, `/items skin` list/wear/off), the MissingKeys step now expects `skin-vouchers` (7 missing settings).
 
 ## Keeping this file current
 

@@ -75,6 +75,19 @@ object Messages {
     fun skinNone(target: String): Component = render("skin-none", value("target", target))
     fun skinList(skins: String): Component = render("skin-list", value("skins", skins))
 
+    /** Skin vouchers ([dev.femitems.plugin.items.SkinVoucherService]); [skin] is the skin's name. */
+    fun voucherRedeemed(skin: Component): Component = render("voucher-redeemed", Placeholder.component("skin", skin))
+    fun voucherAlready(skin: Component): Component = render("voucher-already", Placeholder.component("skin", skin))
+    fun voucherFailed(): Component = render("voucher-failed")
+
+    /** `/items skin` for players. */
+    fun ownSkins(skins: String): Component = render("own-skins", value("skins", skins))
+    fun ownSkinsNone(): Component = render("own-skins-none")
+    fun ownSkinWorn(skin: Component): Component = render("own-skin-worn", Placeholder.component("skin", skin))
+    fun ownSkinOff(): Component = render("own-skin-off")
+    fun ownSkinNoneWorn(): Component = render("own-skin-none-worn")
+    fun ownSkinNotOwned(skin: String): Component = render("own-skin-not-owned", value("skin", skin))
+
     /** Action bar (no prefix) when a player tries to drop, store or hand over a personal item. */
     fun personalBlocked(): Component = MessageTexts.render("items.personal-blocked")
 

@@ -203,6 +203,11 @@ data class CustomItemDefinition(
     val skin: Boolean = false,
     /** For a skin: the permission a player needs to wear it; null = [skinPermission]'s default `femitems.skins.<namespace>.<key>`. */
     val permission: String? = null,
+    /**
+     * `unlocks-skin: custom:storm_wings`: a skin voucher. Right-clicking it gives the player that skin's permission
+     * (through `skin-vouchers.command` in config.yml) and uses it up (see [SkinVoucherService]).
+     */
+    val unlocksSkin: String? = null,
     /** Listed in the players' `/items` menu (false = staff only, e.g. ores players can't get). */
     val playerMenu: Boolean = true,
     /**
@@ -419,11 +424,30 @@ class ContentPackLoader(
         val packs = folders.map(::loadPack)
         validateSets(packs)
         validateRepairItems(packs)
+        validateSkinVouchers(packs)
         validateCategoryIcons(packs)
         // Equip sounds come from the equipment entry, which may live in another pack.
         val sounds = packs.flatMap(ContentPack::equipment).mapNotNull { e -> e.equipSound?.let { e.id to it } }.toMap()
         return packs.map { pack ->
             pack.copy(items = pack.items.map { item -> item.equipment?.let(sounds::get)?.let { item.copy(equipSound = it) } ?: item })
+        }
+    }
+
+    /** A voucher's `unlocks-skin` may name a skin in any pack, so it is checked once every pack is loaded. */
+    private fun validateSkinVouchers(packs: List<ContentPack>) {
+        val skins = packs.flatMap(ContentPack::items).filter(CustomItemDefinition::skin).map(CustomItemDefinition::id).toSet()
+        val ids = packs.flatMap(ContentPack::items).map(CustomItemDefinition::id).toSet()
+        for (pack in packs) {
+            for (item in pack.items) {
+                val target = item.unlocksSkin ?: continue
+                if (target !in skins) {
+                    throw ContentPackException(
+                        pack.fileOf("items", item.key),
+                        "${pack.where("items", item.key)}.unlocks-skin: " +
+                            if (target in ids) "'$target' isn't a skin (skin: true)" else "unknown skin '$target'",
+                    )
+                }
+            }
         }
     }
 
@@ -717,6 +741,11 @@ class ContentPackLoader(
             permission = section.getString("permission")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.also {
                 if (!section.getBoolean("skin")) throw ContentPackException(file, "$where.permission is only for skins (skin: true)")
                 if (!PERMISSION.matches(it)) throw ContentPackException(file, "$where.permission must look like cosmetics.elytra.hearts (a-z, 0-9, _ - .)")
+            },
+            unlocksSkin = section.getString("unlocks-skin")?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isNotEmpty)?.let { raw ->
+                if (section.getBoolean("skin")) throw ContentPackException(file, "$where.unlocks-skin: a skin can't be a voucher")
+                // Checked against every pack's skins once they are all loaded.
+                if (':' in raw) raw else "$namespace:$raw"
             },
             playerMenu = if (section.getBoolean("skin")) false else section.get("player-menu")?.let { flag(section, "player-menu", where, file) } ?: true,
             displayOnly = flag(section, "display-only", where, file),
@@ -1189,7 +1218,7 @@ class ContentPackLoader(
         /** Every option an item section may have; anything else is a typo and is reported. */
         val ITEM_OPTIONS: List<String> = listOf(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
-            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "announce", "hide-attributes", "repair-with",
+            "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "unlocks-skin", "announce", "hide-attributes", "repair-with",
             "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file", "consume-effects", "placeable", "aura",
             "held-scale", "display-only",
         ) + ItemStat.entries.map(ItemStat::configName)

@@ -243,8 +243,12 @@ class LiveServerFakePlayerIT {
                         "[$platform] Expected the missing advanced section to be reported on reload:\n$reloadLog",
                     )
                     assertTrue(
-                        reloadLog.contains("[config.yml] 6 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
-                        "[$platform] Expected exactly six missing settings (own lists skipped):\n$reloadLog",
+                        reloadLog.contains("[config.yml] 'skin-vouchers' (the whole section) is missing"),
+                        "[$platform] Expected the missing skin-vouchers section to be reported on reload",
+                    )
+                    assertTrue(
+                        reloadLog.contains("[config.yml] 7 setting(s) missing (above). Add them to plugins/FemItems/config.yml"),
+                        "[$platform] Expected exactly seven missing settings (own lists skipped):\n$reloadLog",
                     )
 
                     // Every recipe-manager change makes the server re-send advancements, tags and the full recipe
@@ -1343,6 +1347,11 @@ class LiveServerFakePlayerIT {
                 texture: item/star_elytra
                 equipment: star_wings
                 skin: true
+              star_voucher:
+                name: "Star Voucher"
+                material: PAPER
+                texture: item/star_elytra
+                unlocks-skin: star_skin
             """.trimIndent() + "\n",
             StandardCharsets.UTF_8,
         )
@@ -1350,7 +1359,7 @@ class LiveServerFakePlayerIT {
         writePng(personalPack.resolve("textures/armor/star_wings.png"), 64, 32, 0xFFD24A)
         val opChatBeforePersonal = op.chatCount()
         op.sendCommand("femitems reload")
-        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 6 custom items)", sinceIndex = opChatBeforePersonal)
+        op.awaitChatContaining("[FemItems] Config reloaded. (1 mob rules, 2 recipes, 7 custom items)", sinceIndex = opChatBeforePersonal)
         val personalEntries = java.util.zip.ZipInputStream(Files.newInputStream(builtPack)).use { zip ->
             generateSequence { zip.nextEntry }.map { it.name }.toSet()
         }
@@ -1477,6 +1486,61 @@ class LiveServerFakePlayerIT {
         op.sendCommand("femitems skin deselect FakeOp")
         op.awaitChatContaining("Took off FakeOp's selected skin.", sinceIndex = deselectMark)
         awaitCheck(skinnedChest.replace("armor.chest minecraft:elytra[", "armor.chest *["), false, "Deselecting didn't take the skin off")
+
+        // C2j (2.58.0). Skin vouchers (unlocks-skin:) and /items skin. FakeOp (an op) has every skin: the voucher
+        //      says so and stays. FakeGuest hasn't: the voucher runs skin-vouchers.command (here a `say`, as the test
+        //      server has no permission plugin) and is used up. /items skin lists, wears and takes off own skins.
+        val voucherModel = """minecraft:paper[minecraft:item_model="livepersonal:star_voucher"]"""
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        op.selectHotbarSlot(0)
+        op.sendCommand("femitems give FakeOp livepersonal:star_voucher")
+        awaitCheck("execute if items entity @s weapon.mainhand $voucherModel", true, "FakeOp didn't get the voucher in hand")
+        val alreadyMark = op.chatCount()
+        op.useHeldItem()
+        op.awaitChatContaining("You already have the Star Skin skin.", sinceIndex = alreadyMark)
+        awaitCheck("execute if items entity @s weapon.mainhand $voucherModel", true, "An owned skin's voucher was used up")
+
+        val config = server.pluginConfigFile()
+        // This suite's config.yml has no skin-vouchers section (the default LuckPerms command would fail here).
+        Files.writeString(config, Files.readString(config) + "\nskin-vouchers:\n  command: \"say voucher for {player}: {permission}\"\n")
+        val voucherReload = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = voucherReload)
+        server.sendConsoleCommand("clear FakeGuest")
+        Thread.sleep(500)
+        guest.selectHotbarSlot(0)
+        op.sendCommand("femitems give FakeGuest livepersonal:star_voucher")
+        awaitCheck("execute if items entity FakeGuest weapon.mainhand $voucherModel", true, "FakeGuest didn't get the voucher in hand")
+        val guestVoucherMark = guest.chatCount()
+        val logBeforeVoucher = server.readLog().length
+        guest.useHeldItem()
+        guest.awaitChatContaining("Unlocked the Star Skin skin!", sinceIndex = guestVoucherMark)
+        server.awaitLog(Regex("""voucher for FakeGuest: femitems\.skins\.livepersonal\.star_skin"""), fromOffset = logBeforeVoucher)
+        server.awaitLog(Regex("""FakeGuest used a skin voucher: livepersonal:star_skin"""), fromOffset = logBeforeVoucher)
+        awaitCheck("execute if items entity FakeGuest container.* $voucherModel", false, "The voucher wasn't used up")
+
+        // /items skin: FakeGuest still has no skin (the `say` granted nothing); FakeOp lists, wears and takes off.
+        val guestSkinsMark = guest.chatCount()
+        guest.sendCommand("items skin")
+        guest.awaitChatContaining("You don't have any skins yet.", sinceIndex = guestSkinsMark)
+        guest.sendCommand("items skin star_skin")
+        guest.awaitChatContaining("You don't have the skin 'star_skin'.", sinceIndex = guestSkinsMark)
+        server.sendConsoleCommand("clear FakeOp")
+        Thread.sleep(500)
+        val ownMark = op.chatCount()
+        op.sendCommand("items skin")
+        op.awaitChatContaining("Your skins: livepersonal:star_skin", sinceIndex = ownMark)
+        op.sendCommand("items skin star_skin")
+        op.awaitChatContaining("You now wear the Star Skin skin.", sinceIndex = ownMark)
+        server.sendConsoleCommand("give FakeOp minecraft:elytra")
+        holdItem(op, "minecraft:elytra")
+        op.useHeldItem()
+        awaitCheck(skinnedChest, true, "/items skin didn't put the skin on the worn elytra")
+        op.sendCommand("items skin off")
+        op.awaitChatContaining("Took your skins off.", sinceIndex = ownMark)
+        awaitCheck(skinnedChest.replace("armor.chest minecraft:elytra[", "armor.chest *["), false, "/items skin off didn't take the skin off")
+
         server.sendConsoleCommand("clear FakeOp")
         personalPack.toFile().deleteRecursively()
         val opChatAfterGear = op.chatCount()
