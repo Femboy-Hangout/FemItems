@@ -45,6 +45,28 @@ resource-pack:
 
 `required: true` disconnects players who decline the pack; `prompt` is the message shown with the download prompt. `/femitems pack` shows the current pack status and re-checks the uploaded link.
 
+## Bedrock players (Geyser)
+
+Bedrock can't read a Java pack, so on the same load FemItems also builds the Bedrock side, from the same content packs:
+
+- `plugins/FemItems/resourcepack/bedrock/femitems.mcpack`: a Bedrock resource pack with the item icons and the replaced music disc songs.
+- `plugins/FemItems/resourcepack/bedrock/femitems-mappings.json`: Geyser custom item mappings (format 2) that give each custom item its Bedrock icon, matched on its `item_model`.
+
+FemItems decides what goes in. Geyser only reads the two files. To use them, copy `femitems.mcpack` into Geyser's `packs/` folder and `femitems-mappings.json` into its `custom_mappings/` folder (on the proxy when Geyser runs there). Geyser reads both only when it starts, so they take effect after the next Geyser or proxy restart. With `force-resource-packs: true` in Geyser's config, Bedrock players must accept the pack.
+
+What Bedrock players get:
+
+- **Flat `texture:` items** whose base item works the same as a Bedrock custom item: weapons and tools (swords, axes, pickaxes, shovels, hoes, the mace) and plain items such as paper, feathers, ingots, shards and books. They show their own texture in the inventory and in the hand.
+- **Music discs** from `resourcepack/include/`: every `music_disc.<name>` in `assets/minecraft/sounds.json` becomes Bedrock's `record.<name>`, with the disc text from `lang/en_us.json`.
+
+Not converted yet. These keep their base item's vanilla look on Bedrock, and the log lists how many and why:
+
+- Blockbench (`model-file:`) items.
+- Armour and elytra, which Bedrock draws on the body through a 3D attachable.
+- Bows, crossbows, shields, fishing rods, spears, food, saddles and other items with their own use.
+
+The pack's manifest version comes from its content, so Bedrock players download it again only when something changed.
+
 ## Adding other files (music discs, sounds, translations)
 
  Anything in `plugins/FemItems/resourcepack/include/` that is under an `assets/` folder is copied into the built pack unchanged. That way one pack carries both the custom items and, for example, replaced music disc songs:

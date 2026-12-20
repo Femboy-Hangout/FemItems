@@ -268,7 +268,8 @@ object ResourcePackBuilder {
     /** Item textures must live under `textures/item/` to be stitched into the item atlas. */
     fun itemTexturePath(texture: String): String = if (texture.startsWith("item/")) texture else "item/$texture"
 
-    private fun zip(files: Map<String, ByteArray>): ByteArray {
+    /** Deterministic zip of [files] (also used for the Bedrock `.mcpack`, see [BedrockPackBuilder]). */
+    internal fun zip(files: Map<String, ByteArray>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             for ((path, data) in files) {

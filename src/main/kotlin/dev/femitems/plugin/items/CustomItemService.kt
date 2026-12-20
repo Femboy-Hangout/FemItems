@@ -56,6 +56,8 @@ class LoadedItems(
     val resourcePack: BuiltResourcePack?,
     val settings: ResourcePackSettings,
     val included: IncludedFiles = IncludedFiles.EMPTY,
+    /** The Bedrock pack + Geyser mappings built from the same content (null when there is nothing to build). */
+    val bedrockPack: BuiltBedrockPack? = null,
 ) {
     val count: Int get() = definitions.size
 
@@ -135,8 +137,23 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         // Always keep the current pack on disk: this is the file to upload for mode: external.
         Files.createDirectories(packFile.parent)
         if (resourcePack != null) Files.write(packFile, resourcePack.bytes) else Files.deleteIfExists(packFile)
-        return LoadedItems(packs, definitions, templates, resourcePack, settings, included)
+        // The Bedrock side (for Geyser), from the same content: written next to the Java pack on every load.
+        val bedrockPack = if (resourcePack != null) BedrockPackBuilder.build(packs, included) { plain(legacy(it)) } else null
+        Files.createDirectories(bedrockFolder)
+        if (bedrockPack != null) {
+            Files.write(bedrockPackFile, bedrockPack.pack)
+            Files.write(bedrockMappingsFile, bedrockPack.mappings)
+        } else {
+            Files.deleteIfExists(bedrockPackFile)
+            Files.deleteIfExists(bedrockMappingsFile)
+        }
+        return LoadedItems(packs, definitions, templates, resourcePack, settings, included, bedrockPack)
     }
+
+    /** Where the Bedrock pack and the Geyser mappings are written (copied to Geyser's `packs/` and `custom_mappings/`). */
+    val bedrockFolder: Path get() = plugin.dataFolder.toPath().resolve("resourcepack").resolve("bedrock")
+    val bedrockPackFile: Path get() = bedrockFolder.resolve("femitems.mcpack")
+    val bedrockMappingsFile: Path get() = bedrockFolder.resolve("femitems-mappings.json")
 
     /** Raw pack files (music disc sounds, sounds.json, lang...) added to the built pack as-is. */
     val includeFolder: Path get() = plugin.dataFolder.toPath().resolve("resourcepack").resolve("include")
@@ -167,6 +184,20 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         if (pack != null) {
             val extra = loaded.included.files.size.takeIf { it > 0 }?.let { ", $it included files" }.orEmpty()
             plugin.logger.info("Built custom item resource pack (${loaded.count} items$extra, ${pack.size / 1024} KiB, sha1 ${pack.sha1}) at $packFile.")
+        }
+        val bedrock = loaded.bedrockPack
+        if (bedrock != null && bedrock.sha1 != previous.bedrockPack?.sha1) {
+            val records = bedrock.records.takeIf { it.isNotEmpty() }?.let { ", ${it.size} disc songs" }.orEmpty()
+            plugin.logger.info(
+                "Built Bedrock pack for Geyser (${bedrock.mapped.size} item icons$records, ${bedrock.pack.size / 1024} KiB) at $bedrockFolder. " +
+                    "Copy femitems.mcpack to Geyser's packs/ and femitems-mappings.json to its custom_mappings/ (takes effect when Geyser restarts).",
+            )
+            if (bedrock.skipped.isNotEmpty()) {
+                plugin.logger.info(
+                    "Kept their vanilla look on Bedrock: " +
+                        bedrock.skipped.entries.groupBy({ it.value }, { it.key }).entries.joinToString("; ") { (reason, ids) -> "${ids.size} ($reason)" },
+                )
+            }
         }
         if (loaded.included.ignored.isNotEmpty()) {
             plugin.logger.warning(
