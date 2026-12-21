@@ -549,11 +549,12 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         if (definition.equipment != null && definition.armorSlot != null) {
             // A new equippable component plays the generic "Gear equips" sound; use the equipment's own sound,
             // else the base material's (a netherite chestplate clanks like netherite).
-            val sound = definition.equipSound?.let(NamespacedKey::fromString)
-                ?: definition.material.getDefaultData(DataComponentTypes.EQUIPPABLE)?.equipSound()
+            // Through EquipSounds: the sound is a Key on Paper 26.3 and an org.bukkit.Sound on 26.4+.
+            val sound: net.kyori.adventure.key.Key? = definition.equipSound?.let(NamespacedKey::fromString)
+                ?: definition.material.getDefaultData(DataComponentTypes.EQUIPPABLE)?.let(EquipSounds::of)
             val equippable = item.getData(DataComponentTypes.EQUIPPABLE)
             if (sound != null && equippable != null) {
-                item.setData(DataComponentTypes.EQUIPPABLE, equippable.toBuilder().equipSound(sound).build())
+                item.setData(DataComponentTypes.EQUIPPABLE, EquipSounds.set(equippable.toBuilder(), sound).build())
             }
         }
         // consume-effects: what eating it gives replaces the base food's own effects (an enchanted golden apple's).

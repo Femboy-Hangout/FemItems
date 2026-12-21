@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.60.0 on `main` (2026-12-20); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.60.1 on `main` (2026-12-21); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -634,6 +634,18 @@ Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked o
 - Why: the Boss Loot page shows the six boss armour sets on row 1, each boss's elytra skin right under its set on row 2 (a row of 6 is centred like the sets, so they line up), the Champion's Greatsword alone in the middle of row 3 and the Champion's Banner under it. The Phoenix Feather moves to its own Event Loot tab on the server (content only).
 - The skin's How to get now reads "Unlocked with the <voucher>" (was "with a", which read "a Emberwing").
 - Tested: `CustomItemsTest` (the boss layout from menu-row, paging, bad values), live step C9d2 (a menu-row 1 skin sits alone in the middle of row 1) on Paper + Folia.
+
+## Paper 26.4 and 26.4.1 support (2.60.1)
+
+- Leeroy plans to move to Paper 26.4.1. In 26.4 `Equippable.equipSound()` / `Builder.equipSound(...)` take and return an
+  `org.bukkit.Sound` instead of a `Key` (the Key methods are gone), so 2.60.0 (built against 26.3) would throw
+  NoSuchMethodError on 26.4 when it gives armour its equip sound (`CustomItemService.build`). New `items/EquipSounds.kt`
+  picks the method the running server has: a Key on 26.3; on 26.4+ the registered sound for a vanilla key, else
+  `Sound.create(key, null)` (resource-pack sounds such as captioned equip sounds). Still built against 26.3.
+- Checked: a scan of every Paper/Adventure method, field and class the jar uses against the 26.3 (build 277), 26.4 (build 71)
+  and 26.4.1 (build 81) API: 0 missing in all three (2.60.0 had exactly these two missing on 26.4). The source also builds
+  against 26.4 and 26.4.1 with all 166 unit tests passing. `EquipSoundsTest`; `verify -P live-test` on Paper + Folia 26.3.
+  Not yet run on a real 26.4 server (no 26.4 server jar on the PC).
 
 ## Keeping this file current
 
