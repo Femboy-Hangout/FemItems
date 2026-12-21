@@ -645,7 +645,9 @@ Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked o
 - Checked: a scan of every Paper/Adventure method, field and class the jar uses against the 26.3 (build 277), 26.4 (build 71)
   and 26.4.1 (build 81) API: 0 missing in all three (2.60.0 had exactly these two missing on 26.4). The source also builds
   against 26.4 and 26.4.1 with all 166 unit tests passing. `EquipSoundsTest`; `verify -P live-test` on Paper + Folia 26.3.
-  Not yet run on a real 26.4 server (no 26.4 server jar on the PC).
+  Real servers (2026-12-21, later): 2.60.1 enabled without errors on Paper 26.4 (build 71) and 26.4.1 (build 81) together
+  with the other Fem plugins (`C:\Users\leero\Documents\Paper-26.4-test\`); live on fem-smp since 23:20. Full results:
+  FemSkills' docs/HANDOFF.md, "Session log (2026-12-21, late: Paper 26.4 / 26.4.1 support ...)".
 
 ## Keeping this file current
 
