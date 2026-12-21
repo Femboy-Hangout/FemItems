@@ -638,3 +638,12 @@ Released (2026-12-19): 2.54.0 is on origin/main (commit 45b3093, cherry-picked o
 ## Keeping this file current
 
 This file is the project's running notes for developers. Update it in the same commit as every change: what changed, why, how it was tested and what's still open. No player names, UUIDs, IPs or secrets.
+
+## Season reset day (2026-12-21, no FemItems code changed)
+- Live runs 2.60.0. Its pack grew to 146 items (sha1 71497e742201e872e04c347ba62ee73f464424a0), so the link was "outdated" and
+  no pack was sent; the new zip was pushed to FemItems-pack (`7086cc5`) from a fresh clone - the local `GitHub\FemItems-pack`
+  clone has old pre-rewrite commits (5 ahead, 15 behind): re-clone it rather than merge.
+- The Bedrock pack (47 item icons) was copied to the proxy's Geyser folders (`Fem-live\calagopus\bedrock-to-proxy.sh`); it
+  takes effect at the next proxy restart.
+- Missing settings added to the live messages.yml, config.yml and jukebox/config.yml (add-only, the jar's defaults).
+- Full day log (wipes, new worlds, other plugins, LuckPerms): FemSkills' docs/HANDOFF.md, "Session log (2026-12-21: season reset day ...)".
