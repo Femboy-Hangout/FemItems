@@ -47,7 +47,7 @@ object ItemParticles {
     fun spawn(particle: Particle, at: org.bukkit.Location, count: Int, dx: Double, dy: Double, dz: Double, extra: Double = 0.0) {
         val viewers = at.getNearbyPlayers(VIEW_RANGE).filter { it.uniqueId !in hidden }
         if (viewers.isEmpty()) return
-        particle.builder().location(at).count(count).offset(dx, dy, dz).extra(extra).receivers(viewers).spawn()
+        particle.builder().location(at).count(count).offset(dx, dy, dz).extra(extra).data(ParticleNames.data(particle)).receivers(viewers).spawn()
     }
 }
 
