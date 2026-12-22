@@ -177,7 +177,7 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
     private fun apply(player: Player, target: LivingEntity, effect: OnHitEffect, shot: Boolean) {
         val at = target.location.add(0.0, target.height * 0.6, 0.0)
         effect.particle?.let { name ->
-            runCatching { Particle.valueOf(name) }.getOrNull()?.let {
+            ParticleNames.of(name)?.let {
                 ItemParticles.spawn(it, at, effect.particleCount, 0.3, 0.35, 0.3, 0.02)
             }
         }
@@ -203,7 +203,7 @@ class ItemPerkService(private val plugin: JavaPlugin, private val items: CustomI
         // The "it landed" burst: only when something actually happened (a protected player target shows nothing extra).
         if (!affectsTarget && !healed) return
         effect.procParticle?.let { name ->
-            runCatching { Particle.valueOf(name) }.getOrNull()?.let {
+            ParticleNames.of(name)?.let {
                 ItemParticles.spawn(it, at, effect.procParticleCount, 0.4, 0.5, 0.4, 0.05)
             }
         }

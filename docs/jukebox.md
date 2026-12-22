@@ -12,7 +12,7 @@ The jukebox feature (formerly the standalone **FemJukebox** plugin) plays Note B
 | `convert/` | Drop `.nbs` files here. They are converted to `.gnbs` in `gnbs/` (the originals are kept). |
 | `gnbs/` | GMusic-format `.gnbs` songs (timed rows, repeats, reusable parts, note stoppers, custom instruments). |
 | `gnbs-sounds.yml` | Maps custom-instrument sample paths (with or without `.ogg`) to resource-pack sound events. |
-| `resource-pack-discs.yml` | Resource-pack disc tracks (`pack-<id>`), for example the bundled Lucy's Mixtape Pigstep, Ward, Stal, and Relic. Players need the resource pack to hear them. |
+| `resource-pack-discs.yml` | Resource-pack disc tracks (`pack-<id>`), none on a new server; [examples/jukebox/resource-pack-discs.yml](examples/jukebox/resource-pack-discs.yml) has the SMP's four (Pigstep, Ward, Stal and Relic replaced by its resource pack). Players need the resource pack to hear them. |
 
 ## Adding songs
 

@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Mob drops live in `plugins/FemItems/drops/`: every `.yml` file there (any name, sub-folders too) holds rules by id, written without a `mobs:` line (`archer:`, `grunt:` at the left edge). The first start writes the bundled `forsaken.yml` and `vanilla.yml`; after that the folder is used as it is, so deleted rules stay deleted. A server from before 2.54.0 keeps its rules under `mobs:` in `config.yml`, which still works (an id in both places uses config.yml's). A mistake in a file names that file and line. Drops are rolled when the mob dies and added to its vanilla drops.
+Mob drops live in `plugins/FemItems/drops/`: every `.yml` file there (any name, sub-folders too) holds rules by id, written without a `mobs:` line (`archer:`, `grunt:` at the left edge). A new server starts with an empty folder: FemItems ships no drops. The SMP's rules (`forsaken.yml` for the FemMobs bosses and event mobs, `vanilla.yml` for extra drops from ordinary mobs) are in [examples/drops](examples/drops) to copy in by hand. The folder is used as it is, so deleted rules stay deleted. A server from before 2.54.0 keeps its rules under `mobs:` in `config.yml`, which still works (an id in both places uses config.yml's). A mistake in a file names that file and line. Drops are rolled when the mob dies and added to its vanilla drops.
 
 ## Rules
 
@@ -23,7 +23,7 @@ Tagged rules can use the same options; they are off for them unless set. Potions
 
 ## Taking items out of vanilla loot
 
- The top-level `blocked-loot` list removes vanilla items from vanilla loot: a creeper killed by a skeleton, structure chests (and chest minecarts) when first opened, and brushing suspicious sand or gravel. Drops from `mobs` rules are not affected, and other mobs' drops are left alone, so an item a mob picked up is never deleted. For example, to keep the discs the jukebox's resource pack turns into custom discs out of loot:
+ The top-level `blocked-loot` list removes vanilla items from vanilla loot: a creeper killed by a skeleton, structure chests (and chest minecarts) when first opened, and brushing suspicious sand or gravel. Drops from `mobs` rules are not affected, and other mobs' drops are left alone, so an item a mob picked up is never deleted. It's empty by default. For example, to keep the discs the jukebox's resource pack turns into custom discs out of loot:
 
 ```yaml
 blocked-loot: [MUSIC_DISC_PIGSTEP, MUSIC_DISC_WARD, MUSIC_DISC_STAL, MUSIC_DISC_RELIC]
@@ -61,7 +61,7 @@ Unknown enchantments and levels below 1 are reported on reload. `enchants` and `
 
 ## The default config
 
-The default config is the server's own: 30 mob rules (the FemMobs bosses, their minions and event mobs, and extra drops for ordinary mobs), the recipes, and `blocked-loot`. Boss weapons, boss armour, platinum and all recipes use the `custom:` content pack, so a fresh install without that pack loads the other drops and no recipes. A drop or recipe that names a custom item that isn't loaded (its content pack is missing, or the item was removed or commented out) is skipped: the console names it, the reloading admin is told how many were skipped (hover for the list), and everything else still loads.
+The example files are the SMP's own: 30 mob rules (the FemMobs bosses, their minions and event mobs, and extra drops for ordinary mobs) and the recipes. Boss weapons, boss armour, platinum and all recipes use the `custom:` content pack, so without that pack they load the other drops and no recipes. A drop or recipe that names a custom item that isn't loaded (its content pack is missing, or the item was removed or commented out) is skipped: the console names it, the reloading admin is told how many were skipped (hover for the list), and everything else still loads.
 
 ## When a drop doesn't fire
 

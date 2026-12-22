@@ -165,7 +165,7 @@ class AbilityService(private val plugin: org.bukkit.plugin.java.JavaPlugin, priv
         if (used) {
             val at = player.location.add(0.0, 1.0, 0.0)
             ability.particle?.let { name ->
-                runCatching { Particle.valueOf(name) }.getOrNull()?.let { ItemParticles.spawn(it, at, ability.particleCount, 0.6, 0.8, 0.6, 0.05) }
+                ParticleNames.of(name)?.let { ItemParticles.spawn(it, at, ability.particleCount, 0.6, 0.8, 0.6, 0.05) }
             }
             ability.sound?.let { player.world.playSound(at, it, SoundCategory.PLAYERS, 1.0f, 1.0f) }
         }

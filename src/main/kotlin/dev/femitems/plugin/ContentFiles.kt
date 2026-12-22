@@ -19,8 +19,10 @@ import java.io.File
 object ContentFiles {
     class Folder(val name: String, val section: String, val bundled: List<String>)
 
-    val DROPS = Folder("drops", "mobs", listOf("forsaken.yml", "vanilla.yml"))
-    val RECIPES = Folder("recipes", "recipes", listOf("gear.yml", "platinum.yml", "armor-sets.yml"))
+    // Nothing bundled: a new server starts with empty folders. Example files (the SMP's drops and recipes) are in the
+    // repository's docs/examples/ to copy by hand.
+    val DROPS = Folder("drops", "mobs", emptyList())
+    val RECIPES = Folder("recipes", "recipes", emptyList())
     val ALL = listOf(DROPS, RECIPES)
 
     /** Writes the bundled folders on a first start ([firstStart]: config.yml didn't exist before this start). */
@@ -28,6 +30,7 @@ object ContentFiles {
         if (!firstStart) return
         for (folder in ALL) {
             if (File(plugin.dataFolder, folder.name).exists()) continue
+            File(plugin.dataFolder, folder.name).mkdirs()
             folder.bundled.forEach { plugin.saveResource("${folder.name}/$it", false) }
         }
     }

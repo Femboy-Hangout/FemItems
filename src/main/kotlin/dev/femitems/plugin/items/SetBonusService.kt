@@ -283,7 +283,7 @@ class SetBonusService(private val plugin: JavaPlugin, private val items: CustomI
             if (!attacker.isValid || attacker.isDead) return@run
             val at = attacker.location.add(0.0, attacker.height * 0.6, 0.0)
             effect.particle?.let { name ->
-                runCatching { Particle.valueOf(name) }.getOrNull()?.let {
+                ParticleNames.of(name)?.let {
                     ItemParticles.spawn(it, at, effect.particleCount, 0.3, 0.35, 0.3, 0.02)
                 }
             }

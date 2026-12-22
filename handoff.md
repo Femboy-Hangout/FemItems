@@ -661,3 +661,11 @@ This file is the project's running notes for developers. Update it in the same c
   takes effect at the next proxy restart.
 - Missing settings added to the live messages.yml, config.yml and jukebox/config.yml (add-only, the jar's defaults).
 - Full day log (wipes, new worlds, other plugins, LuckPerms): FemSkills' docs/HANDOFF.md, "Session log (2026-12-21: season reset day ...)".
+
+## Clean first start and Paper 26.4 (2.61.0, 2026-12-22)
+
+- A new server gets empty `drops/` and `recipes/` folders, no `jukebox/resource-pack-discs.yml` and `blocked-loot: []`. The SMP's drop rules, recipes and the four resource-pack disc tracks moved to `docs/examples/` (drops/, recipes/, jukebox/) to copy by hand; the Maven test resources include `docs/examples` so the tests still parse them. Existing servers keep their files (all of these are only written on a first start).
+- Why: FemItems is reused on the skyblock, which should start clean.
+- Paper 26.4 (on top of 2.60.1's `EquipSounds`): 26.4 removed `Particle.ITEM_SNOWBALL`, which the live `custom` pack uses (Frost Axe `proc-particle`); on 26.4 that made the whole content pack fail, so `ParticleNames` maps removed names to a close one (ITEM_SNOWBALL -> SNOWFLAKE) everywhere particles are read. The only other name 26.4 removed is `Sound.INTENTIONALLY_EMPTY`, which nothing uses.
+- Why the particle wasn't caught by 2.60.1's API scan: it's a name in the content pack, not a method the code calls. Compared every enum/registry constant 26.3 vs 26.4.1: only `Particle.ITEM_SNOWBALL` and `Sound.INTENTIONALLY_EMPTY` were removed.
+- Tested: unit tests; `-Dpaper.api.version=26.4.1.build.83-alpha` compiles with identical Paper method references; boot tests on Paper 26.3 build 277 and 26.4.1 build 83, fresh (nothing loaded, no errors) and with the 12-20 rehearsal copy of the live configs (132 custom items, 32 drop rules, 59 recipes, 4 songs on both). The live-test (fake player) suite wasn't run.

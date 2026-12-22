@@ -3,9 +3,9 @@
 # keep working. Edit, then /femitems reload.
 
 # Vanilla items taken out of vanilla loot: a creeper killed by a skeleton, structure chests, and brushing
-# suspicious sand or gravel. Drops from drops/ are not affected. These four are the discs the
-# jukebox's resource pack turns into custom discs (jukebox/resource-pack-discs.yml).
-blocked-loot: [MUSIC_DISC_PIGSTEP, MUSIC_DISC_WARD, MUSIC_DISC_STAL, MUSIC_DISC_RELIC]
+# suspicious sand or gravel. Drops from drops/ are not affected. Empty = vanilla loot as it is. Example: the discs
+# a jukebox resource pack turns into custom discs, [MUSIC_DISC_PIGSTEP, MUSIC_DISC_WARD, MUSIC_DISC_STAL, MUSIC_DISC_RELIC].
+blocked-loot: []
 
 # Extra effects from custom weapons (on-hit, e.g. poison from the Poison Dagger) and armour sets (when-hit,
 # e.g. an attacker getting slowed, set on fire or shocked).

@@ -749,7 +749,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT).get(key) != null
 
     private fun particleExists(name: String): Boolean =
-        runCatching { org.bukkit.Particle.valueOf(name) }.getOrNull()?.let { it.dataType == Void::class.java } ?: false
+        ParticleNames.of(name)?.let { it.dataType == Void::class.java } ?: false
 
     private fun attributeExists(key: NamespacedKey): Boolean =
         RegistryAccess.registryAccess().getRegistry(RegistryKey.ATTRIBUTE).get(key) != null

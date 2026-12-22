@@ -14,7 +14,7 @@ Build with the bundled Maven Wrapper and Java 25:
 .\mvnw.cmd clean verify
 ```
 
-The project compiles against Paper API 26.3, declares `folia-supported: true` in `paper-plugin.yml`, bundles `kotlin-stdlib` via `maven-shade-plugin`, and registers commands through Paper's Brigadier lifecycle API. Use `/femitems reload` for configuration updates and a server restart for plugin JAR updates.
+The project compiles against Paper API 26.3 (the oldest supported version) and the same jar runs on 26.4. To check a newer Paper, build with `-Dpaper.api.version=26.4.1.build.83-alpha`: it must compile, and the Paper/Bukkit methods the jar uses must keep the same signatures (where one changed type between versions, such as the equippable sound, `EquipSounds` calls whichever the server has). It declares `folia-supported: true` in `paper-plugin.yml`, bundles `kotlin-stdlib` via `maven-shade-plugin`, and registers commands through Paper's Brigadier lifecycle API. Use `/femitems reload` for configuration updates and a server restart for plugin JAR updates.
 
 ## Automated CI/CD builds
 

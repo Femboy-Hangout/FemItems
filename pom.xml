@@ -5,7 +5,7 @@
 
     <groupId>dev.femitems</groupId>
     <artifactId>femitems</artifactId>
-    <version>2.60.1</version>
+    <version>2.61.0</version>
     <name>FemItems</name>
     <description>Paper and Folia plugin for reloadable custom mob drops, crafting recipes, and NBS jukebox music.</description>
 
@@ -114,6 +114,15 @@
                 </excludes>
             </resource>
         </resources>
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <!-- The example drops, recipes and disc tracks (not bundled in the jar), for the tests that parse them. -->
+            <testResource>
+                <directory>docs/examples</directory>
+            </testResource>
+        </testResources>
 
         <plugins>
             <plugin>

@@ -58,9 +58,10 @@ class ConfigParserTest {
         val yaml = YamlConfiguration().apply { loadFromString(settingsText) }
         // config.yml holds only settings now; the drops and recipes are the bundled drops/ and recipes/ files.
         assertFalse(yaml.contains("mobs") || yaml.contains("recipes"), "config.yml has no content of its own")
-        val contentTexts = ContentFiles.ALL.flatMap { folder ->
-            folder.bundled.map { file -> folder to resource("${folder.name}/$file") }
-        }
+        // Nothing is bundled any more; the example files in docs/examples/ (the SMP's content) must still parse.
+        assertTrue(ContentFiles.ALL.all { it.bundled.isEmpty() }, "A fresh install gets no drops or recipes")
+        val examples = mapOf(ContentFiles.DROPS to listOf("forsaken.yml", "vanilla.yml"), ContentFiles.RECIPES to listOf("gear.yml", "platinum.yml", "armor-sets.yml"))
+        val contentTexts = examples.flatMap { (folder, files) -> files.map { file -> folder to resource("${folder.name}/$file") } }
         for ((folder, fileText) in contentTexts) {
             val file = YamlConfiguration().apply { loadFromString(fileText) }
             for (id in file.getKeys(false)) {
@@ -69,7 +70,7 @@ class ConfigParserTest {
             }
         }
         val text = settingsText + "\n" + contentTexts.joinToString("\n") { it.second }
-        // The default is the live server's config: it names the custom: content pack's items.
+        // The examples are the SMP's content: they name the custom: content pack's items.
         val activeLines = text.lines().filterNot { it.trimStart().startsWith("#") }.joinToString("\n")
         val customIds = Regex("""custom:[a-z0-9_]+""").findAll(activeLines).map { it.value }.toSet()
         assertTrue(customIds.isNotEmpty())
@@ -82,7 +83,7 @@ class ConfigParserTest {
             listOf("soulpiercer_bow", "emberblade", "warlords_axe", "aegis_shield", "prospectors_pick", "cloudstep_boots", "wayfarers_saddle"),
             full.recipes.map(RecipeDefinition::id).take(7),
         )
-        assertEquals(setOf(Material.MUSIC_DISC_PIGSTEP, Material.MUSIC_DISC_WARD, Material.MUSIC_DISC_STAL, Material.MUSIC_DISC_RELIC), full.blockedLoot)
+        assertTrue(full.blockedLoot.isEmpty(), "A fresh install blocks no vanilla loot")
         assertFalse(full.effectsAffectPlayers, "The default config keeps item effects off players")
         val warden = full.mobRules.first { it.id == "molten_warden" }
         assertEquals(0.08, warden.drops.first { it.customItem == "custom:magmaforged_helmet" }.chance)

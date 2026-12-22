@@ -125,7 +125,7 @@ class AuraService(private val plugin: JavaPlugin, private val items: CustomItemS
         if (due.isEmpty()) return
         val center = player.location.add(0.0, 1.0, 0.0)
         for (aura in due) {
-            val particle = particles.computeIfAbsent(aura.particle) { name -> runCatching { Particle.valueOf(name) }.getOrDefault(Particle.END_ROD) }
+            val particle = particles.computeIfAbsent(aura.particle) { name -> (ParticleNames.of(name) ?: Particle.END_ROD) }
             ItemParticles.spawn(particle, center, aura.count, 0.35, 0.5, 0.35, 0.01)
         }
     }

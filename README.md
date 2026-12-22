@@ -1,6 +1,6 @@
 # FemItems
 
-FemItems is a Paper and Folia 26.3 plugin (Kotlin, Java 25) for custom items. It covers:
+FemItems is a Paper and Folia 26.3 and 26.4 plugin (Kotlin, Java 25) for custom items. It covers:
 
 - **Custom items with their own textures**, like ItemsAdder or Nexo: weapons, tools, armour with its own worn look, materials, food, decorations, 3D models from Blockbench.
 - **Item powers**: armour set bonuses, right-click abilities, on-hit effects, particle auras.
@@ -37,7 +37,7 @@ Everything is in YAML and reloads live with `/femitems reload`.
 ## Install
 
 1. Get the jar: download `femitems-<version>.jar` from the [latest release](../../releases/latest), or build it (see [Development](docs/development.md)).
-2. Put it in the `plugins` folder of a **Paper 26.3** or **Folia 26.3** server running **Java 25**, and start the server.
+2. Put it in the `plugins` folder of a **Paper** or **Folia** server on **26.3 or 26.4** running **Java 25**, and start the server.
 3. FemItems creates `plugins/FemItems/` with `config.yml` (settings), `drops/` (mob drops), `recipes/`, `messages.yml`, `contents/` (your items) and `jukebox/`.
 4. Set up the resource pack so players see the textures: [Resource pack](docs/resource-pack.md). Behind Velocity, keep `mode: external`.
 5. After editing any file, run `/femitems reload`. A config with a mistake is rejected with its line number, and the previous config stays active.
@@ -141,8 +141,8 @@ Players need the server resource pack to see the textures. Without it, custom it
 | Path | What's in it |
 | --- | --- |
 | `config.yml` | Settings: `blocked-loot`, item effects in PvP, advancements, `bedrock-forms`, `advanced:` (decorations per chunk, particle range), `resource-pack:` |
-| `drops/` | Mob drop rules, one per id, in any `.yml` file there (sub-folders too). Written on the first start only: delete or replace them freely, nothing is put back. Older servers may still have them under `mobs:` in `config.yml`; that keeps working. |
-| `recipes/` | Recipes, the same way (older servers: `recipes:` in `config.yml`). |
+| `drops/` | Mob drop rules, one per id, in any `.yml` file there (sub-folders too). Empty on a new server (FemItems ships no drops); the SMP's rules are in [docs/examples/drops](docs/examples/drops) to copy by hand. Nothing is ever put back. Older servers may still have them under `mobs:` in `config.yml`; that keeps working. |
+| `recipes/` | Recipes, the same way: empty on a new server, examples in [docs/examples/recipes](docs/examples/recipes) (older servers: `recipes:` in `config.yml`). |
 | `messages.yml` | Every chat message and the words in the `/items` and jukebox menus (`menus:`, `jukebox.menu:`), in [MiniMessage](https://docs.advntr.dev/minimessage/format.html). Set a prefix to `""` to remove it. A deleted or broken message falls back to the default. |
 | `contents/<namespace>/` | Content packs: `textures/`, `models/` and any number of `.yml` files with `items:`, `sets:`, `equipment:` and `categories:`, so a big pack can be split (e.g. `boss-loot.yml`, `sets.yml`); an id can only be in one of them ([how](docs/custom-items.md#content-packs)) |
 | `resourcepack/femitems-items.zip` | The built pack to upload |
