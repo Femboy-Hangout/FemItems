@@ -720,3 +720,11 @@ This file is the project's running notes for developers. Update it in the same c
 - Nothing changes on a server until the items, rule and recipe are copied in (`docs/examples/jukebox/mystery-discs/`; the example items have no textures, so they keep the icons of their base items, a glowing disc fragment and Heart of the Sea, and the resource pack doesn't change). Live doesn't have them yet; the Custom Jukebox recipe is still off there too, so the "play it in a Custom Jukebox" message needs that switched on first.
 - Tested: unit tests (tag lists, wildcards and excludes on the example rule, library defaults, redeemable pool, cooldown, messages) and `verify -P live-test` on Paper + Folia: J3b disc track refused for FakeOp; J13 FakeOp sees Originals (3) and Covers (5) on a Custom Jukebox, FakeGuest sees "0 of 1 unlocked", the cover greyed out and not playable, and its disc refused; C9f fragment from a `femmobs.profile.*` zombie but not one with `femmobs.npc`, FakeGuest redeems a player-bound disc (jukebox message), the second hits the cooldown, it can't be dropped, `library`/`lock` work.
 
+
+## Live: jukebox switched on (2026-12-23, 2.64.0)
+
+- femitems-2.64.0.jar on live (2.63.0 deleted, none kept), one `plm reload FemItems`: 149 custom items (+3), 31 mob rules (+1), 62 recipes (+2), 36 songs. The resource pack's sha1 didn't change (71497e74...), since the new items have no textures, so nothing was pushed to FemItems-pack.
+- Added (new files, nothing else edited): `contents/custom/jukebox.yml` (Custom Jukebox, Disc Fragment, Mystery Disc; category Music), `drops/disc-fragments.yml` (the example rule: every FemMobs mob, 6%, max 5/h), `recipes/jukebox.yml` (Custom Jukebox and Mystery Disc). Live had no `drops/` or `recipes/` folder before; its own rules and recipes are still in config.yml.
+- jukebox/config.yml: `disc-storage.enabled: true`, plus `credits: {}`, `library` and `mystery-disc` with the jar's defaults (old file in `jukebox-backup-2026-12-23/config-before-2.64.yml`).
+- The reload reported 22 messages.yml texts missing (the jukebox texts since 2.62.0); the jar's defaults are used until they're added.
+- The bundled jukebox/config.yml still ships `disc-storage.enabled: false` for new servers.
