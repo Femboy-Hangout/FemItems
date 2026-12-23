@@ -86,7 +86,7 @@ Without it, `/femjukebox play`, `gui`, `pause`, `resume`, `stop` and `shuffle` a
 
 ## Earning covers
 
-Covers have to be earned one by one; every other song is free. Each player has a **song library** of the covers they've unlocked. It decides what they can pick in personal music and at a Custom Jukebox, whoever's jukebox it is; everyone nearby still hears what they pick. Covers you don't have show up greyed out with how to get them, and the group button says how many you've unlocked ("3 of 24 unlocked"). Admins (`femjukebox.admin`) have every cover, and the Admin Jukebox plays everything as before.
+Covers have to be earned one by one; every other song is free. Each player has a **song library** of the covers they've unlocked. It decides what they can pick in personal music and at a Custom Jukebox, whoever's jukebox it is; everyone nearby still hears what they pick. Covers you don't have show up greyed out with how to get them. Admins (`femjukebox.admin`) have every cover, and the Admin Jukebox plays everything as before.
 
 **Mystery Discs** unlock them:
 
@@ -146,7 +146,7 @@ player-jukebox:
 
 Breaking a jukebox drops the same kind again. An Admin Jukebox only drops as one for players with `femjukebox.admin`; anyone else gets a plain jukebox, so admin jukeboxes don't spread.
 
-The menu's top row has a button for each song group the jukebox has songs in (with how many, or how many you've unlocked), then **Custom discs** for admins on an Admin Jukebox. A Custom Jukebox also lists the covers, each player's own unlocked ones playable (see [Earning covers](#earning-covers)). Each group's page has 45 songs a page, with **Previous page** / **Next page** buttons when there are more.
+The menu's top row has a button for each song group the jukebox has songs in, then **Custom discs** for admins on an Admin Jukebox. Menu buttons show only their name (no lore); the shuffle button glows while shuffle is on. A Custom Jukebox also lists the covers, each player's own unlocked ones playable (see [Earning covers](#earning-covers)). Each group's page has 45 songs a page, with **Previous page** / **Next page** buttons when there are more.
 
 ## Disc storage and playlists
 

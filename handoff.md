@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.65.0 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.65.1 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -737,4 +737,9 @@ This file is the project's running notes for developers. Update it in the same c
 - Tested: `CustomItemsTest` (the option and its error) and `verify -P live-test` on Paper + Folia: C9f gives two stacked discs (`jukebox_playable` removed on the client), redeems, and a vanilla jukebox right-clicked with the disc stays empty.
 - Live messages.yml: the 22 jukebox texts missing since 2.62.0 were added from the jar's copy (add-only, next to the same keys as in the jar's file; old file `messages-before-2.64-texts.yml.bak`).
 - Tier suggestion for `femjukebox.personal`: tier III (ƒ7,500), next to "no /home warmup" (quality of life, mid-ladder). Not applied.
+
+## Jukebox menu buttons without lore (2.65.1, 2026-12-23)
+
+- Every jukebox menu and playlist button shows only its name: no gray lore lines, and `HIDE_ADDITIONAL_TOOLTIP` hides the base item's own lines (a disc icon's "C418 - 13"). The shuffle button glows while shuffle is on (its "Currently on/off" lore is gone); group buttons no longer show a song count or "x of y unlocked"; page buttons no longer show "page x/y". Song items keep their credits, locked covers keep "Locked: ...". Removed the unused texts `jukebox.menu.view-discs`, `shuffle-on`, `shuffle-off`, `storage-about`, `group-songs`, `group-unlocked` from messages.yml (old copies in a server's file are ignored).
+- Tested: `verify -P live-test` on Paper + Folia (J13 checks the Covers button has no lore).
 

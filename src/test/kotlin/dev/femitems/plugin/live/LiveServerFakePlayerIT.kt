@@ -974,7 +974,8 @@ class LiveServerFakePlayerIT {
         op.clickContainerSlot(customSongs, 0)
         op.awaitChatContaining("[FemJukebox] Now playing: Live Test Tune", sinceIndex = opChatBeforeCustom)
         op.awaitChatContaining("[FemJukebox] Finished: Live Test Tune", sinceIndex = opChatBeforeCustom)
-        // FakeGuest: the Covers button says how many are unlocked, and the locked cover is a grey, unclickable item.
+        // FakeGuest: the Covers button (name only, no lore since 2.65.1) opens the covers, where the locked one is a grey,
+        // unclickable item.
         op.sendCommand("tp FakeGuest 1.5 -60 -3.5")
         server.sendConsoleCommand("clear FakeGuest")
         Thread.sleep(1000)
@@ -982,8 +983,9 @@ class LiveServerFakePlayerIT {
         val guestSlots = guest.slotUpdateCount()
         guest.useItemOnBlock(2, -60, -2)
         val guestHome = guest.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = guestScreens)
-        guest.awaitSlotUpdate("the Covers button with 0 of 1 unlocked", sinceIndex = guestSlots) { update ->
-            update.slot == 5 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("0 of 1 unlocked")
+        guest.awaitSlotUpdate("the Covers button without lore", sinceIndex = guestSlots) { update ->
+            val data = update.item?.dataComponentsPatch?.toString().orEmpty()
+            update.slot == 5 && data.contains("Covers") && !data.contains("minecraft:lore")
         }
         guestScreens = guest.openedScreenCount()
         val guestCoverSlots = guest.slotUpdateCount()

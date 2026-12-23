@@ -159,21 +159,18 @@ class JukeboxMenu(
         when (page) {
             Page.HOME -> {
                 val current = if (jukebox != null) music.currentAt(jukebox) else music.current(player.uniqueId)
-                put(10, button(Material.MUSIC_DISC_13, current?.let { MessageTexts.words("jukebox.menu.playing", "song" to it.title) } ?: MessageTexts.words("jukebox.menu.nothing-playing"),
-                    MessageTexts.words("jukebox.menu.view-discs")), MenuAction.Open(Page.DISCS))
+                put(10, button(Material.MUSIC_DISC_13, current?.let { MessageTexts.words("jukebox.menu.playing", "song" to it.title) } ?: MessageTexts.words("jukebox.menu.nothing-playing")),
+                    MenuAction.Open(Page.DISCS))
                 put(12, button(Material.REDSTONE, MessageTexts.words("jukebox.menu.pause")), MenuAction.TogglePause)
-                put(13, button(Material.COMPASS, MessageTexts.words("jukebox.menu.shuffle"),
-                    MessageTexts.words(if (music.isShuffling(player.uniqueId)) "jukebox.menu.shuffle-on" else "jukebox.menu.shuffle-off")), MenuAction.ToggleShuffle)
+                // Shuffle glows while it's on.
+                put(13, button(Material.COMPASS, MessageTexts.words("jukebox.menu.shuffle"), glow = music.isShuffling(player.uniqueId)), MenuAction.ToggleShuffle)
                 put(14, button(Material.BARRIER, MessageTexts.words("jukebox.menu.stop")), MenuAction.Stop)
                 // The top row: one button per song group this jukebox has songs in, then the admin Custom discs page
                 // (a Custom Jukebox only plays its own songs, and personal music only note songs, so they have
-                // none). Centred, every other slot. A group with locked songs says how many are unlocked.
+                // none). Centred, every other slot.
                 val groupButtons = ArrayList<Pair<ItemStack, MenuAction>>()
-                for ((group, songs) in SongGroups.grouped(listedFor(tier))) {
-                    val open = songs.count { mayPick(player, tier, it) }
-                    val lore = if (open < songs.size) MessageTexts.words("jukebox.menu.group-unlocked", "count" to open, "total" to songs.size)
-                        else MessageTexts.words("jukebox.menu.group-songs", "count" to songs.size)
-                    groupButtons += button(SongCredits.groupIcon(group), SongCredits.groupName(group), lore) to MenuAction.Open(Page.SONGS, 0, group)
+                for ((group, _) in SongGroups.grouped(listedFor(tier))) {
+                    groupButtons += button(SongCredits.groupIcon(group), SongCredits.groupName(group)) to MenuAction.Open(Page.SONGS, 0, group)
                 }
                 if (groupButtons.isEmpty()) groupButtons += button(Material.BOOK, MessageTexts.words("jukebox.menu.browse")) to MenuAction.Open(Page.SONGS)
                 if (admin && tier == JukeboxTier.ADMIN) {
@@ -186,7 +183,7 @@ class JukeboxMenu(
                 put(17, button(Material.GLOWSTONE_DUST, MessageTexts.words("jukebox.menu.volume-up", "volume" to label)), MenuAction.Volume(0.1f))
                 // The Admin Jukebox also stores discs for a playlist (like vanilla jukeboxes; not the Custom Jukebox).
                 if (tier == JukeboxTier.ADMIN && jukebox != null && settings().discStorage) {
-                    put(22, button(Material.CHEST, MessageTexts.words("jukebox.menu.storage"), MessageTexts.words("jukebox.menu.storage-about")), MenuAction.OpenPlaylist)
+                    put(22, button(Material.CHEST, MessageTexts.words("jukebox.menu.storage")), MenuAction.OpenPlaylist)
                 }
             }
 
@@ -220,11 +217,9 @@ class JukeboxMenu(
                     }, MenuAction.PlaySong(song.id, adminOnly))
                 }
                 if (songs.isEmpty()) put(22, button(Material.PAPER, MessageTexts.words("jukebox.menu.no-songs")), null)
-                if (current > 0) put(45, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.previous-page"),
-                    MessageTexts.words("menus.page", "page" to current, "pages" to pages)), MenuAction.Open(page, current - 1, group))
+                if (current > 0) put(45, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.previous-page")), MenuAction.Open(page, current - 1, group))
                 put(49, button(Material.ARROW, MessageTexts.words("menus.back")), MenuAction.Open(Page.HOME))
-                if (current < pages - 1) put(53, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.next-page"),
-                    MessageTexts.words("menus.page", "page" to current + 2, "pages" to pages)), MenuAction.Open(page, current + 1, group))
+                if (current < pages - 1) put(53, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.next-page")), MenuAction.Open(page, current + 1, group))
             }
 
             Page.DISCS -> {
@@ -269,10 +264,15 @@ class JukeboxMenu(
         return BedrockForms.menu(plugin, player, BedrockForms.legacy(title), info.joinToString("\n"), buttons, null)
     }
 
-    private fun button(material: Material, name: String, lore: String? = null): ItemStack = ItemStack(material).apply {
+    /**
+     * A menu button: just its name, no lore and none of the base item's own tooltip lines (a disc icon's "C418 - 13").
+     * [glow] marks a switch that's on.
+     */
+    private fun button(material: Material, name: String, glow: Boolean = false): ItemStack = ItemStack(material).apply {
         editMeta { meta ->
             meta.displayName(JukeboxItems.plain(name))
-            if (lore != null) meta.lore(listOf(JukeboxItems.plain(lore, NamedTextColor.GRAY)))
+            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP)
+            if (glow) meta.setEnchantmentGlintOverride(true)
         }
     }
 

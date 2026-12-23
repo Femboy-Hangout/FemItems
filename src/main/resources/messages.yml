@@ -294,29 +294,22 @@ jukebox:
     # <song>
     playing: "Playing: <song>"
     nothing-playing: "Nothing playing"
-    view-discs: "Click to view deposited discs"
     browse: "Browse songs"
     # Song group buttons on the home page and their page titles (folders in gnbs/; any other folder shows its own
-    # name). <count> in group-songs.
+    # name).
     group-originals: "Originals"
     group-covers: "Covers"
     group-other: "Other songs"
     group-custom-discs: "Custom discs"
-    group-songs: "<count> songs"
-    # A group with songs the player still has to unlock. <count>, <total>.
-    group-unlocked: "<count> of <total> unlocked"
     locked: "Locked: redeem a Mystery Disc to unlock covers"
     pause: "Pause / resume"
     shuffle: "Toggle shuffle"
-    shuffle-on: "Currently on"
-    shuffle-off: "Currently off"
     stop: "Stop"
     custom-discs: "Custom discs (admin)"
     # <volume>
     volume-down: "Volume - (<volume>)"
     volume-up: "Volume + (<volume>)"
     storage: "Disc storage & playlist"
-    storage-about: "Store discs and play them in order or shuffled"
     no-songs: "No songs here yet"
     eject: "Click to eject this disc"
     no-disc: "No disc inserted"

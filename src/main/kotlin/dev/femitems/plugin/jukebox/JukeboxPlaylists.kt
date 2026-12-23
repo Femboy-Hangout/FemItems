@@ -128,19 +128,19 @@ class JukeboxPlaylists(
                     JukeboxItems.plain("Click to take it out", NamedTextColor.GRAY))) }
             })
         }
-        inventory.setItem(PLAY, button(Material.LIME_DYE, "Play in order", "Plays the stored discs one after another, then starts over"))
-        inventory.setItem(SHUFFLE, button(Material.COMPASS, "Shuffle", "Plays the stored discs in a random order"))
+        inventory.setItem(PLAY, button(Material.LIME_DYE, "Play in order"))
+        inventory.setItem(SHUFFLE, button(Material.COMPASS, "Shuffle"))
         inventory.setItem(STOP, button(Material.BARRIER, "Stop"))
         inventory.setItem(BACK, button(Material.ARROW, if (tier == null) "Close" else "Back"))
-        inventory.setItem(INFO, button(Material.BOOK, "Stored discs: ${discs.size}/$CAPACITY",
-            "Click a disc in your inventory to store it"))
+        inventory.setItem(INFO, button(Material.BOOK, "Stored discs: ${discs.size}/$CAPACITY"))
         player.openInventory(inventory)
     }
 
-    private fun button(material: Material, name: String, lore: String? = null): ItemStack = ItemStack(material).apply {
+    /** A menu button: just its name, no lore and none of the base item's own tooltip lines. */
+    private fun button(material: Material, name: String): ItemStack = ItemStack(material).apply {
         editMeta { meta ->
             meta.displayName(JukeboxItems.plain(name))
-            if (lore != null) meta.lore(listOf(JukeboxItems.plain(lore, NamedTextColor.GRAY)))
+            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP)
         }
     }
 
