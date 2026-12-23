@@ -692,3 +692,12 @@ This file is the project's running notes for developers. Update it in the same c
 - Tested: 170 unit tests (group from path and order, catalog sorting and moved-song conversion, credits from .nbs to .gnbs, overrides, Custom Jukebox groups, grouped song list, tooltip and bar texts) and `verify -P live-test` on Paper + Folia: J1 songs in originals/ and covers/ with credits; J2 the guest's song list by group; J5 the disc carries its credits; J10 Covers button (slot 4) opens "Admin Jukebox • Covers" with the cover credits on slot 0, Custom discs on slot 6; J13 the Custom Jukebox shows only Originals (slot 4) and still refuses the cover's disc.
 - Open: tune the credit texts; earning cover discs; song names; switching on the Custom Jukebox recipe and disc storage.
 
+
+## Live: covers renamed to "Song - Artist" (2026-12-23, no code change)
+
+- How names work: a song's id is its file name; the name shown is the title in the `.nbs` header, or the file name when that's empty (16 of the 24 covers had empty headers, so they showed names like "gettinjiggywithit"). The `.gnbs` is regenerated from the `.nbs` on every load, so titles have to be changed in the `.nbs`, not the `.gnbs`.
+- On live, every cover's `.nbs` header title was set to "Song - Artist" and the file saved under that name; the artist went into the header's original-author field where it was empty (arranger credits already in the files were kept). The server converted them itself, the old `.nbs`/`.gnbs` were deleted, and the catalog reloaded with the same 36 songs. Originals untouched.
+- Originals of all 32 `.nbs` files: `plugins/FemItems/jukebox-backup-2026-12-23/convert/` on live (outside the jukebox folder, not loaded).
+- Guessed names worth a check: "Can We Fix It - Bob the Builder", "Looney Tunes Theme - Warner Bros.", "Astronomia (Coffin Dance) - Vicetone & Tony Igy", "Nyan Cat - daniwell", "We Are Number One - LazyTown".
+- Song ids changed, so a disc mapped to an old cover id (admin-only `/femjukebox disc`/`map`) no longer plays.
+- Still to do on live: move the 24 cover `.gnbs` files into `gnbs/covers/` and the 8 originals into `gnbs/originals/`. Live runs 2.61.0, which doesn't read folders, so that waits for 2.63.0 to be loaded.
