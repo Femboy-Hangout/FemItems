@@ -75,7 +75,8 @@ Formerly the FemJukebox plugin; its PDC keys keep the `femjukebox:` namespace so
 ## Other
 
 - `plugin/settings/`: the Music page in FemCore's `/settings`. The interface shape must match FemCore's exactly.
-- `plugin/bedrock/` (in `src/main/java/` and `src/main/kotlin/`): Bedrock forms through Floodgate/Cumulus. `BedrockForms.java` and `Cumulus.java` are the same in every Fem plugin; keep them alike. `BedrockTexts.kt` has FemItems' button and long-text helpers. The menus build their chest first and turn it into a form for Bedrock players (`ItemBrowser.bedrockMenu`, `JukeboxMenu.showForm`), so both stay in step. Floodgate is optional (`paper-plugin.yml`, `provided` in the pom, never shaded).
+- `plugin/bedrock/` (in `src/main/java/` and `src/main/kotlin/`): Bedrock forms through Floodgate (preferred) or standalone Geyser-Spigot, using Cumulus. `BedrockForms.java` is the public entry point; `Cumulus.java`, `FloodgateForms.java`, and `GeyserForms.java` keep Cumulus/Floodgate/Geyser API classes isolated behind enabled-plugin guards so either or both can be absent without a `NoClassDefFoundError`. `BedrockTexts.kt` has FemItems' button and long-text helpers. The menus build their chest first and turn it into a form for Bedrock players (`ItemBrowser.bedrockMenu`, `JukeboxMenu.showForm`), so both stay in step.
+- `plugin/crossplay/`: `CrossplaySupport.kt` and classloader-isolated `ViaVersionBridge.kt` provide optional `ViaVersion` client protocol detection, pre-1.16 RGB/hex color downgrade helpers, Dialog (`>= 771`) / `item_model` (`>= 769`) capability checks, and startup diagnostics logging. `floodgate`, `Geyser-Spigot`, and `ViaVersion` are all optional (`paper-plugin.yml`, `provided` in the pom, never shaded).
 - `src/main/resources/`: `paper-plugin.yml` (version filtered from `pom.xml`), default `config.yml`, `messages.yml`, `jukebox/`.
 
 ## Tests

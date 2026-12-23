@@ -100,7 +100,7 @@ The full list of item options is in [Custom items](docs/custom-items.md#all-item
 
 Players need the server resource pack to see the textures. Without it, custom items look like their base item.
 
-**Bedrock players** (Geyser + Floodgate) get native Bedrock forms instead of the chest menus (`/items`, `/femitems gui`, the jukebox controls) and instead of long chat texts (`/femitems`, `/femjukebox help`, song and item lists). An item's button shows its lore and how to get it, with Take and recipe buttons. Floodgate is optional; `bedrock-forms: false` in `config.yml` gives Bedrock players the Java menus.
+**Bedrock and crossplay support:** Bedrock players (via **Floodgate** or standalone **Geyser-Spigot**) get native Cumulus forms instead of the chest menus (`/items`, `/femitems gui`, the jukebox controls) and instead of long chat texts (`/femitems`, `/femjukebox help`, song and item lists). An item's button shows its lore and how to get it, with Take and recipe buttons. **ViaVersion** is also supported optionally for client protocol detection (pre-1.16 RGB/hex color fallback, `item_model`, and Dialog protocol checks). All three bridges (`floodgate`, `Geyser-Spigot`, `ViaVersion`) are optional; `bedrock-forms: false` in `config.yml` gives Bedrock players the Java menus.
 
 ## Commands
 

@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.65.1 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.66.0 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -742,4 +742,9 @@ This file is the project's running notes for developers. Update it in the same c
 
 - Every jukebox menu and playlist button shows only its name: no gray lore lines, and `HIDE_ADDITIONAL_TOOLTIP` hides the base item's own lines (a disc icon's "C418 - 13"). The shuffle button glows while shuffle is on (its "Currently on/off" lore is gone); group buttons no longer show a song count or "x of y unlocked"; page buttons no longer show "page x/y". Song items keep their credits, locked covers keep "Locked: ...". Removed the unused texts `jukebox.menu.view-discs`, `shuffle-on`, `shuffle-off`, `storage-about`, `group-songs`, `group-unlocked` from messages.yml (old copies in a server's file are ignored).
 - Tested: `verify -P live-test` on Paper + Folia (J13 checks the Covers button has no lore).
+
+## 2.66.0: merge of the crossplay work and the jukebox work (2026-12-23)
+
+- PR #3 (standalone Geyser-Spigot fallback and native ViaVersion crossplay support, `crossplay/CrossplaySupport.kt`, `ViaVersionBridge.kt`, `GeyserForms`/`FloodgateForms`) was labelled 2.65.0 while the jukebox line had also reached 2.65.0/2.65.1, so the merge is released as 2.66.0. It merged without conflicts.
+- Tested: `verify -P live-test` on Paper + Folia on the merged code.
 
