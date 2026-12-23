@@ -104,6 +104,9 @@ object JukeboxItems {
     fun createDisc(song: Song): ItemStack = ItemStack(discMaterial(song)).apply {
         editMeta { meta ->
             meta.displayName(plain("♫ ${song.title}"))
+            // Credits instead of the vanilla disc's own "C418 - 13" line.
+            meta.lore(SongCredits.lore(song))
+            meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP)
             meta.persistentDataContainer.set(JukeboxKeys.SONG_ID, PersistentDataType.STRING, song.id)
         }
     }

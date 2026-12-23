@@ -31,8 +31,10 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
             .then(Commands.literal("gui").executes { ctx -> ctx.asPersonalPlayer { feature.menu.open(it, null) } })
             .then(Commands.literal("songs").executes { ctx ->
                 val catalog = music.catalog
-                val ids = if (ctx.isAdmin()) catalog.ids else catalog.noteSongs.map(Song::id)
-                BedrockTexts.sendLong(plugin, ctx.source.sender, "FemJukebox", JukeboxMessages.songs(ids)) { JukeboxMessages.songs(ids, "\n") }
+                val songs = if (ctx.isAdmin()) catalog.all else catalog.noteSongs
+                BedrockTexts.sendLong(plugin, ctx.source.sender, "FemJukebox", JukeboxMessages.songsByGroup(songs)) {
+                    JukeboxMessages.songsByGroup(songs, bedrock = true)
+                }
                 Command.SINGLE_SUCCESS
             })
             .then(

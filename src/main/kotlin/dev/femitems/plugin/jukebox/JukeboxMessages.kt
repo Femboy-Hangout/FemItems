@@ -43,6 +43,24 @@ object JukeboxMessages {
         else value("list", (if (separator == ", ") "" else separator) + ids.joinToString(separator)),
     )
 
+    /**
+     * `/femjukebox songs`: one line per song group (`songs-group`) under the `songs` line. While every song is a
+     * loose file (no group folders yet) it stays the single line it always was. [bedrock]: one song per line.
+     */
+    fun songsByGroup(songs: List<Song>, bedrock: Boolean = false): Component {
+        val groups = SongGroups.grouped(songs)
+        if (groups.size <= 1 && groups.all { it.first == SongGroups.OTHER }) {
+            return songs(songs.map(Song::id), if (bedrock) "\n" else ", ")
+        }
+        val list = Component.text()
+        for ((group, members) in groups) {
+            val names = members.joinToString(if (bedrock) "\n" else ", ", prefix = if (bedrock) "\n" else "") { it.id }
+            list.append(Component.newline()).append(MessageTexts.render("jukebox.songs-group",
+                value("group", SongCredits.groupName(group)), value("count", members.size), value("list", names)))
+        }
+        return render("songs", value("count", songs.size), Placeholder.component("list", list.build()))
+    }
+
     fun gaveJukebox(amount: Int, target: String, kind: String = JukeboxTier.ADMIN.title): Component =
         render("gave-jukebox", value("amount", amount), value("target", target), value("kind", kind))
 

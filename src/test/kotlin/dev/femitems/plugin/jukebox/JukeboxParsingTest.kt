@@ -148,6 +148,8 @@ class JukeboxParsingTest {
         val song = NbsReader.read(file) { sample -> if (sample == "violin.ogg") "my_pack:violin" else null }
         assertEquals("My Song", song.id)
         assertEquals("Test Title", song.title)
+        // Credits from the header: author, original author (empty here), description.
+        assertEquals(Triple("author", "", "desc"), Triple(song.author, song.originalAuthor, song.description))
         assertEquals(10f, song.tempo)
         assertEquals(20, song.lengthTicks)
         assertEquals(3, song.notes.size)
@@ -184,6 +186,9 @@ class JukeboxParsingTest {
         val song = GnbsReader.read(output, resolver)
         assertEquals("tune", song.id)
         assertEquals("Test Title", song.title)
+        // The credits are kept in the .gnbs (an empty original author is left out).
+        assertEquals(Triple("author", "", "desc"), Triple(song.author, song.originalAuthor, song.description))
+        assertFalse(Files.readString(output).contains("OriginalAuthor"))
         // 10 ticks per second: ticks 0, 4, 8 -> 0, 400, 800 ms.
         assertEquals(listOf(0, 400, 800), song.notes.map(Note::tick))
         assertEquals("minecraft:block.note_block.harp", song.notes[0].soundEvent)
@@ -244,9 +249,9 @@ class JukeboxParsingTest {
     @Test
     fun `settings parse bundled defaults and clamp bad values`() {
         val bundled = YamlConfiguration.loadConfiguration(resource("jukebox/config.yml").reader())
-        val newSongs = setOf("Pixel Sunrise", "Rainy Window", "Neon Highway", "Tavern Jig", "Smoky Room", "Cactus Road",
-            "Island Breeze", "Clockwork Waltz")
-        assertEquals(JukeboxSettings(playerSongs = newSongs), JukeboxSettings.from(bundled))
+        // The Custom Jukebox plays the Originals group, no single songs, and there are no credit overrides.
+        assertEquals(JukeboxSettings(), JukeboxSettings.from(bundled))
+        assertEquals(setOf(SongGroups.ORIGINALS), JukeboxSettings.from(bundled).playerGroups)
         // Disc storage is off until the server switches it on.
         assertFalse(JukeboxSettings.from(bundled).discStorage)
         assertTrue(JukeboxSettings.from(YamlConfiguration().apply { set("disc-storage.enabled", true) }).discStorage)
@@ -276,19 +281,92 @@ class JukeboxParsingTest {
     }
 
     @Test
-    fun `the Custom Jukebox plays only its own songs, matched without case`() {
+    fun `the Custom Jukebox plays its groups and its own songs, matched without case`() {
+        fun song(id: String, group: String = SongGroups.OTHER) = Song(id, id, 20f, 20, emptyList(), group = group)
         val settings = JukeboxSettings.from(YamlConfiguration().apply {
             set("player-jukebox.item", " Custom:My_Jukebox ")
+            set("player-jukebox.groups", listOf(" Covers ", ""))
             set("player-jukebox.songs", listOf("Pixel Sunrise", " ", "Tavern Jig"))
         })
         assertEquals("custom:my_jukebox", settings.playerJukeboxItem)
+        assertEquals(setOf("covers"), settings.playerGroups)
         assertEquals(setOf("Pixel Sunrise", "Tavern Jig"), settings.playerSongs)
-        assertTrue(settings.playerMayPlay("pixel sunrise"))
-        assertFalse(settings.playerMayPlay("Rickroll"))
-        // Without the section: the default item, and no songs at all (nothing is playable rather than everything).
+        assertTrue(settings.playerMayPlay(song("pixel sunrise")))
+        assertTrue(settings.playerMayPlay(song("Some Cover", SongGroups.COVERS)))
+        assertFalse(settings.playerMayPlay(song("Rickroll")))
+        assertFalse(settings.playerMayPlay(song("An Original", SongGroups.ORIGINALS)))
+        // Resource-pack discs are admin only, whatever the lists say.
+        assertFalse(settings.playerMayPlay(Song("Pixel Sunrise", "x", 20f, 20, emptyList(), soundEvent = "a:b")))
+        // Without the section: the default item and the Originals group (what the bundled file says).
         val empty = JukeboxSettings.from(YamlConfiguration())
         assertEquals(JukeboxSettings.DEFAULT_PLAYER_ITEM, empty.playerJukeboxItem)
-        assertFalse(empty.playerMayPlay("Pixel Sunrise"))
+        assertTrue(empty.playerMayPlay(song("An Original", SongGroups.ORIGINALS)))
+        assertFalse(empty.playerMayPlay(song("Pixel Sunrise")))
+        // An empty group list really means none.
+        val none = JukeboxSettings.from(YamlConfiguration().apply { set("player-jukebox.groups", emptyList<String>()) })
+        assertFalse(none.playerMayPlay(song("An Original", SongGroups.ORIGINALS)))
+    }
+
+    @Test
+    fun `song groups come from the first folder and sort originals, covers, others, loose, custom discs`() {
+        assertEquals(SongGroups.OTHER, SongGroups.ofPath("Loose.gnbs"))
+        assertEquals(SongGroups.COVERS, SongGroups.ofPath("Covers/Song.gnbs"))
+        assertEquals("anime", SongGroups.ofPath("anime/op/Song.gnbs"))
+        assertEquals(SongGroups.ORIGINALS, SongGroups.ofPath("originals\\Song.gnbs"))
+        fun song(id: String, group: String) = Song(id, id, 20f, 20, emptyList(), group = group)
+        val grouped = SongGroups.grouped(listOf(song("a", "other"), song("b", "zeta"), song("c", "covers"),
+            song("d", "originals"), song("e", "alpha"), song("f", "covers"), song("g", SongGroups.CUSTOM_DISCS)))
+        assertEquals(listOf("originals", "covers", "alpha", "zeta", "other", SongGroups.CUSTOM_DISCS), grouped.map { it.first })
+        assertEquals(listOf("c", "f"), grouped[1].second.map(Song::id))
+        // A cover names its original author, or sits in the covers folder.
+        assertTrue(Song("x", "x", 20f, 20, emptyList(), originalAuthor = "Band").isCover)
+        assertTrue(song("x", SongGroups.COVERS).isCover)
+        assertFalse(song("x", SongGroups.ORIGINALS).isCover)
+    }
+
+    @Test
+    fun `credit overrides from config replace only the fields they set`() {
+        val settings = JukeboxSettings.from(YamlConfiguration().apply {
+            set("credits.My Song.author", " Arranger ")
+            set("credits.My Song.original-author", "The Band")
+            set("credits.Other.description", "")
+        })
+        assertEquals(CreditOverride(author = "Arranger", originalAuthor = "The Band"), settings.credits["My Song"])
+        val song = Song("My Song", "My Song", 20f, 20, emptyList(), author = "file author", description = "Lo-fi")
+        assertEquals(Triple("Arranger", "The Band", "Lo-fi"), song.withCredits(settings.credits["My Song"]).let { Triple(it.author, it.originalAuthor, it.description) })
+        // An empty string clears a field.
+        assertEquals("", song.withCredits(settings.credits["Other"]).description)
+    }
+
+    @Test
+    fun `catalog sorts songs into group folders and keeps a converted song where its gnbs was moved`(@TempDir dir: Path) {
+        val convert = Files.createDirectories(dir.resolve("convert"))
+        val gnbs = Files.createDirectories(dir.resolve("gnbs"))
+        // A new import in convert/covers/ lands in gnbs/covers/.
+        Files.createDirectories(convert.resolve("covers"))
+        Files.write(convert.resolve("covers").resolve("New Cover.nbs"), nbsV5(originalAuthor = "The Band"))
+        // An import whose .gnbs was already moved into originals/ is updated there, not written loose again.
+        Files.write(convert.resolve("Moved.nbs"), nbsV5())
+        Files.createDirectories(gnbs.resolve("originals"))
+        Files.writeString(gnbs.resolve("originals").resolve("Moved.gnbs"), "Main:\n  - '0!0:100'\n")
+        Files.writeString(gnbs.resolve("Loose.gnbs"), "Main:\n  - '0!0:100'\n")
+        // The same name in two folders loads once (the first by path).
+        Files.createDirectories(gnbs.resolve("zzz"))
+        Files.writeString(gnbs.resolve("zzz").resolve("loose.gnbs"), "Main:\n  - '0!0:100'\n")
+
+        val catalog = SongCatalogLoader(dir, Logger.getAnonymousLogger()) { it.uppercase() }
+            .load(mapOf("loose" to CreditOverride(author = "Someone")))
+
+        assertTrue(Files.isRegularFile(gnbs.resolve("covers").resolve("New Cover.gnbs")))
+        assertFalse(Files.exists(gnbs.resolve("Moved.gnbs")), "a moved song must not be converted loose again")
+        assertTrue(Files.readString(gnbs.resolve("originals").resolve("Moved.gnbs")).contains("Title: Test Title"))
+        assertEquals(listOf("Loose", "Moved", "New Cover"), catalog.noteSongs.map(Song::id))
+        val byId = catalog.noteSongs.associateBy(Song::id)
+        assertEquals(SongGroups.COVERS, byId.getValue("New Cover").group)
+        assertEquals("The Band", byId.getValue("New Cover").originalAuthor)
+        assertEquals(SongGroups.ORIGINALS, byId.getValue("Moved").group)
+        assertEquals(SongGroups.OTHER, byId.getValue("Loose").group)
+        assertEquals("Someone", byId.getValue("Loose").author, "credit overrides match the id without case")
     }
 
     @Test
@@ -351,6 +429,7 @@ class JukeboxParsingTest {
         )
         assertEquals(listOf("Hand Made", "imported"), catalog.noteSongs.map(Song::id))
         assertEquals(4, catalog.customDiscSongs.size)
+        assertTrue(catalog.customDiscSongs.all { it.group == SongGroups.CUSTOM_DISCS })
         assertNotNull(catalog.song("HAND MADE"), "lookups are case-insensitive")
 
         val pigstep = assertNotNull(catalog.resourcePackTrackForMaterial("MUSIC_DISC_PIGSTEP"))
@@ -375,8 +454,33 @@ class JukeboxParsingTest {
         assertEquals("[FemJukebox] Finished: <b>x</b>", plain.serialize(JukeboxMessages.finished("<b>x</b>")))
         assertEquals("[FemJukebox] Playback volume: 120%", plain.serialize(JukeboxMessages.volume(1.2f)))
         assertEquals("[FemJukebox] Songs (2): a, b", plain.serialize(JukeboxMessages.songs(listOf("a", "b"))))
+        fun song(id: String, group: String) = Song(id, id, 20f, 20, emptyList(), group = group)
+        // Loose files only: the one line it always was. With groups: a line per group.
+        assertEquals("[FemJukebox] Songs (2): a, b",
+            plain.serialize(JukeboxMessages.songsByGroup(listOf(song("a", "other"), song("b", "other")))))
+        assertEquals("[FemJukebox] Songs (3): \n  Originals (1): a\n  Covers (2): b, c",
+            plain.serialize(JukeboxMessages.songsByGroup(listOf(song("a", "originals"), song("b", "covers"), song("c", "covers")))))
         assertFalse(plain.serialize(JukeboxMessages.help(admin = false)).contains("/femjukebox give"))
         assertTrue(plain.serialize(JukeboxMessages.help(admin = true)).contains("/femjukebox give"))
+    }
+
+    @Test
+    fun `credits show on tooltips and the now-playing bar`() {
+        val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+        val cover = Song("x", "Song", 20f, 20, emptyList(), group = SongGroups.COVERS, author = "Arranger", originalAuthor = "The Band",
+            description = "A very long description that goes on and on about the song")
+        assertEquals(listOf("Cover of The Band", "Arranged by Arranger"), SongCredits.lore(cover).map(plain::serialize))
+        assertEquals("Song · cover of The Band", plain.serialize(SongCredits.bar(cover, paused = false)))
+        val original = Song("y", "Pixel Sunrise", 20f, 20, emptyList(), group = SongGroups.ORIGINALS, author = "Fem SMP", description = "Chiptune")
+        assertEquals(listOf("By Fem SMP", "Chiptune"), SongCredits.lore(original).map(plain::serialize))
+        assertEquals("Pixel Sunrise · by Fem SMP (Paused)", plain.serialize(SongCredits.bar(original, paused = true)))
+        // A song in covers/ without an original author is still "arranged by".
+        assertEquals(listOf("Arranged by Someone"), SongCredits.lore(cover.copy(originalAuthor = "", author = "Someone", description = "")).map(plain::serialize))
+        val bare = Song("z", "Bare", 20f, 20, emptyList())
+        assertEquals(emptyList(), SongCredits.lore(bare))
+        assertEquals("Bare", plain.serialize(SongCredits.bar(bare, paused = false)))
+        assertEquals("Originals", SongCredits.groupName(SongGroups.ORIGINALS))
+        assertEquals("Anime", SongCredits.groupName("anime"))
     }
 
     // ------------------------------------------------------------------ helpers
@@ -391,7 +495,7 @@ class JukeboxParsingTest {
      * A minimal NBS v5 file: tempo 10 t/s, two layers (100% and 50% volume), one custom instrument
      * (`violin.ogg`, sample key 45), and notes at ticks 0 (harp), 4 (bass, layer 1), 8 (custom).
      */
-    private fun nbsV5(): ByteArray {
+    private fun nbsV5(originalAuthor: String = ""): ByteArray {
         val out = ByteArrayOutputStream()
         fun u8(v: Int) = out.write(v and 0xFF)
         fun u16(v: Int) { u8(v); u8(v shr 8) }
@@ -400,7 +504,7 @@ class JukeboxParsingTest {
 
         u16(0); u8(5); u8(16); u16(20) // new format, version 5, 16 vanilla instruments, length 20
         u16(2) // layers
-        str("Test Title"); str("author"); str(""); str("desc")
+        str("Test Title"); str("author"); str(originalAuthor); str("desc")
         u16(1000) // tempo 10.00 t/s
         u8(0); u8(10); u8(4) // auto-save, duration, time signature
         repeat(5) { u32(0) }

@@ -68,7 +68,12 @@ object GnbsReader {
         val notes = expander.notes.sortedBy(Note::tick)
         if (notes.isEmpty()) throw IOException("GNBS contains no playable notes")
         val duration = maxOf(expander.cursor, notes.last().tick + 1000L).coerceAtMost(Int.MAX_VALUE.toLong())
-        return Song(id, title, 1000f, maxOf(1, duration.toInt()), notes)
+        return Song(
+            id, title, 1000f, maxOf(1, duration.toInt()), notes,
+            author = song.getString("Author").orEmpty().trim(),
+            originalAuthor = song.getString("OriginalAuthor").orEmpty().trim(),
+            description = song.getString("Description").orEmpty().trim(),
+        )
     }
 
     private class Expander(

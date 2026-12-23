@@ -64,7 +64,8 @@ Formerly the FemJukebox plugin; its PDC keys keep the `femjukebox:` namespace so
 
 | File | What |
 | --- | --- |
-| `NbsReader.kt`, `GnbsReader.kt`, `NbsToGnbsConverter.kt`, `SongCatalog.kt`, `Songs.kt` | Pure song reading and the song list |
+| `NbsReader.kt`, `GnbsReader.kt`, `NbsToGnbsConverter.kt`, `SongCatalog.kt`, `Songs.kt` | Pure song reading and the song list. A song's `group` is the first folder it sits in under `gnbs/` (`SongGroups`); credits come from the `.nbs` header (kept in the `.gnbs`) with `credits:` overrides |
+| `SongCredits.kt` | Tooltip credit lines, the now-playing bar text and group names/icons, from messages.yml |
 | `MusicService.kt` | Playback state (changed only on the global region thread); sounds and boss bars through each player's entity scheduler. A jukebox playback reaches everyone within `radius` of the block; a personal one (no block) only its `owner`, played on the player entity so it follows them. Personal commands, `/femjukebox gui` and the `/settings` Music page check `JukeboxFeature.mayPlayPersonal` (`femjukebox.personal` or `femjukebox.admin`) |
 | `JukeboxMenu.kt`, `JukeboxItems.kt` | Admin and Custom Jukebox blocks (`JukeboxTier`, stored as the `femjukebox:custom_jukebox` byte: 1 admin, 2 custom) and the GUI (block data through the region scheduler). The craftable Custom Jukebox is a content-pack item found through `JukeboxCustomItems` |
 | `JukeboxPlaylists.kt` | Disc storage (`femjukebox:stored_discs` on the block, vanilla jukeboxes and the Admin Jukebox) and playlists: a view-only page, deposits/withdrawals checked on the block's region thread, songs played through `MusicService` with a `Playlist` (in `Songs.kt`) so discs never leave storage. Off unless `disc-storage.enabled` (`JukeboxSettings.discStorage`); stored discs drop on break either way |

@@ -8,15 +8,47 @@ The jukebox feature (formerly the standalone **FemJukebox** plugin) plays Note B
 
 | File / folder | Purpose |
 | :--- | :--- |
-| `config.yml` | Bossbar on/off and color, hearing `radius` (default 32 blocks), `default-volume`, `tick-interval`, `disc-storage` (disc storage and playlists, off by default) and `player-jukebox` (the craftable Custom Jukebox's item and songs). |
+| `config.yml` | Bossbar on/off and color, hearing `radius` (default 32 blocks), `default-volume`, `tick-interval`, `disc-storage` (disc storage and playlists, off by default), `player-jukebox` (the craftable Custom Jukebox's item, groups and songs) and `credits` (song credits set by hand). |
 | `convert/` | Drop `.nbs` files here. They are converted to `.gnbs` in `gnbs/` (the originals are kept). |
-| `gnbs/` | GMusic-format `.gnbs` songs (timed rows, repeats, reusable parts, note stoppers, custom instruments). |
+| `gnbs/` | GMusic-format `.gnbs` songs (timed rows, repeats, reusable parts, note stoppers, custom instruments). Its folders are the [song groups](#song-groups-and-credits). |
 | `gnbs-sounds.yml` | Maps custom-instrument sample paths (with or without `.ogg`) to resource-pack sound events. |
 | `resource-pack-discs.yml` | Resource-pack disc tracks (`pack-<id>`), none on a new server; [examples/jukebox/resource-pack-discs.yml](examples/jukebox/resource-pack-discs.yml) has the SMP's four (Pigstep, Ward, Stal and Relic replaced by its resource pack). Players need the resource pack to hear them. |
 
 ## Adding songs
 
 Drop `.nbs` files (from [Open Note Block Studio](https://opennbs.org)) into `convert/`; they are converted to `.gnbs` in `gnbs/` and show up in `/femjukebox songs`. Songs are limited to 1,000,000 notes and 5,000,000 expanded rows (repeats and nested parts), so a broken or malicious `.gnbs` file is skipped with a warning instead of exhausting server memory. New or changed files in `convert/` and `gnbs/` are picked up automatically; `/femjukebox reload` also reloads `config.yml` and the mapping files.
+
+## Song groups and credits
+
+Songs are sorted into groups by folder, and each group gets its own button in the jukebox menu:
+
+| Folder | Group | Meant for |
+| :--- | :--- | :--- |
+| `gnbs/originals/` | **Originals** | The server's own songs. The Custom Jukebox plays this group. |
+| `gnbs/covers/` | **Covers** | Note block remakes of real songs. |
+| any other folder, e.g. `gnbs/anime/` | named after the folder ("Anime") | Whatever you like. |
+| loose in `gnbs/` | **Other songs** | Songs not sorted yet. |
+| `resource-pack-discs.yml` | **Custom discs** | Resource-pack tracks, admins only (as before). |
+
+To sort a song, move its `.gnbs` file into a folder; the jukebox reloads by itself. The `.nbs` in `convert/` can stay where it is: a song that's converted again updates the `.gnbs` wherever you moved it. A new `.nbs` dropped in `convert/covers/` lands in `gnbs/covers/`. A song's id is still its file name, so moving it doesn't break discs, `/femjukebox play` or `player-jukebox.songs`. Two files with the same name in different folders load once (the first by path, with a warning).
+
+**Credits** come from the `.nbs` file: Note Block Studio's song properties *Author*, *Original author* and *Description*. They're kept in the `.gnbs` as `Author`, `OriginalAuthor` and `Description`. They show on the song pages, on discs (`/femjukebox disc`) and on the now-playing bar:
+
+- A song that names an original author, or sits in `covers/`, is a cover: "Cover of *original author*", "Arranged by *author*".
+- Any other song: "By *author*".
+- The description shows under it when it's 40 characters or shorter (like a genre).
+
+For a file with wrong or empty credits, set them in `credits:` of `jukebox/config.yml`, by song id (any case); a field you leave out keeps the file's, and `""` clears it:
+
+```yaml
+credits:
+  "Some Song":
+    author: "Who made this version"
+    original-author: "Who made the real song"
+    description: "Synthwave"
+```
+
+All the wording is under `jukebox.credits` in `messages.yml` (`cover-of`, `arranged-by`, `by`, `description`, and the bar's `bar-cover`, `bar-by`, `bar`, `bar-paused`), and the group names are `jukebox.menu.group-originals`, `group-covers`, `group-other` and `group-custom-discs`.
 
 ## Upgrading from the standalone FemJukebox plugin
 
@@ -28,7 +60,7 @@ Drop `.nbs` files (from [Open Note Block Studio](https://opennbs.org)) into `con
 | :--- | :--- | :--- |
 | `/femjukebox` | — | Shows the command list. |
 | `/femjukebox gui` | `femjukebox.personal` | Opens your personal music controls and the song list (titled "Jukebox"; not tied to a jukebox block). |
-| `/femjukebox songs` | — | Lists songs (admins also see resource-pack disc tracks). |
+| `/femjukebox songs` | — | Lists songs, one line per group once songs are in group folders (admins also see resource-pack disc tracks). |
 | `/femjukebox play <song>` | `femjukebox.personal` | Plays a song only you can hear (see [Personal music](#personal-music)). Disc-only tracks require `femjukebox.admin`. |
 | `/femjukebox pause` / `resume` / `stop` / `shuffle` | `femjukebox.personal` | Controls your personal music; shuffle picks a random song when one ends. |
 | `/femjukebox give [player] [amount] [admin\|custom]` | `femjukebox.admin` | Gives jukeboxes: an **Admin Jukebox** (the default; every song) or a **Custom Jukebox** (`custom`; the craftable one with its own songs). |
@@ -62,7 +94,7 @@ There are three kinds of jukebox:
 | :--- | :--- | :--- |
 | **Vanilla jukebox** | Crafted as usual | Works exactly like vanilla, plus [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. |
 | **Admin Jukebox** | `/femjukebox give [player] [amount]` | All music: every song, plain vanilla discs, mapped discs and resource-pack discs, plus the admin **Custom discs** page for admins and [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. Only players with `femjukebox.use.admin` or `femjukebox.admin` (both op by default) can use one; anyone else gets a message when right-clicking it. Jukeboxes and items from before 2.55.0 (called Custom Jukebox then) are Admin Jukeboxes. |
-| **Custom Jukebox** | Crafted, once you add its recipe (see below), or `/femjukebox give [player] [amount] custom` | Only the songs in `player-jukebox.songs` of `jukebox/config.yml`: its Songs page lists only those, it refuses discs of other songs (with a message), and shuffle only picks from them. |
+| **Custom Jukebox** | Crafted, once you add its recipe (see below), or `/femjukebox give [player] [amount] custom` | Only the groups in `player-jukebox.groups` (Originals by default) and the single songs in `player-jukebox.songs` of `jukebox/config.yml`: its menu lists only those, it refuses discs of other songs (with a message), and shuffle only picks from them. |
 
 The Custom Jukebox is a content-pack item, so it shows up in `/items` with its recipe once both are added. Add it to your `items.yml` (the id must match `player-jukebox.item`, `custom:custom_jukebox` by default) with `material: jukebox`, for example:
 
@@ -81,12 +113,15 @@ The recipe isn't added by default: the bundled `config.yml` has it as `recipes.c
 # jukebox/config.yml
 player-jukebox:
   item: custom:custom_jukebox
-  songs:
-    - Pixel Sunrise
+  groups:          # whole song groups (folders in gnbs/); without this line: originals
+    - originals
+  songs:           # single songs on top of those
     - Rainy Window
 ```
 
-Breaking a jukebox drops the same kind again. An Admin Jukebox only drops as one for players with `femjukebox.admin`; anyone else gets a plain jukebox, so admin jukeboxes don't spread. The Songs page has 45 songs a page, with **Previous page** / **Next page** buttons when there are more.
+Breaking a jukebox drops the same kind again. An Admin Jukebox only drops as one for players with `femjukebox.admin`; anyone else gets a plain jukebox, so admin jukeboxes don't spread.
+
+The menu's top row has a button for each song group the jukebox has songs in (with how many), then **Custom discs** for admins on an Admin Jukebox or in `/femjukebox gui`. Each group's page has 45 songs a page, with **Previous page** / **Next page** buttons when there are more.
 
 ## Disc storage and playlists
 

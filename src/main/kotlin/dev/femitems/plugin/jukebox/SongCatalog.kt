@@ -59,20 +59,30 @@ class SongCatalogLoader(
         }
     }
 
-    fun load(): SongCatalog {
+    /**
+     * [credits]: `credits:` of jukebox/config.yml by song id (any case). A song's group is the first folder it sits
+     * in under `gnbs/` (see [SongGroups]); the same file name in two folders loads once, the first by path.
+     */
+    fun load(credits: Map<String, CreditOverride> = emptyMap()): SongCatalog {
         ensureFolders()
         val resolver = SoundResolver(loadSoundMappings())
         convertNbsFolder(resolver)
-        val songs = LinkedHashMap<String, Song>()
+        val overrides = TreeMap<String, CreditOverride>(String.CASE_INSENSITIVE_ORDER).apply { putAll(credits) }
+        val songs = TreeMap<String, Song>(String.CASE_INSENSITIVE_ORDER)
         for (path in listFiles(gnbsFolder, ".gnbs")) {
+            val relative = gnbsFolder.relativize(path).toString().replace('\\', '/')
             try {
-                val song = GnbsReader.read(path, resolver::resolve)
-                songs[song.id] = song
+                val read = GnbsReader.read(path, resolver::resolve)
+                if (read.id in songs) {
+                    logger.warning("Skipping gnbs/$relative: a song called '${read.id}' is already loaded from another folder.")
+                    continue
+                }
+                songs[read.id] = read.copy(group = SongGroups.ofPath(relative)).withCredits(overrides[read.id])
             } catch (e: Exception) {
-                logger.warning("Skipping ${path.fileName}: ${e.message}")
+                logger.warning("Skipping gnbs/$relative: ${e.message}")
             }
         }
-        songs.putAll(loadResourcePackTracks())
+        for ((id, track) in loadResourcePackTracks()) songs[id] = track.withCredits(overrides[id])
         return SongCatalog(songs)
     }
 
@@ -85,10 +95,18 @@ class SongCatalogLoader(
             .toMap()
     }
 
+    /**
+     * `convert/<folders>/x.nbs` becomes `gnbs/<folders>/x.gnbs`, unless an `x.gnbs` already sits in another folder of
+     * `gnbs/`: then that one is updated, so sorting only the `.gnbs` files into group folders is enough.
+     */
     private fun convertNbsFolder(resolver: SoundResolver) {
+        val existing = HashMap<String, Path>()
+        for (path in listFiles(gnbsFolder, ".gnbs")) existing.putIfAbsent(path.fileName.toString().lowercase(Locale.ROOT), path)
         for (path in listFiles(convertFolder, ".nbs")) {
             val filename = path.fileName.toString()
-            val output = gnbsFolder.resolve(filename.replace(Regex("(?i)\\.nbs$"), ".gnbs"))
+            val gnbsName = filename.replace(Regex("(?i)\\.nbs$"), ".gnbs")
+            val output = existing[gnbsName.lowercase(Locale.ROOT)]
+                ?: gnbsFolder.resolve(convertFolder.relativize(path).resolveSibling(gnbsName).toString())
             try {
                 if (NbsToGnbsConverter.convert(path, output, resolver::resolve)) {
                     logger.info("Converted $filename to ${output.fileName}.")
@@ -122,17 +140,19 @@ class SongCatalogLoader(
                 notes = emptyList(),
                 soundEvent = soundEvent,
                 discMaterial = material,
+                group = SongGroups.CUSTOM_DISCS,
             )
         }
         return result
     }
 
+    /** Files ending in [extension] in [dir] and its folders, sorted by their path inside [dir] (any case). */
     private fun listFiles(dir: Path, extension: String): List<Path> {
         if (!Files.isDirectory(dir)) return emptyList()
         return try {
-            Files.list(dir).use { paths ->
-                paths.filter { it.fileName.toString().lowercase(Locale.ROOT).endsWith(extension) }
-                    .sorted(compareBy(String.CASE_INSENSITIVE_ORDER) { it.fileName.toString() })
+            Files.walk(dir).use { paths ->
+                paths.filter { Files.isRegularFile(it) && it.fileName.toString().lowercase(Locale.ROOT).endsWith(extension) }
+                    .sorted(compareBy(String.CASE_INSENSITIVE_ORDER) { dir.relativize(it).toString().replace('\\', '/') })
                     .toList()
             }
         } catch (e: IOException) {

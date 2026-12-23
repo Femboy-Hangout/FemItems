@@ -604,14 +604,17 @@ class LiveServerFakePlayerIT {
         op.sendCommand("tp FakeGuest -6.5 -60 0.5")
         Thread.sleep(1000)
 
-        // J1. Drop two GNBS songs into the songs folder and reload (player thread -> AsyncScheduler).
+        // J1. Drop two GNBS songs into group folders and reload (player thread -> AsyncScheduler). 2.63.0: the folder
+        //     is the song's group (originals/, covers/), and Author / OriginalAuthor / Description are its credits.
         val songsDir = server.jukeboxSongsDir()
         Files.writeString(
-            songsDir.resolve("livetest.gnbs"),
+            Files.createDirectories(songsDir.resolve("originals")).resolve("livetest.gnbs"),
             """
             Song:
               Id: livetest
               Title: Live Test Tune
+              Author: Live Tester
+              Description: Test beat
               Content:
                 Instruments:
                   '0': '0'
@@ -624,11 +627,13 @@ class LiveServerFakePlayerIT {
             StandardCharsets.UTF_8,
         )
         Files.writeString(
-            songsDir.resolve("livelong.gnbs"),
+            Files.createDirectories(songsDir.resolve("covers")).resolve("livelong.gnbs"),
             """
             Song:
               Id: livelong
               Title: Live Long Tune
+              Author: Live Arranger
+              OriginalAuthor: Live Band
               Content:
                 Instruments:
                   '0': '0'
@@ -641,14 +646,12 @@ class LiveServerFakePlayerIT {
         val jukeboxConfig = server.pluginDataDir().resolve("jukebox").resolve("config.yml")
         val jukeboxLines = Files.readAllLines(jukeboxConfig, StandardCharsets.UTF_8)
         assertTrue(jukeboxLines.any { it.trimStart().startsWith("bossbar-color:") }, "[$platform] bossbar-color in jukebox/config.yml")
-        // 2.52.0: the craftable Custom Jukebox plays only livetest here (the bundled list names the new songs).
-        val bundledSongs = setOf("Pixel Sunrise", "Rainy Window", "Neon Highway", "Tavern Jig", "Smoky Room", "Cactus Road",
-            "Island Breeze", "Clockwork Waltz").map { "- $it" }.toSet()
-        assertTrue(jukeboxLines.any { it.trim() == "songs:" }, "[$platform] player-jukebox.songs in jukebox/config.yml")
+        // 2.63.0: the craftable Custom Jukebox plays the Originals group (so livetest, not livelong) by default.
+        assertTrue(jukeboxLines.any { it.trim() == "groups:" } && jukeboxLines.any { it.trim() == "- originals" },
+            "[$platform] player-jukebox.groups: [originals] in jukebox/config.yml")
         Files.write(
             jukeboxConfig,
-            jukeboxLines.filterNot { it.trimStart().startsWith("bossbar-color:") || it.trim() in bundledSongs }
-                .map { if (it.trim() == "songs:") "  songs: [livetest]" else it },
+            jukeboxLines.filterNot { it.trimStart().startsWith("bossbar-color:") },
             StandardCharsets.UTF_8,
         )
         val logBeforeJukeboxReload = server.readLog().length
@@ -664,7 +667,9 @@ class LiveServerFakePlayerIT {
         // J2. Non-admins only see note songs and cannot use admin subcommands or disc-only tracks.
         val guestChatBeforeSongs = guest.chatCount()
         guest.sendCommand("femjukebox songs")
-        guest.awaitChatContaining("[FemJukebox] Songs (2): livelong, livetest", sinceIndex = guestChatBeforeSongs)
+        // Listed by group (2.63.0).
+        val songsList = guest.awaitChatContaining("[FemJukebox] Songs (2):", sinceIndex = guestChatBeforeSongs)
+        assertTrue("Originals (1): livetest" in songsList && "Covers (1): livelong" in songsList, "[$platform] songs by group: $songsList")
         val guestItemsBeforeGive = guest.receivedItemCount()
         guest.sendCommand("femjukebox give")
         // 2.62.0: personal music needs femjukebox.personal (a tier reward); FakeGuest has none, so every personal
@@ -733,8 +738,9 @@ class LiveServerFakePlayerIT {
         val opItemsBeforeDisc = op.receivedItemCount()
         op.sendCommand("femjukebox disc livetest")
         op.awaitChatContaining("[FemJukebox] Gave ♫ Live Test Tune to FakeOp.", sinceIndex = opChatBeforeGive)
-        op.awaitItemMatching("mapped Live Test Tune disc", sinceIndex = opItemsBeforeDisc) { item ->
-            item.dataComponentsPatch?.toString().orEmpty().contains("Live Test Tune")
+        op.awaitItemMatching("mapped Live Test Tune disc with its credits", sinceIndex = opItemsBeforeDisc) { item ->
+            val data = item.dataComponentsPatch?.toString().orEmpty()
+            data.contains("Live Test Tune") && data.contains("Live Tester") && data.contains("Test beat")
         }
 
         // J6. Insert the disc into a Custom Jukebox block (block's region thread), which starts playback there.
@@ -855,10 +861,16 @@ class LiveServerFakePlayerIT {
         op.awaitChatContaining("[FemJukebox] Playback volume: 110%", sinceIndex = opChatBeforeVolume)
         home = op.awaitScreenTitleContaining("Admin Jukebox • home", sinceIndex = screens)
 
-        // Browse songs -> pick "livelong" (slot 0; songs are sorted). It plays at the jukebox at 110%.
+        // The top row has a button per group (2.63.0): Originals (slot 2), Covers (4), then the admin Custom discs (6).
+        // Covers -> pick "livelong" (slot 0), which shows its credits. It plays at the jukebox at 110%.
         screens = op.openedScreenCount()
-        op.clickContainerSlot(home, 11)
-        val songsPage = op.awaitScreenTitleContaining("Admin Jukebox • Songs", sinceIndex = screens)
+        val slotsBeforeCovers = op.slotUpdateCount()
+        op.clickContainerSlot(home, 4)
+        val songsPage = op.awaitScreenTitleContaining("Admin Jukebox • Covers", sinceIndex = screens)
+        op.awaitSlotUpdate("livelong with its cover credits on the Covers page", sinceIndex = slotsBeforeCovers) { update ->
+            val data = update.item?.dataComponentsPatch?.toString().orEmpty()
+            update.slot == 0 && data.contains("Live Long Tune") && data.contains("Live Band") && data.contains("Live Arranger")
+        }
         val opChatBeforeGuiPlay = op.chatCount()
         val opSoundsBeforeGuiPlay = op.soundCount()
         op.clickContainerSlot(songsPage, 0)
@@ -883,7 +895,7 @@ class LiveServerFakePlayerIT {
 
         // Admin-only Custom discs page is reachable for an operator.
         screens = op.openedScreenCount()
-        op.clickContainerSlot(home, 15)
+        op.clickContainerSlot(home, 6)
         op.closeContainer(op.awaitScreenTitleContaining("Admin Jukebox • Custom discs", sinceIndex = screens))
 
         // J11. /femjukebox map turns a plain held item into a disc, which plays and is ejected via the GUI.
@@ -937,8 +949,8 @@ class LiveServerFakePlayerIT {
         op.assertNoChatContaining("Finished: Live Long Tune", sinceIndex = opChatBeforeBreak)
         server.sendConsoleCommand("effect clear FakeOp minecraft:haste")
 
-        // J13 (2.52.0). A Custom Jukebox (tier 2, the craftable kind) plays only player-jukebox.songs (livetest here):
-        // its Songs page lists only that, it refuses a disc of another song, and breaking it drops a Custom Jukebox.
+        // J13 (2.52.0). A Custom Jukebox (tier 2, the craftable kind) plays only its groups (Originals: livetest here):
+        // its home has only the Originals button, it refuses a disc of another song, and breaking it drops a Custom Jukebox.
         op.sendCommand("tp @s 0.5 -60 0.5")
         op.sendCommand("kill @e[type=minecraft:item]")
         server.sendConsoleCommand("clear FakeOp")
@@ -948,9 +960,8 @@ class LiveServerFakePlayerIT {
         op.useItemOnBlock(2, -60, -2)
         val customHome = op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = customScreens)
         customScreens = op.openedScreenCount()
-        op.clickContainerSlot(customHome, 11)
-        val customSongs = op.awaitScreenTitleContaining("Custom Jukebox • Songs", sinceIndex = customScreens)
-        // Slot 0 would be Live Long Tune (songs are sorted) if the list weren't filtered.
+        op.clickContainerSlot(customHome, 4) // one group button, centred
+        val customSongs = op.awaitScreenTitleContaining("Custom Jukebox • Originals", sinceIndex = customScreens)
         val opChatBeforeCustom = op.chatCount()
         op.clickContainerSlot(customSongs, 0)
         op.awaitChatContaining("[FemJukebox] Now playing: Live Test Tune", sinceIndex = opChatBeforeCustom)

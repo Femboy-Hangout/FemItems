@@ -15,11 +15,16 @@ data class JukeboxSettings(
     val playerJukeboxItem: String = DEFAULT_PLAYER_ITEM,
     /** Song ids (file names without `.nbs`/`.gnbs`) a Custom Jukebox can play (`player-jukebox.songs`). */
     val playerSongs: Set<String> = emptySet(),
+    /** Song groups (folder names) a Custom Jukebox plays in full (`player-jukebox.groups`), lower case. */
+    val playerGroups: Set<String> = setOf(SongGroups.ORIGINALS),
+    /** `credits:` overrides by song id. */
+    val credits: Map<String, CreditOverride> = emptyMap(),
     /** Disc storage and playlists on vanilla jukeboxes and the Admin Jukebox (`disc-storage.enabled`); off by default. */
     val discStorage: Boolean = false,
 ) {
-    /** Whether a Custom Jukebox may play [songId]; song ids are matched without case. */
-    fun playerMayPlay(songId: String): Boolean = playerSongs.any { it.equals(songId, ignoreCase = true) }
+    /** Whether a Custom Jukebox may play [song]: its group is in [playerGroups] or its id in [playerSongs] (any case). */
+    fun playerMayPlay(song: Song): Boolean =
+        !song.isResourcePackTrack && (song.group in playerGroups || playerSongs.any { it.equals(song.id, ignoreCase = true) })
 
     companion object {
         fun from(config: ConfigurationSection): JukeboxSettings {
@@ -35,6 +40,21 @@ data class JukeboxSettings(
                     .ifEmpty { DEFAULT_PLAYER_ITEM },
                 playerSongs = config.getStringList("player-jukebox.songs").map(String::trim).filter(String::isNotEmpty).toSet(),
                 discStorage = config.getBoolean("disc-storage.enabled", false),
+                playerGroups = if (config.isList("player-jukebox.groups")) {
+                    config.getStringList("player-jukebox.groups").map { it.trim().lowercase(Locale.ROOT) }.filter(String::isNotEmpty).toSet()
+                } else {
+                    setOf(SongGroups.ORIGINALS)
+                },
+                credits = config.getConfigurationSection("credits")?.let { section ->
+                    section.getKeys(false).mapNotNull { id ->
+                        val entry = section.getConfigurationSection(id) ?: return@mapNotNull null
+                        id to CreditOverride(
+                            author = entry.getString("author")?.trim(),
+                            originalAuthor = entry.getString("original-author")?.trim(),
+                            description = entry.getString("description")?.trim(),
+                        )
+                    }.toMap()
+                }.orEmpty(),
             )
         }
 

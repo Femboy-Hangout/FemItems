@@ -24,6 +24,10 @@ object NbsToGnbsConverter {
         val yaml = YamlConfiguration()
         yaml.set("Song.Id", song.id)
         yaml.set("Song.Title", song.title)
+        // Credits from the .nbs header (shown on discs, song pages and the now-playing bar).
+        if (song.author.isNotBlank()) yaml.set("Song.Author", song.author)
+        if (song.originalAuthor.isNotBlank()) yaml.set("Song.OriginalAuthor", song.originalAuthor)
+        if (song.description.isNotBlank()) yaml.set("Song.Description", song.description)
         yaml.set("Song.Category", "RECORDS")
 
         val customIds = LinkedHashMap<String, String>()

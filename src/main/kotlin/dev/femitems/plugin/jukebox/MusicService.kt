@@ -90,6 +90,18 @@ class MusicService(
         val resourceAudience: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
         val activeSounds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+        /** The now-playing bar text for [song] (paused or not), made once rather than every tick. Global thread. */
+        private var barFor: Pair<Song, Boolean>? = null
+        private var barText: Component = Component.empty()
+        fun barText(): Component {
+            val key = song to paused
+            if (barFor != key) {
+                barText = SongCredits.bar(song, paused)
+                barFor = key
+            }
+            return barText
+        }
+
         fun switchTo(next: Song) {
             song = next
             clock = SongClock(next)
@@ -105,7 +117,7 @@ class MusicService(
         val resource: Boolean,
     )
 
-    private class ControllerUpdate(val playback: Playback, val title: String?, val progress: Float)
+    private class ControllerUpdate(val playback: Playback, val title: Component?, val progress: Float)
 
     fun start() {
         val interval = settings().tickInterval
@@ -286,7 +298,7 @@ class MusicService(
                 clear(owner, state, eject = true)
                 continue
             }
-            val title = if (config.bossBar) state.song.title + if (state.paused) " (Paused)" else "" else null
+            val title = if (config.bossBar) state.barText() else null
             controllers[owner] = ControllerUpdate(state, title, state.clock.remaining)
             if (state.paused) continue
 
@@ -446,7 +458,7 @@ class MusicService(
             val bar = bossBars.computeIfAbsent(player.uniqueId) {
                 BossBar.bossBar(Component.empty(), 1f, config.bossBarColor, BossBar.Overlay.PROGRESS)
             }
-            bar.name(Component.text(update.title)).progress(update.progress).color(config.bossBarColor)
+            bar.name(update.title).progress(update.progress).color(config.bossBarColor)
             player.showBossBar(bar)
         }
     }

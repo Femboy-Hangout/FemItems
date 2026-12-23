@@ -5,7 +5,7 @@ jukebox:
   bossbar: true
   # PINK, BLUE, RED, GREEN, YELLOW, PURPLE or WHITE.
   bossbar-color: PURPLE
-  # Players within this many blocks of a jukebox (or of the player playing a song) hear it.
+  # Players within this many blocks of a jukebox hear it. Personal music (/femjukebox play) is only heard by its player.
   radius: 32
 playback:
   # Starting volume for new jukeboxes and personal playback (0.0 - 2.0).
@@ -18,17 +18,20 @@ playback:
 disc-storage:
   enabled: false
 # The Custom Jukebox players can craft. It works like the Admin Jukebox (/femjukebox give ... admin), but only
-# plays these songs: in its Songs page, from discs put in it, and on shuffle.
+# plays these songs: in its menu, from discs put in it, and on shuffle.
 player-jukebox:
   # The content-pack item (items.yml) that is a Custom Jukebox; its base material must be jukebox.
   item: custom:custom_jukebox
-  # Song ids, as /femjukebox songs lists them (the .nbs or .gnbs file name without the extension).
-  songs:
-    - Pixel Sunrise
-    - Rainy Window
-    - Neon Highway
-    - Tavern Jig
-    - Smoky Room
-    - Cactus Road
-    - Island Breeze
-    - Clockwork Waltz
+  # Song groups it plays in full: folders in gnbs/ (originals, covers, or any folder name you make).
+  groups:
+    - originals
+  # Single songs it plays as well, as /femjukebox songs lists them (the file name without .nbs or .gnbs).
+  songs: []
+# Song credits, shown on discs, song pages and the now-playing bar. They come from the .nbs file (Note Block
+# Studio's Song properties: author, original author, description); set them here for songs whose file has them
+# wrong or empty. By song id; leave a field out to keep the file's.
+#   "Song Name":
+#     author: "Who made this version"
+#     original-author: "Who made the real song (makes it a cover)"
+#     description: "A short line, like the genre"
+credits: {}

@@ -59,7 +59,8 @@ class JukeboxMenu(
     }
 
     sealed interface MenuAction {
-        data class Open(val page: Page, val index: Int = 0) : MenuAction
+        /** [group]: the song group a [Page.SONGS] page lists (null: every song). */
+        data class Open(val page: Page, val index: Int = 0, val group: String? = null) : MenuAction
         data class PlaySong(val songId: String, val adminOnly: Boolean) : MenuAction
         data object TogglePause : MenuAction
         data object ToggleShuffle : MenuAction
@@ -99,16 +100,16 @@ class JukeboxMenu(
     // ---------------------------------------------------------------- GUI
 
     /** Opens the GUI for [player]; call on the player's thread. */
-    fun open(player: Player, jukebox: BlockPos?, page: Page = Page.HOME, index: Int = 0) {
+    fun open(player: Player, jukebox: BlockPos?, page: Page = Page.HOME, index: Int = 0, group: String? = null) {
         if (jukebox == null) {
             // /femjukebox gui is personal music.
             if (!JukeboxFeature.mayPlayPersonal(player)) return player.sendMessage(JukeboxMessages.personalLocked())
-            show(player, null, page, null, index)
+            show(player, null, page, null, index, group)
             return
         }
         onRegion(jukebox) { block ->
             val snapshot = snapshot(block) ?: return@onRegion
-            player.scheduler.run(plugin, { show(player, jukebox, page, snapshot, index) }, null)
+            player.scheduler.run(plugin, { show(player, jukebox, page, snapshot, index, group) }, null)
         }
     }
 
@@ -117,16 +118,18 @@ class JukeboxMenu(
         val all = music.catalog.noteSongs
         if (tier != JukeboxTier.PLAYER) return all
         val current = settings()
-        return all.filter { current.playerMayPlay(it.id) }
+        return all.filter(current::playerMayPlay)
     }
 
-    private fun show(player: Player, jukebox: BlockPos?, page: Page, snapshot: JukeboxSnapshot?, index: Int = 0) {
+    private fun show(player: Player, jukebox: BlockPos?, page: Page, snapshot: JukeboxSnapshot?, index: Int = 0, group: String? = null) {
         val tier = snapshot?.tier
         val holder = Holder(jukebox, page, tier)
         val paged = page == Page.SONGS || page == Page.CUSTOM_DISCS
         // /femjukebox gui (no block) is personal playback with every song: just "Jukebox".
         val name = tier?.title ?: MessageTexts.words("jukebox.menu.jukebox")
-        val title = JukeboxItems.plain("$name • ${page.title}", NamedTextColor.LIGHT_PURPLE)
+        // A group's song page is titled with the group ("Jukebox • Originals").
+        val pageTitle = if (page == Page.SONGS && group != null) SongCredits.groupName(group) else page.title
+        val title = JukeboxItems.plain("$name • $pageTitle", NamedTextColor.LIGHT_PURPLE)
         val inventory = Bukkit.createInventory(holder, if (paged) 54 else 27, title)
         holder.backing = inventory
         fun put(slot: Int, item: ItemStack, action: MenuAction?) {
@@ -139,13 +142,22 @@ class JukeboxMenu(
                 val current = if (jukebox != null) music.currentAt(jukebox) else music.current(player.uniqueId)
                 put(10, button(Material.MUSIC_DISC_13, current?.let { MessageTexts.words("jukebox.menu.playing", "song" to it.title) } ?: MessageTexts.words("jukebox.menu.nothing-playing"),
                     MessageTexts.words("jukebox.menu.view-discs")), MenuAction.Open(Page.DISCS))
-                put(11, button(Material.BOOK, MessageTexts.words("jukebox.menu.browse")), MenuAction.Open(Page.SONGS))
                 put(12, button(Material.REDSTONE, MessageTexts.words("jukebox.menu.pause")), MenuAction.TogglePause)
                 put(13, button(Material.COMPASS, MessageTexts.words("jukebox.menu.shuffle"),
                     MessageTexts.words(if (music.isShuffling(player.uniqueId)) "jukebox.menu.shuffle-on" else "jukebox.menu.shuffle-off")), MenuAction.ToggleShuffle)
                 put(14, button(Material.BARRIER, MessageTexts.words("jukebox.menu.stop")), MenuAction.Stop)
-                // A Custom Jukebox only plays its own songs, so it has no admin page.
-                if (admin && tier != JukeboxTier.PLAYER) put(15, button(Material.MUSIC_DISC_PIGSTEP, MessageTexts.words("jukebox.menu.custom-discs")), MenuAction.Open(Page.CUSTOM_DISCS))
+                // The top row: one button per song group this jukebox has songs in, then the admin Custom discs page
+                // (a Custom Jukebox only plays its own songs, so it has none). Centred, every other slot.
+                val groupButtons = ArrayList<Pair<ItemStack, MenuAction>>()
+                for ((group, songs) in SongGroups.grouped(songsFor(tier))) {
+                    groupButtons += button(SongCredits.groupIcon(group), SongCredits.groupName(group),
+                        MessageTexts.words("jukebox.menu.group-songs", "count" to songs.size)) to MenuAction.Open(Page.SONGS, 0, group)
+                }
+                if (groupButtons.isEmpty()) groupButtons += button(Material.BOOK, MessageTexts.words("jukebox.menu.browse")) to MenuAction.Open(Page.SONGS)
+                if (admin && tier != JukeboxTier.PLAYER) {
+                    groupButtons += button(Material.MUSIC_DISC_PIGSTEP, MessageTexts.words("jukebox.menu.custom-discs")) to MenuAction.Open(Page.CUSTOM_DISCS)
+                }
+                for ((slot, entry) in groupSlots(groupButtons.size).zip(groupButtons)) put(slot, entry.first, entry.second)
                 val volume = snapshot?.volume ?: music.personalVolume(player.uniqueId)
                 val label = "${Math.round(volume * 100f)}%"
                 put(16, button(Material.MAGMA_CREAM, MessageTexts.words("jukebox.menu.volume-down", "volume" to label)), MenuAction.Volume(-0.1f))
@@ -158,21 +170,29 @@ class JukeboxMenu(
 
             Page.SONGS, Page.CUSTOM_DISCS -> {
                 val adminOnly = page == Page.CUSTOM_DISCS
-                val songs = if (adminOnly) music.catalog.customDiscSongs else songsFor(tier)
+                val songs = when {
+                    adminOnly -> music.catalog.customDiscSongs
+                    group != null -> songsFor(tier).filter { it.group == group }
+                    else -> songsFor(tier)
+                }
                 // 45 songs a page, with Previous / Back / Next on the bottom row.
                 val pages = ((songs.size + SONGS_PER_PAGE - 1) / SONGS_PER_PAGE).coerceAtLeast(1)
                 val current = index.coerceIn(0, pages - 1)
                 for ((slot, song) in songs.drop(current * SONGS_PER_PAGE).take(SONGS_PER_PAGE).withIndex()) {
                     put(slot, ItemStack(JukeboxItems.discMaterial(song)).apply {
-                        editMeta { it.displayName(JukeboxItems.plain(song.title)) }
+                        editMeta {
+                            it.displayName(JukeboxItems.plain(song.title))
+                            it.lore(SongCredits.lore(song))
+                            it.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP)
+                        }
                     }, MenuAction.PlaySong(song.id, adminOnly))
                 }
                 if (songs.isEmpty()) put(22, button(Material.PAPER, MessageTexts.words("jukebox.menu.no-songs")), null)
                 if (current > 0) put(45, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.previous-page"),
-                    MessageTexts.words("menus.page", "page" to current, "pages" to pages)), MenuAction.Open(page, current - 1))
+                    MessageTexts.words("menus.page", "page" to current, "pages" to pages)), MenuAction.Open(page, current - 1, group))
                 put(49, button(Material.ARROW, MessageTexts.words("menus.back")), MenuAction.Open(Page.HOME))
                 if (current < pages - 1) put(53, button(Material.SPECTRAL_ARROW, MessageTexts.words("menus.next-page"),
-                    MessageTexts.words("menus.page", "page" to current + 2, "pages" to pages)), MenuAction.Open(page, current + 1))
+                    MessageTexts.words("menus.page", "page" to current + 2, "pages" to pages)), MenuAction.Open(page, current + 1, group))
             }
 
             Page.DISCS -> {
@@ -237,7 +257,7 @@ class JukeboxMenu(
     /** What a menu button does, from a chest click or a Bedrock form; on [player]'s thread. */
     private fun perform(player: Player, jukebox: BlockPos?, action: MenuAction) {
         when (action) {
-            is MenuAction.Open -> open(player, jukebox, action.page, action.index)
+            is MenuAction.Open -> open(player, jukebox, action.page, action.index, action.group)
             MenuAction.OpenPlaylist -> if (jukebox != null) openPlaylist(player, jukebox)
             MenuAction.TogglePause -> {
                 music.togglePause(player, jukebox)
@@ -266,7 +286,7 @@ class JukeboxMenu(
                     onRegion(jukebox) { block ->
                         val state = block.state as? Jukebox ?: return@onRegion
                         val tier = JukeboxItems.tierOf(state) ?: return@onRegion
-                        if (tier == JukeboxTier.PLAYER && !settings().playerMayPlay(song.id)) {
+                        if (tier == JukeboxTier.PLAYER && !settings().playerMayPlay(song)) {
                             player.sendMessage(JukeboxMessages.notOnThisJukebox())
                             return@onRegion
                         }
@@ -321,7 +341,11 @@ class JukeboxMenu(
         player.hasPermission(JukeboxFeature.USE_ADMIN_JUKEBOX_PERMISSION) || player.hasPermission(JukeboxFeature.ADMIN_PERMISSION)
 
     private fun allowedFor(tier: JukeboxTier): Set<String>? =
-        if (tier == JukeboxTier.PLAYER) settings().playerSongs else null
+        if (tier == JukeboxTier.PLAYER) songsFor(tier).mapTo(HashSet(), Song::id) else null
+
+    /** Top-row slots for [count] group buttons: centred with a gap between them, or side by side when more than 5. */
+    private fun groupSlots(count: Int): List<Int> =
+        if (count <= 5) (0 until count).map { (9 - (2 * count - 1)) / 2 + 2 * it } else (0 until minOf(count, 9)).toList()
 
     // ---------------------------------------------------------------- block events (block's region thread)
 
@@ -364,7 +388,7 @@ class JukeboxMenu(
             return
         }
         // A Custom Jukebox only takes discs of its own songs; anything else stays in the hand.
-        if (snapshot.tier == JukeboxTier.PLAYER && !settings().playerMayPlay(track.id)) {
+        if (snapshot.tier == JukeboxTier.PLAYER && !settings().playerMayPlay(track)) {
             player.sendMessage(JukeboxMessages.notOnThisJukebox())
             show(player, pos, Page.HOME, snapshot)
             return

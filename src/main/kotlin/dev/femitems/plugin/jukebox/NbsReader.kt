@@ -38,9 +38,9 @@ object NbsReader {
         }
         val layerCount = input.u16()
         val title = input.nbsString()
-        input.nbsString() // author
-        input.nbsString() // original author
-        input.nbsString() // description
+        val author = input.nbsString()
+        val originalAuthor = input.nbsString()
+        val description = input.nbsString()
         val tempoRaw = input.u16()
         input.skipNBytes(3) // auto-save, auto-save duration, time signature
         input.skipNBytes(4 * 5) // minutes spent, clicks, blocks added/removed
@@ -116,6 +116,9 @@ object NbsReader {
             tempo = tempoRaw / 100f,
             lengthTicks = if (declaredLength >= 0) maxOf(declaredLength, maxTick + 1) else maxTick + 1,
             notes = resolved.toList(),
+            author = author.trim(),
+            originalAuthor = originalAuthor.trim(),
+            description = description.trim(),
         )
     }
 

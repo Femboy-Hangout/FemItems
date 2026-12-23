@@ -73,7 +73,7 @@ class JukeboxFeature(
         // Report only: JukeboxSettings falls back to the same defaults in code.
         dev.femitems.plugin.MissingKeys.check(plugin, "jukebox/config.yml", yaml, false)
         settings = JukeboxSettings.from(yaml)
-        val catalog = loader.load()
+        val catalog = loader.load(settings.credits)
         music.catalog = catalog
         catalog.size
     }
@@ -108,10 +108,7 @@ class JukeboxFeature(
     private fun startWatcher() {
         val service = try {
             FileSystems.getDefault().newWatchService().also { service ->
-                for (dir in listOf(loader.gnbsFolder, loader.convertFolder)) {
-                    dir.register(service, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY,
-                        StandardWatchEventKinds.ENTRY_DELETE)
-                }
+                for (dir in listOf(loader.gnbsFolder, loader.convertFolder)) watchTree(service, dir)
             }
         } catch (e: IOException) {
             plugin.logger.warning("Song folder watching is unavailable: ${e.message}")
@@ -119,6 +116,20 @@ class JukeboxFeature(
         }
         watcher = service
         plugin.server.asyncScheduler.runNow(plugin) { watchLoop(service) }
+    }
+
+    /** Watches [root] and every folder in it (a WatchService only sees one folder level). */
+    private fun watchTree(service: WatchService, root: Path) {
+        try {
+            Files.walk(root).use { paths ->
+                paths.filter(Files::isDirectory).forEach { dir ->
+                    dir.register(service, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY,
+                        StandardWatchEventKinds.ENTRY_DELETE)
+                }
+            }
+        } catch (e: IOException) {
+            plugin.logger.warning("Could not watch ${root.fileName} for song changes: ${e.message}")
+        }
     }
 
     private fun watchLoop(service: WatchService) {
@@ -130,10 +141,21 @@ class JukeboxFeature(
             } catch (_: InterruptedException) {
                 return
             }
-            val relevant = key.pollEvents().any { event ->
-                event.kind() == StandardWatchEventKinds.OVERFLOW ||
-                    (event.context() as? Path)?.fileName?.toString()?.lowercase(Locale.ROOT)
-                        ?.let { it.endsWith(".nbs") || it.endsWith(".gnbs") } == true
+            val parent = key.watchable() as? Path
+            var relevant = false
+            for (event in key.pollEvents()) {
+                if (event.kind() == StandardWatchEventKinds.OVERFLOW) { relevant = true; continue }
+                val name = event.context() as? Path ?: continue
+                val full = parent?.resolve(name)
+                if (full != null && event.kind() == StandardWatchEventKinds.ENTRY_CREATE && Files.isDirectory(full)) {
+                    // A new group folder (maybe moved in with songs already inside).
+                    watchTree(service, full)
+                    relevant = true
+                } else if (name.toString().lowercase(Locale.ROOT).let { it.endsWith(".nbs") || it.endsWith(".gnbs") }) {
+                    relevant = true
+                } else if (event.kind() == StandardWatchEventKinds.ENTRY_DELETE && '.' !in name.toString()) {
+                    relevant = true // probably a folder that was removed or moved away
+                }
             }
             if (!key.reset()) return
             if (relevant && plugin.isEnabled) scheduleDebouncedReload()
