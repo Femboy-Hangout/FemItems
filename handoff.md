@@ -757,3 +757,5 @@ This file is the project's running notes for developers. Update it in the same c
 - Also: `jukebox.disc-only` said disc tracks play "in a Custom Jukebox", which refuses them; it now says "in a jukebox".
 - Tested: `CustomItemsTest` "a pack download that stalls halfway reports instead of hanging" (local server sends half the file and stalls; a 1 s deadline returns Unreachable quickly) and `verify -P live-test` on Paper + Folia.
 
+- Live (2026-12-23 20:35): femitems-2.66.1.jar (2.66.0 deleted), one `plm reload FemItems`: 149 items, 31 rules, 62 recipes, 36 songs, pack verified within a second. Live messages.yml `jukebox.disc-only` changed to the new text (it had the old default).
+- Not done: `femjukebox.personal` isn't in FemEconomy's `tiers.yml` on live yet (suggested: tier III). Players who already have tier III or higher would also need it given once by hand (`lp user <name> permission set femjukebox.personal true`), since tier commands only run on upgrade.
