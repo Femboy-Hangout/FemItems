@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.66.2 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.66.3 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -764,3 +764,4 @@ This file is the project's running notes for developers. Update it in the same c
 - Reworded the stiff default messages so they read like someone talking: "Paused." / "Resumed." / "Stopped." instead of "Playback paused.", "Shuffle is on.", "Volume: 50%", the disc-only, personal-locked ("comes with a higher /tier"), song-locked, Mystery Disc and song-reload texts, the reload-in-progress and mob debug texts, the `/settings` Music lore and two help lines. Keys and placeholders are unchanged.
 - Servers keep whatever their own `messages.yml` says; only missing keys use the new defaults.
 - Tests: MessagesTest, JukeboxParsingTest and the live fake-player assertions follow the new texts; `./mvnw -B clean verify -P live-test` on Paper and Folia.
+- 2.66.3: the live test's "Nothing in range." step now clears every mob within 20 blocks, not just pigs. On Folia a mob left from an earlier step took the aura hit and started its 60 s cooldown, which failed the 2.66.2 run. Test-only change.

@@ -2262,8 +2262,10 @@ class LiveServerFakePlayerIT {
             return op.awaitSpawnedEntity("PIG", sinceIndex = mark).id.also { Thread.sleep(500) }
         }
         op.sendCommand("tp @s 0.5 -60 0.5 0 0")
-        // With nothing around, an area ability says so and starts no cooldown.
-        op.sendCommand("kill @e[type=minecraft:pig,distance=..20]")
+        // With nothing around, an area ability says so and starts no cooldown. Clear every mob nearby, not just pigs:
+        // anything left from earlier steps (a zombie on Folia) would take the hit and start the 60 s cooldown.
+        op.sendCommand("kill @e[type=!minecraft:player,distance=..20]")
+        Thread.sleep(500)
         swordAbility("{ type: aura, effect: poison, level: 2, duration: 5, radius: 5, cooldown: 60 }")
         var chatMark = op.chatCount()
         // A right-click sent while the reload's item refresh lands can go unseen (flaky on Paper): try again.
