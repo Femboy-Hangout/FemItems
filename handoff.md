@@ -748,3 +748,4 @@ This file is the project's running notes for developers. Update it in the same c
 - PR #3 (standalone Geyser-Spigot fallback and native ViaVersion crossplay support, `crossplay/CrossplaySupport.kt`, `ViaVersionBridge.kt`, `GeyserForms`/`FloodgateForms`) was labelled 2.65.0 while the jukebox line had also reached 2.65.0/2.65.1, so the merge is released as 2.66.0. It merged without conflicts.
 - Tested: `verify -P live-test` on Paper + Folia on the merged code.
 
+- Live (2026-12-23 19:32): femitems-2.66.0.jar (2.65.0 deleted, none kept), one `plm reload FemItems`: 149 items, 31 mob rules, 62 recipes, 36 songs, pack verified at once (sha1 unchanged), no missing settings (the 22 jukebox texts were added before), Floodgate crossplay hooks active. The live Mystery Disc in `contents/custom/jukebox.yml` is now `music_disc_5` + `jukebox-playable: false` + `max-stack-size: 16`.
