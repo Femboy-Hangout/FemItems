@@ -17,6 +17,7 @@ import dev.femitems.plugin.jukebox.JukeboxCommands
 import dev.femitems.plugin.jukebox.JukeboxFeature
 import dev.femitems.plugin.bedrock.BedrockForms
 import dev.femitems.plugin.bedrock.BedrockTexts
+import dev.femitems.plugin.crossplay.CrossplaySupport
 import io.papermc.paper.ServerBuildInfo
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
@@ -152,6 +153,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
 
         val platform = if (isFolia()) "Folia" else "Paper"
         logger.info("Initializing FemItems ${pluginMeta.version} on $platform.")
+        CrossplaySupport.init(this)
+        logger.info(CrossplaySupport.startupStatus())
 
         loadAndApplyOnStartup()
         enableJukebox()
@@ -159,6 +162,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     }
 
     override fun onDisable() {
+        CrossplaySupport.shutdown()
         jukebox?.disable()
         jukebox = null
         customItems.shutdown()
@@ -226,12 +230,15 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 val platform = if (isFolia()) "Folia" else "Paper"
                 if (sender is Player && infoForm(sender, platform)) return@executes Command.SINGLE_SUCCESS
                 sender.sendMessage(
-                    Messages.info(
-                        version = pluginMeta.version,
-                        platform = platform,
-                        mobRules = mobRules.size,
-                        recipes = registeredRecipeKeys.size,
-                        debug = debugMobDeaths.get(),
+                    CrossplaySupport.adaptComponent(
+                        sender,
+                        Messages.info(
+                            version = pluginMeta.version,
+                            platform = platform,
+                            mobRules = mobRules.size,
+                            recipes = registeredRecipeKeys.size,
+                            debug = debugMobDeaths.get(),
+                        ),
                     ),
                 )
                 Command.SINGLE_SUCCESS

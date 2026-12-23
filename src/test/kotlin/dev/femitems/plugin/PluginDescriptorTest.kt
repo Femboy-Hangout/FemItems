@@ -40,5 +40,14 @@ class PluginDescriptorTest {
         val mainClassName = checkNotNull(descriptor.getString("main"))
         val mainClass = Class.forName(mainClassName)
         assertTrue(JavaPlugin::class.java.isAssignableFrom(mainClass))
+
+        for (optionalPlugin in listOf("Lands", "floodgate", "Geyser-Spigot", "ViaVersion")) {
+            val section = checkNotNull(descriptor.getConfigurationSection("dependencies.server.$optionalPlugin")) {
+                "Optional server dependency '$optionalPlugin' must be declared in paper-plugin.yml"
+            }
+            assertEquals("BEFORE", section.getString("load"), "$optionalPlugin must load BEFORE FemItems")
+            assertFalse(section.getBoolean("required", true), "$optionalPlugin must not be a hard dependency")
+            assertTrue(section.getBoolean("join-classpath"), "$optionalPlugin must join classpath when installed")
+        }
     }
 }

@@ -12,9 +12,19 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
-    # Optional: Floodgate tells which players are on Bedrock; they get forms instead of chest menus (bedrock-forms).
+    # Optional: Floodgate tells which players are on Bedrock (including behind proxies) and sends Cumulus forms.
     # join-classpath: a Paper plugin can't see Floodgate's classes without it.
     floodgate:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    # Optional: standalone Geyser-Spigot fallback for Bedrock player detection and Cumulus forms when Floodgate is absent.
+    Geyser-Spigot:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    # Optional: ViaVersion detects Java client protocol versions for pre-1.16 RGB fallback and Dialog/item_model checks.
+    ViaVersion:
       load: BEFORE
       required: false
       join-classpath: true
