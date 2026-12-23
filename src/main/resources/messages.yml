@@ -203,14 +203,18 @@ jukebox:
   songs-group: "  <color:#a1a1aa><group> (<count>):</color> <white><list></white>"
   # Song credits. <title>, <author>, <original> (the original author) and <description> work in all of these.
   credits:
-    # Disc tooltips and song pages. "Cover of" shows when the song names an original author; a cover's author is
-    # "Arranged by", anyone else's "By". The description only shows when it's 40 characters or shorter.
+    # Disc tooltips and song pages. "Cover of" shows when the song names an original author; a cover's author (who
+    # made the file) is "Arranged by", or arranger-unknown when the file doesn't say; anyone else's is "By". The
+    # description only shows when it's 40 characters or shorter.
     cover-of: "<gray>Cover of <white><original></white></gray>"
     arranged-by: "<gray>Arranged by <white><author></white></gray>"
+    arranger-unknown: "<gray>Arranger unknown</gray>"
     by: "<gray>By <white><author></white></gray>"
     description: "<dark_gray><description></dark_gray>"
-    # The now-playing bar: a cover, a song with an author, a song with neither; bar-paused is added while paused.
-    bar-cover: "<white><title></white> <gray>· cover of <original></gray>"
+    # The now-playing bar: a cover (with who arranged it, or not known), a song with an author, a song with neither;
+    # bar-paused is added while paused.
+    bar-cover: "<white><title></white> <gray>· arranged by <author></gray>"
+    bar-cover-unknown: "<white><title></white> <gray>· arranger unknown</gray>"
     bar-by: "<white><title></white> <gray>· by <author></gray>"
     bar: "<white><title></white>"
     bar-paused: "<gray> (Paused)</gray>"

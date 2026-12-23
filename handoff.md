@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.63.0 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.63.1 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -702,3 +702,10 @@ This file is the project's running notes for developers. Update it in the same c
 - Song ids changed, so a disc mapped to an old cover id (admin-only `/femjukebox disc`/`map`) no longer plays.
 - Later the same day: femitems-2.63.0.jar went on live (one `plm reload FemItems`: 36 songs, pack verified; the old FemItems jars were deleted, none kept), then the 8 originals were moved to `gnbs/originals/` and the 24 covers to `gnbs/covers/` (no loose files left, 36 songs, no warnings). The reload re-converted every `.nbs`, so the `.gnbs` files now carry their credits. `player-jukebox.groups: [originals]` was added to live's jukebox/config.yml (add-only, the jar's default; the old file is in the backup folder).
 - Players now need `femjukebox.personal` for `/femjukebox play` and `gui` (2.62.0); the economy tiers don't hand it out yet.
+
+## Covers credit their arranger (2.63.1, 2026-12-23)
+
+- Covers always say who made the file: the now-playing bar shows "<title> · arranged by <author>" (was "· cover of <original>", which repeated the artist now in every cover title), and a cover whose file has no author shows "Arranger unknown" in its tooltip and bar (`jukebox.credits.arranger-unknown`, `bar-cover-unknown`). Tooltips still start with "Cover of <original>".
+- Live: 7 of the 24 covers name their arranger (Kruga, Cranium, Petraller). The other 17 come from the public nickg2/NBSsongs collection on GitHub (same file names, typos included), which credits nobody and leaves the author fields empty, so they show "Arranger unknown"; fill one in with `credits:` in jukebox/config.yml if its maker turns up.
+- Tested: `JukeboxParsingTest` (cover with and without an arranger, tooltip and bar) and `verify -P live-test` on Paper + Folia.
+

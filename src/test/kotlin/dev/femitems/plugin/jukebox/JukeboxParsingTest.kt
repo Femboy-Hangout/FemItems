@@ -470,7 +470,11 @@ class JukeboxParsingTest {
         val cover = Song("x", "Song", 20f, 20, emptyList(), group = SongGroups.COVERS, author = "Arranger", originalAuthor = "The Band",
             description = "A very long description that goes on and on about the song")
         assertEquals(listOf("Cover of The Band", "Arranged by Arranger"), SongCredits.lore(cover).map(plain::serialize))
-        assertEquals("Song · cover of The Band", plain.serialize(SongCredits.bar(cover, paused = false)))
+        assertEquals("Song · arranged by Arranger", plain.serialize(SongCredits.bar(cover, paused = false)))
+        // A cover whose file doesn't say who made it.
+        val unknown = cover.copy(author = "", description = "")
+        assertEquals(listOf("Cover of The Band", "Arranger unknown"), SongCredits.lore(unknown).map(plain::serialize))
+        assertEquals("Song · arranger unknown", plain.serialize(SongCredits.bar(unknown, paused = false)))
         val original = Song("y", "Pixel Sunrise", 20f, 20, emptyList(), group = SongGroups.ORIGINALS, author = "Fem SMP", description = "Chiptune")
         assertEquals(listOf("By Fem SMP", "Chiptune"), SongCredits.lore(original).map(plain::serialize))
         assertEquals("Pixel Sunrise · by Fem SMP (Paused)", plain.serialize(SongCredits.bar(original, paused = true)))

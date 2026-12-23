@@ -25,17 +25,24 @@ object SongCredits {
     private fun line(key: String, song: Song): Component =
         MessageTexts.render("jukebox.credits.$key", *resolvers(song)).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE)
 
-    /** Tooltip lines: "Cover of …" (when it names the original), "Arranged by …" / "By …", and a short description. */
+    /**
+     * Tooltip lines: "Cover of …" (when it names the original), who made the file ("Arranged by …", or "Arranger
+     * unknown" for a cover whose file doesn't say; "By …" for other songs), and a short description.
+     */
     fun lore(song: Song): List<Component> = buildList {
         if (song.originalAuthor.isNotBlank()) add(line("cover-of", song))
-        if (song.author.isNotBlank()) add(line(if (song.isCover) "arranged-by" else "by", song))
+        when {
+            song.isCover -> add(line(if (song.author.isNotBlank()) "arranged-by" else "arranger-unknown", song))
+            song.author.isNotBlank() -> add(line("by", song))
+        }
         if (song.description.isNotBlank() && song.description.length <= MAX_DESCRIPTION) add(line("description", song))
     }
 
     /** The now-playing bar's text. */
     fun bar(song: Song, paused: Boolean): Component {
+        // A cover names who made the file (its title usually names the artist already).
         val key = when {
-            song.originalAuthor.isNotBlank() -> "bar-cover"
+            song.isCover -> if (song.author.isNotBlank()) "bar-cover" else "bar-cover-unknown"
             song.author.isNotBlank() -> "bar-by"
             else -> "bar"
         }

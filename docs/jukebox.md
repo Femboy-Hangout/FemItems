@@ -34,7 +34,7 @@ To sort a song, move its `.gnbs` file into a folder; the jukebox reloads by itse
 
 **Credits** come from the `.nbs` file: Note Block Studio's song properties *Author*, *Original author* and *Description*. They're kept in the `.gnbs` as `Author`, `OriginalAuthor` and `Description`. They show on the song pages, on discs (`/femjukebox disc`) and on the now-playing bar:
 
-- A song that names an original author, or sits in `covers/`, is a cover: "Cover of *original author*", "Arranged by *author*".
+- A song that names an original author, or sits in `covers/`, is a cover: "Cover of *original author*" and "Arranged by *author*" (who made the file), or "Arranger unknown" when the file doesn't say. The now-playing bar shows the title and who arranged it.
 - Any other song: "By *author*".
 - The description shows under it when it's 40 characters or shorter (like a genre).
 
@@ -48,7 +48,7 @@ credits:
     description: "Synthwave"
 ```
 
-All the wording is under `jukebox.credits` in `messages.yml` (`cover-of`, `arranged-by`, `by`, `description`, and the bar's `bar-cover`, `bar-by`, `bar`, `bar-paused`), and the group names are `jukebox.menu.group-originals`, `group-covers`, `group-other` and `group-custom-discs`.
+All the wording is under `jukebox.credits` in `messages.yml` (`cover-of`, `arranged-by`, `arranger-unknown`, `by`, `description`, and the bar's `bar-cover`, `bar-cover-unknown`, `bar-by`, `bar`, `bar-paused`), and the group names are `jukebox.menu.group-originals`, `group-covers`, `group-other` and `group-custom-discs`.
 
 ## Upgrading from the standalone FemJukebox plugin
 
