@@ -570,6 +570,8 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
         }
         // repair-with: the anvil no longer takes the material's own repair item (AnvilRepairService does the repair).
         if (definition.repairWith != null) item.unsetData(DataComponentTypes.REPAIRABLE)
+        // jukebox-playable: false keeps a music disc's look but no jukebox (vanilla or FemItems') can play it.
+        if (!definition.jukeboxPlayable) item.unsetData(DataComponentTypes.JUKEBOX_PLAYABLE)
         applyAttributes(item, definition)
         if (definition.hideAttributes) {
             item.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().addHiddenComponents(DataComponentTypes.ATTRIBUTE_MODIFIERS).build())

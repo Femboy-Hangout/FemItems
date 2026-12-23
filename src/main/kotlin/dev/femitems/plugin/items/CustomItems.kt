@@ -225,6 +225,11 @@ data class CustomItemDefinition(
     val announce: Boolean = false,
     /** Hide the vanilla "When on Body / In Main Hand" attribute lines, for items whose lore says it all. */
     val hideAttributes: Boolean = false,
+    /**
+     * `jukebox-playable: false`: a music-disc base item loses its jukebox data, so no jukebox plays it and its tooltip
+     * has no "C418 - 13" line; it just keeps the disc's look (a Mystery Disc).
+     */
+    val jukeboxPlayable: Boolean = true,
     /** Equipment asset id (`namespace:name`) giving the worn texture, for armour. */
     val equipment: String?,
     val armorSlot: ArmorSlot?,
@@ -761,6 +766,7 @@ class ContentPackLoader(
             displayOnly = flag(section, "display-only", where, file),
             announce = flag(section, "announce", where, file),
             hideAttributes = flag(section, "hide-attributes", where, file),
+            jukeboxPlayable = !section.contains("jukebox-playable") || flag(section, "jukebox-playable", where, file),
             repairWith = repairWith,
             trim = section.get("trim")?.let { readTrim(section.getConfigurationSection("trim"), armorSlot, "$where.trim", file) },
             dyeColor = section.get("color")?.let { raw ->
@@ -1230,7 +1236,7 @@ class ContentPackLoader(
             "name", "lore", "material", "texture", "model", "max-durability", "max-stack-size", "unbreakable",
             "enchants", "attributes", "equipment", "slot", "category", "ability", "on-hit", "soulbound", "personal", "skin", "permission", "unlocks-skin", "announce", "hide-attributes", "repair-with",
             "player-menu", "trim", "color", "glow", "prior-work", "replaces", "model-file", "consume-effects", "placeable", "aura",
-            "held-scale", "display-only", "menu-row",
+            "held-scale", "display-only", "menu-row", "jukebox-playable",
         ) + ItemStat.entries.map(ItemStat::configName)
         private val WHEN_HIT_OPTIONS = listOf("particle", "particles", "sound", "chance", "effect", "level", "duration", "fire", "damage", "lightning")
         private val FREEZING_NAMES = setOf("freezing", "freeze", "frost", "powder_snow")

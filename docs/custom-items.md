@@ -100,6 +100,7 @@ items:
 | `consume-effects` | What eating or drinking it gives | [Food effects](#food-effects-consume-effects) |
 | `placeable` | Places its model as a decoration | [Placeable decorations](#placeable-decorations-placeable-true) |
 | `hide-attributes` | Hides Minecraft's attribute lines | [Hiding the attribute lines](#hiding-the-attribute-lines) |
+| `jukebox-playable` | `false`: a music disc that no jukebox plays | [Hiding the attribute lines](#hiding-the-attribute-lines) |
 | `trim`, `color`, `glow` | Fixed armour trim, leather dye, enchantment shimmer | [Vanilla look](#vanilla-look-trims-dye-and-glow) |
 | `held-scale` | Draws it bigger in the hand | [Bigger in the hand](#bigger-in-the-hand-held-scale) |
 | `aura`, `on-hit`, `ability` | Particles while held, hit effects, right-click power | [Effects and abilities](#effects-and-abilities) |
@@ -164,6 +165,8 @@ Right-clicking the top of a block places the item's model there (a `model-file:`
 ### Hiding the attribute lines
 
 `hide-attributes: true` hides Minecraft's own "When on Body / When in Main Hand" lines (armour, max health in half-hearts, step height...) for an item whose lore already explains its stats in plain words, so the tooltip doesn't say the same thing twice in different units. The stats still apply.
+
+`jukebox-playable: false` on an item whose base is a music disc keeps the disc's look but takes away what makes it a record: no jukebox (vanilla, Custom or Admin, or disc storage) takes it, and its tooltip loses the song line ("C418 - 13"). The example Mystery Disc uses it with `material: music_disc_5`.
 
 ## Looks and models
 

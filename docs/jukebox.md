@@ -94,7 +94,7 @@ Covers have to be earned one by one; every other song is free. Each player has a
 2. **8 Disc Fragments around a note block** craft a Mystery Disc. It's bound to whoever crafts it (`personal: true`, its tooltip says so): it can't be dropped, stored or handed over.
 3. **Right-click it** to unlock a random cover you don't have yet. It's used up, and it tells you where to play the song: with `/femjukebox play` if you have personal music, or in a Custom Jukebox. One redemption per player every 24 hours (`mystery-disc.cooldown-hours`); another disc waits in your inventory until then. Once you have every cover it refuses and you keep the disc.
 
-The items, drop rule and recipe aren't on a new server; copy them from [examples/jukebox/mystery-discs/](examples/jukebox/mystery-discs/) (the items into a content pack, the rule into `drops/`, the recipe into `recipes/`). The example items use a glowing disc fragment and Heart of the Sea as their icons, so no resource-pack change is needed; add textures if you want your own. In `jukebox/config.yml`:
+The items, drop rule and recipe aren't on a new server; copy them from [examples/jukebox/mystery-discs/](examples/jukebox/mystery-discs/) (the items into a content pack, the rule into `drops/`, the recipe into `recipes/`). The example items look like a glowing Music Disc 5 and one of its fragments (no textures, so no resource-pack change); the disc has `jukebox-playable: false`, so no jukebox takes it. In `jukebox/config.yml`:
 
 ```yaml
 library:

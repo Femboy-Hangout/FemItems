@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.64.0 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.65.0 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -717,7 +717,7 @@ This file is the project's running notes for developers. Update it in the same c
 - Mystery Discs (`MysteryDiscs`): right-clicking the content-pack item `mystery-disc.item` (default `custom:mystery_disc`, meant to be `personal: true`) unlocks a random cover the player doesn't own, uses one disc, plays a toast, and says where to play it (`mystery-unlocked-personal` with personal music, `mystery-unlocked-jukebox` without). One per `mystery-disc.cooldown-hours` (24). Owning every cover: refused, disc kept.
 - Disc Fragments: drop rules now take `entity-tag` as a list with `prefix*` wildcards, plus `exclude-tags`. The example rule (`docs/examples/jukebox/mystery-discs/drops.yml`) covers every FemMobs mob: `femmobs.profile.*` (all profile mobs: events, invasions, bosses, minions, dungeons, /mob), `femmobs.structure`, `femmobs.instance`; excludes `femmobs.simulation` (balance tests), `femmobs.npc`, `femmobs.trader`, `femmobs.body`. 6% per kill, `player-kill-only`, `min-player-damage: 0.25` (so group fights still pay), `max-per-hour: 5` (counts only kills that dropped one). Recipe: 8 fragments around a note block. Fragments are tradeable.
 - Admin: `/femjukebox unlock|lock <player> <song>`, `/femjukebox library <player>` (online players).
-- Nothing changes on a server until the items, rule and recipe are copied in (`docs/examples/jukebox/mystery-discs/`; the example items have no textures, so they keep the icons of their base items, a glowing disc fragment and Heart of the Sea, and the resource pack doesn't change). Live doesn't have them yet; the Custom Jukebox recipe is still off there too, so the "play it in a Custom Jukebox" message needs that switched on first.
+- Nothing changes on a server until the items, rule and recipe are copied in (`docs/examples/jukebox/mystery-discs/`; the example items have no textures, so they keep the icons of their base items and the resource pack doesn't change). Live doesn't have them yet; the Custom Jukebox recipe is still off there too, so the "play it in a Custom Jukebox" message needs that switched on first.
 - Tested: unit tests (tag lists, wildcards and excludes on the example rule, library defaults, redeemable pool, cooldown, messages) and `verify -P live-test` on Paper + Folia: J3b disc track refused for FakeOp; J13 FakeOp sees Originals (3) and Covers (5) on a Custom Jukebox, FakeGuest sees "0 of 1 unlocked", the cover greyed out and not playable, and its disc refused; C9f fragment from a `femmobs.profile.*` zombie but not one with `femmobs.npc`, FakeGuest redeems a player-bound disc (jukebox message), the second hits the cooldown, it can't be dropped, `library`/`lock` work.
 
 
@@ -729,3 +729,12 @@ This file is the project's running notes for developers. Update it in the same c
 - The reload reported 22 messages.yml texts missing (the jukebox texts since 2.62.0); the jar's defaults are used until they're added.
 - The bundled jukebox/config.yml still ships `disc-storage.enabled: false` for new servers.
 - After that reload the startup pack check never logged a result (no verified / outdated / unreachable within minutes; the 2.63.0 reload earlier the same day verified within a second), so players may not have been sent the pack. One `/femitems pack` verified it right away. Open: `checkExternalPack` returns silently when `current !== loaded` (a newer content load replaced the one being checked); if something reloads content right after a `plm reload`, the check is dropped and nothing is sent. Worth logging that case, or re-checking for the newer load.
+
+## Mystery Disc looks like Music Disc 5 (2.65.0, 2026-12-23)
+
+- New content-pack item option `jukebox-playable: false`: the item loses its `jukebox_playable` data component, so a music-disc base keeps its look but no jukebox takes it (vanilla, Custom/Admin Jukebox and disc storage all go by that component; `JukeboxItems.discSong` reads it) and the tooltip has no song line. Applied in `CustomItemService` when the item is made.
+- The example Mystery Disc is now `material: music_disc_5` + `jukebox-playable: false` + `max-stack-size: 16` (records stack to 1), so it and the Disc Fragment (`disc_fragment_5`) look like the vanilla disc and its fragment. Why: the disc should look like a disc, the fragment like a piece of it.
+- Tested: `CustomItemsTest` (the option and its error) and `verify -P live-test` on Paper + Folia: C9f gives two stacked discs (`jukebox_playable` removed on the client), redeems, and a vanilla jukebox right-clicked with the disc stays empty.
+- Live messages.yml: the 22 jukebox texts missing since 2.62.0 were added from the jar's copy (add-only, next to the same keys as in the jar's file; old file `messages-before-2.64-texts.yml.bak`).
+- Tier suggestion for `femjukebox.personal`: tier III (ƒ7,500), next to "no /home warmup" (quality of life, mid-ladder). Not applied.
+

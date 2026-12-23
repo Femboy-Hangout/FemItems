@@ -2070,7 +2070,7 @@ class LiveServerFakePlayerIT {
         // the cooldown, the disc can't be dropped, and the admin library commands list and take the cover back.
         Files.writeString(gemsItemsFile, gemsBefore +
             "  disc_fragment:\n    name: \"&dDisc Fragment\"\n    material: PAPER\n    category: gems\n" +
-            "  mystery_disc:\n    name: \"&dMystery Disc\"\n    material: PAPER\n    personal: true\n    category: gems\n" +
+            "  mystery_disc:\n    name: \"&dMystery Disc\"\n    material: MUSIC_DISC_5\n    jukebox-playable: false\n    max-stack-size: 16\n    personal: true\n    category: gems\n" +
             "    lore: [\"&cPlayer bound: it can't be traded or stored.\"]\n")
         Files.writeString(tomeConfigFile, tomeConfigBefore.replaceFirst("mobs:\n",
             "mobs:\n  livetest_fragments:\n    entity: ANY\n    entity-tag: [\"femmobs.profile.*\", \"femmobs.structure\"]\n" +
@@ -2111,14 +2111,14 @@ class LiveServerFakePlayerIT {
             item.amount == 2 && data.contains("livetest:mystery_disc") && data.contains("Player bound")
         }
         Thread.sleep(500)
-        assertTrue(conditional(op, "execute if items entity FakeGuest hotbar.0 minecraft:paper"), "[$platform] the Mystery Discs aren't in FakeGuest's hotbar 0")
+        assertTrue(conditional(op, "execute if items entity FakeGuest hotbar.0 minecraft:music_disc_5"), "[$platform] the Mystery Discs aren't in FakeGuest's hotbar 0")
         guest.selectHotbarSlot(0)
         Thread.sleep(300)
         val guestChatBeforeRedeem = guest.chatCount()
         guest.useHeldItem()
         guest.awaitChatContaining("[FemJukebox] Unlocked Live Long Tune! It's in your library: play it in a Custom Jukebox.", sinceIndex = guestChatBeforeRedeem)
         Thread.sleep(500)
-        assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:paper"), "[$platform] redeeming used up both discs")
+        assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:music_disc_5"), "[$platform] redeeming used up both discs")
         val guestChatBeforeSecond = guest.chatCount()
         guest.useHeldItem()
         guest.awaitChatContaining("You can redeem another Mystery Disc in", sinceIndex = guestChatBeforeSecond)
@@ -2126,7 +2126,17 @@ class LiveServerFakePlayerIT {
         // Player bound: dropping it does nothing.
         guest.dropHeldStack()
         Thread.sleep(700)
-        assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:paper"), "[$platform] FakeGuest dropped a player-bound Mystery Disc")
+        assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:music_disc_5"), "[$platform] FakeGuest dropped a player-bound Mystery Disc")
+        // It looks like Music Disc 5 but isn't a record (jukebox-playable: false): a vanilla jukebox doesn't take it.
+        op.sendCommand("setblock 6 -60 6 minecraft:jukebox")
+        op.sendCommand("tp FakeGuest 6.5 -60 4.5 0 30")
+        Thread.sleep(1000)
+        guest.useItemOnBlock(6, -60, 6)
+        Thread.sleep(700)
+        assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:music_disc_5"), "[$platform] a vanilla jukebox took the Mystery Disc")
+        assertFalse(conditional(op, "execute if items block 6 -60 6 container.0 *"), "[$platform] the Mystery Disc is in the vanilla jukebox")
+        op.sendCommand("setblock 6 -60 6 minecraft:air")
+        op.sendCommand("tp FakeGuest -6.5 -60 0.5")
 
         jukeMark = op.chatCount()
         op.sendCommand("femjukebox library FakeGuest")

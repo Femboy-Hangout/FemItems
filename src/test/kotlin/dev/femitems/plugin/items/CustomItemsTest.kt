@@ -1466,6 +1466,17 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `jukebox-playable is on by default and can be switched off, for discs no jukebox should play`(@TempDir root: Path) {
+        pack(root, "ns", "items:\n  record: { material: MUSIC_DISC_5 }\n  mystery: { material: MUSIC_DISC_5, jukebox-playable: false }\n", "t")
+        val items = loader(root).load().single().items.associateBy(CustomItemDefinition::key)
+        assertEquals(true, items.getValue("record").jukeboxPlayable)
+        assertEquals(false, items.getValue("mystery").jukeboxPlayable)
+        val notBool = root.resolve("notbool")
+        pack(notBool, "ns", "items:\n  bad: { material: MUSIC_DISC_5, jukebox-playable: maybe }\n", "t")
+        assertContains(assertFailsWith<ContentPackException> { loader(notBool).load() }.message!!, "jukebox-playable must be true or false")
+    }
+
+    @Test
     fun `hide-attributes is read, off by default, and its misspellings get a hint`(@TempDir root: Path) {
         pack(root, "ns", "items:\n  shown: { material: NETHERITE_HELMET, texture: t }\n  hidden: { material: NETHERITE_HELMET, texture: t, hide-attributes: true }\n", "t")
         val items = loader(root).load().single().items.associateBy(CustomItemDefinition::key)
