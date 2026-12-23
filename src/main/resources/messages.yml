@@ -193,6 +193,8 @@ jukebox:
   unknown-song: "<color:#ff6b81>Unknown song. Use /femjukebox songs.</color>"
   players-only: "<color:#ff6b81>Only players can do that.</color>"
   disc-only: "<color:#ff6b81>Custom disc tracks can only be played by using the disc in a Custom Jukebox.</color>"
+  # /femjukebox play, gui, pause, resume, stop or shuffle without femjukebox.personal (or femjukebox.admin).
+  personal-locked: "<color:#ff6b81>Personal music is a tier reward.</color> <color:#a1a1aa>You can still use jukeboxes.</color>"
   hold-item: "<color:#ff6b81>Hold the disc you want to map in your main hand.</color>"
   # /femjukebox songs. <count>, <list>.
   songs: "<color:#c084fc>Songs (<count>):</color> <white><list></white>"
@@ -233,8 +235,8 @@ jukebox:
     header: "<color:#c084fc>Jukebox commands</color>"
     gui: "open playback controls"
     songs: "list songs"
-    play: "play a song to yourself and nearby players"
-    controls: "control your playback"
+    play: "play a song only you can hear"
+    controls: "control your own music"
     shuffle: "toggle random next song"
     give: "give jukeboxes (admin: every song, custom: the craftable one)"
     disc: "give a mapped disc"

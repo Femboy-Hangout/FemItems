@@ -101,6 +101,8 @@ class JukeboxMenu(
     /** Opens the GUI for [player]; call on the player's thread. */
     fun open(player: Player, jukebox: BlockPos?, page: Page = Page.HOME, index: Int = 0) {
         if (jukebox == null) {
+            // /femjukebox gui is personal music.
+            if (!JukeboxFeature.mayPlayPersonal(player)) return player.sendMessage(JukeboxMessages.personalLocked())
             show(player, null, page, null, index)
             return
         }
@@ -256,6 +258,8 @@ class JukeboxMenu(
                 if (action.adminOnly && !player.hasPermission(JukeboxFeature.ADMIN_PERMISSION)) return
                 val song = music.catalog.song(action.songId) ?: return player.sendMessage(JukeboxMessages.unknownSong())
                 if (jukebox == null) {
+                    // The permission may have been taken away while the menu was open.
+                    if (!JukeboxFeature.mayPlayPersonal(player)) return player.sendMessage(JukeboxMessages.personalLocked())
                     music.play(player, song)
                 } else {
                     // Choosing a song at a jukebox replaces (ejects) whatever disc it holds.

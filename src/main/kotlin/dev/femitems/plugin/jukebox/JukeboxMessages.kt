@@ -32,6 +32,7 @@ object JukeboxMessages {
     fun unknownSong(): Component = render("unknown-song")
     fun playersOnly(): Component = render("players-only")
     fun discOnlyTrack(): Component = render("disc-only")
+    fun personalLocked(): Component = render("personal-locked")
     fun holdItemToMap(): Component = render("hold-item")
 
     /** [separator]: ", " in chat; a Bedrock form lists one per line. */
@@ -64,9 +65,9 @@ object JukeboxMessages {
     fun reloadFailed(detail: String): Component =
         render("reload-failed").hoverEvent(HoverEvent.showText(Component.text(detail)))
 
-    fun help(admin: Boolean): Component {
+    fun help(admin: Boolean, personal: Boolean = true): Component {
         val builder = Component.text().append(helpHeader())
-        for ((command, key) in helpLines(admin)) builder.append(Component.newline()).append(helpLine(command, key))
+        for ((command, key) in helpLines(admin, personal)) builder.append(Component.newline()).append(helpLine(command, key))
         return builder.build()
     }
 
@@ -78,14 +79,19 @@ object JukeboxMessages {
         return Messages.commandLine(command, MessageTexts.text("jukebox.help.$key"), "$suggestion ")
     }
 
-    /** The /femjukebox help commands and their description keys (`jukebox.help.<key>`). */
-    fun helpLines(admin: Boolean): List<Pair<String, String>> =
+    /**
+     * The /femjukebox help commands and their description keys (`jukebox.help.<key>`). The personal-music commands
+     * are listed only for players with `femjukebox.personal` ([personal]).
+     */
+    fun helpLines(admin: Boolean, personal: Boolean = true): List<Pair<String, String>> =
         buildList {
-            add("/femjukebox gui" to "gui")
+            if (personal) add("/femjukebox gui" to "gui")
             add("/femjukebox songs" to "songs")
-            add("/femjukebox play <song>" to "play")
-            add("/femjukebox pause | resume | stop" to "controls")
-            add("/femjukebox shuffle" to "shuffle")
+            if (personal) {
+                add("/femjukebox play <song>" to "play")
+                add("/femjukebox pause | resume | stop" to "controls")
+                add("/femjukebox shuffle" to "shuffle")
+            }
             if (admin) {
                 add("/femjukebox give [player] [amount] [admin|custom]" to "give")
                 add("/femjukebox disc <song> [player]" to "disc")

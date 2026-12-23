@@ -21,7 +21,7 @@ The project compiles against Paper API 26.3 (the oldest supported version) and t
 Every push to GitHub runs [`.github/workflows/build.yml`](../.github/workflows/build.yml):
 1. Compiles Kotlin (Java 25 bytecode) and executes the JUnit 5 unit test suite.
 2. Packages and uploads `target/femitems-<version>.jar` as a downloadable GitHub Actions workflow artifact.
-3. Boots live **Paper 26.3** and **Folia 26.3** servers with headless MCProtocolLib fake players (`LiveServerFakePlayerIT`) to test permissions, player-initiated `/femitems reload`, custom shaped/shapeless recipes, `/femitems debug`, live custom-named mob kills & drop pickups, invalid-config reload resilience, and the jukebox (song reload, playback heard by nearby players, pause/resume/stop, disc insertion/ejection, and the GUI).
+3. Boots live **Paper 26.3** and **Folia 26.3** servers with headless MCProtocolLib fake players (`LiveServerFakePlayerIT`) to test permissions, player-initiated `/femitems reload`, custom shaped/shapeless recipes, `/femitems debug`, live custom-named mob kills & drop pickups, invalid-config reload resilience, and the jukebox (song reload, personal music heard only by its player and locked without `femjukebox.personal`, jukebox playback heard by nearby players, pause/resume/stop, disc insertion/ejection, and the GUI).
 4. On pushes to `main` (or `v*` tags) with a new `<version>` in `pom.xml`, automatically tags `v<version>` and publishes a GitHub Release with the JAR attached.
 
 ## Testing workflow

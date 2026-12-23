@@ -95,7 +95,7 @@ The full list of item options is in [Custom items](docs/custom-items.md#all-item
 | Hide item particles | `/items particles` hides auras, hit and ability particles for you only. Run it again to show them. It is remembered. |
 | Skins you own | `/items skin` lists your skins, `/items skin <skin>` wears one on every matching item (an elytra skin on any elytra), `/items skin off` takes them off. Skin vouchers (boss drops) unlock one when right-clicked. |
 | Custom Jukebox | Place one, then pick a song from its menu or right-click it with a music disc to play it for everyone nearby. Admins give the Admin Jukebox, with every song; the server can also add a craftable Custom Jukebox with its own songs, and disc storage with playlists for jukeboxes ([both off by default](docs/jukebox.md#admin-jukebox-and-custom-jukebox)). |
-| Music | `/femjukebox gui` or `/femjukebox play <song>` plays a song to you and the players near you. With FemCore, `/settings` → Music sets shuffle and your own volume. |
+| Music | Personal music: `/femjukebox gui` or `/femjukebox play <song>` plays a song only you can hear, wherever you go. It needs `femjukebox.personal`, which nobody has by default, so a server can hand it out (for example as a tier reward); players without it get a message and can still use jukeboxes. With FemCore, `/settings` → Music sets shuffle and your own volume. |
 | Soulbound and personal items | Soulbound items stay with you when you die and come back in the same slot when you respawn. They never end up in a grave from a graves plugin. Personal items are bound to you and can't be dropped, stored or given away. |
 
 Players need the server resource pack to see the textures. Without it, custom items look like their base item.
@@ -134,6 +134,7 @@ Players need the server resource pack to see the textures. Without it, custom it
 | `femitems.skin` | op | `/femitems skin ...` |
 | `femitems.skins.<namespace>.<skin>` | op | Wearing that skin (or the skin's own `permission:`) |
 | `femjukebox.admin` | op | `/femjukebox give`, `disc`, `map`, `reload`, disc-only tracks, the admin disc page, using an Admin Jukebox, and keeping one when breaking it |
+| `femjukebox.personal` | false | Personal music only you hear: `/femjukebox play`, `gui`, `pause`, `resume`, `stop`, `shuffle` and the `/settings` Music page. Give it with LuckPerms (e.g. as a tier reward); `femjukebox.admin` holders have it too |
 | `femjukebox.use.admin` | op | Using a placed Admin Jukebox (its menu and discs) without the other admin rights |
 
 ## Files

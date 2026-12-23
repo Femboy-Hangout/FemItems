@@ -1,6 +1,7 @@
 package dev.femitems.plugin.settings
 
 import dev.femitems.plugin.MessageTexts
+import dev.femitems.plugin.jukebox.JukeboxFeature
 import dev.femitems.plugin.jukebox.MusicService
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
@@ -13,12 +14,13 @@ import org.bukkit.inventory.ItemStack
 /**
  * The jukebox's own-playback options as /settings buttons: shuffle (the same as `/femjukebox shuffle`) and the
  * personal playback volume (the GUI's Volume -/+). Both last until the player leaves, like the commands. Texts are
- * under `jukebox.settings` in messages.yml.
+ * under `jukebox.settings` in messages.yml. Both are for personal music, so the page is hidden without
+ * `femjukebox.personal`.
  */
 class MusicSettings(private val music: MusicService) : FemSettings {
 
-    override fun category(player: Player): ItemStack =
-        item(Material.JUKEBOX, "category-name", null, "category-lore", "", "open")
+    override fun category(player: Player): ItemStack? =
+        if (!JukeboxFeature.mayPlayPersonal(player)) null else item(Material.JUKEBOX, "category-name", null, "category-lore", "", "open")
 
     override fun settings(player: Player): Map<String, ItemStack> {
         val shuffling = music.isShuffling(player.uniqueId)
@@ -36,6 +38,7 @@ class MusicSettings(private val music: MusicService) : FemSettings {
     }
 
     override fun click(player: Player, id: String, right: Boolean): Boolean {
+        if (!JukeboxFeature.mayPlayPersonal(player)) return false
         when (id) {
             SHUFFLE -> music.toggleShuffle(player)
             VOLUME -> music.adjustPersonalVolume(player, if (right) -STEP else STEP)

@@ -33,6 +33,8 @@ class PluginDescriptorTest {
         assertEquals("op", descriptor.getString("permissions.femitems.reload.default"))
         assertEquals("op", descriptor.getString("permissions.femjukebox.admin.default"))
         assertEquals("op", descriptor.getString("permissions.femjukebox.use.admin.default"))
+        // Personal music is handed out (e.g. as a tier reward), so nobody has it by default; admins pass in code.
+        assertEquals("false", descriptor.getString("permissions.femjukebox.personal.default"))
         assertEquals("op", descriptor.getString("permissions.femitems.skin.default"))
 
         val mainClassName = checkNotNull(descriptor.getString("main"))

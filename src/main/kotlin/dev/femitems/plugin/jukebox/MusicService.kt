@@ -41,6 +41,8 @@ data class JukeboxStart(
  * Threading model:
  * - Every [Playback] is created, advanced, and removed **only on the global region thread** (one
  *   `GlobalRegionScheduler` clock task plus `execute` hops from commands, GUI clicks, and events).
+ * - A jukebox playback is heard by every player within the radius of the block; a personal playback (no block)
+ *   only by the player who started it, attached to them so it follows them.
  * - Sounds, stop-sounds, and bossbars are applied on each listener's own `EntityScheduler`; every clock tick
  *   schedules at most one task per online player, which plays all of that tick's due notes within range.
  * - Jukebox blocks are never touched here; disc ejection is delegated to [discEjector], which hops to the
@@ -65,6 +67,8 @@ class MusicService(
 
     class Playback(
         song: Song,
+        /** The player who started it; the only one who hears a personal playback ([source] null). */
+        val owner: UUID,
         val source: BlockPos?,
         /** Where sound is emitted: the jukebox centre, or the controller's last known location. */
         @Volatile var at: Location,
@@ -142,6 +146,7 @@ class MusicService(
             playbacks[id]?.let { clear(id, it, eject = true) }
             val state = Playback(
                 song = song,
+                owner = id,
                 source = jukebox?.pos,
                 at = at,
                 jukeboxVolume = jukebox?.volume ?: settings().defaultVolume,
@@ -424,9 +429,15 @@ class MusicService(
         val here = player.location
         for (emission in emissions) {
             val state = emission.playback
-            if (!state.active || emission.at.world != here.world || emission.at.distanceSquared(here) > radiusSquared) continue
-            val base = if (state.source != null) state.jukeboxVolume else personalVolume(player.uniqueId)
-            player.playSound(emission.at, emission.sound, SoundCategory.RECORDS, base * emission.volume, emission.pitch)
+            if (!state.active) continue
+            if (state.source == null) {
+                // Personal music: only its owner hears it, from where they stand.
+                if (player.uniqueId != state.owner) continue
+                player.playSound(player, emission.sound, SoundCategory.RECORDS, personalVolume(player.uniqueId) * emission.volume, emission.pitch)
+            } else {
+                if (emission.at.world != here.world || emission.at.distanceSquared(here) > radiusSquared) continue
+                player.playSound(emission.at, emission.sound, SoundCategory.RECORDS, state.jukeboxVolume * emission.volume, emission.pitch)
+            }
             (if (emission.resource) state.resourceAudience else state.noteAudience) += player.uniqueId
         }
         if (update == null || !update.playback.active) return

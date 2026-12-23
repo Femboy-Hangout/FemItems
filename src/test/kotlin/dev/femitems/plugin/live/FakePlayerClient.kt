@@ -39,6 +39,7 @@ import org.geysermc.mcprotocollib.protocol.data.game.setting.ParticleStatus
 import org.geysermc.mcprotocollib.protocol.data.game.setting.SkinPart
 import org.geysermc.mcprotocollib.protocol.packet.common.serverbound.ServerboundClientInformationPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundLoginPacket
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSoundEntityPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundStopSoundPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundSystemChatPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.ClientboundUpdateRecipesPacket
@@ -301,6 +302,8 @@ class FakePlayerClient(
                         CapturedParticle(packet.particle.type.name, packet.amount, packet.x, packet.y, packet.z),
                     )
                     is ClientboundSoundPacket -> sounds.add(CapturedSound(packet.sound.name, packet.volume, packet.pitch))
+                    // A sound attached to an entity (e.g. personal music, played on the player so it follows them).
+                    is ClientboundSoundEntityPacket -> sounds.add(CapturedSound(packet.sound.name, packet.volume, packet.pitch))
 
                     // A stop without a sound key stops every sound (in the category).
                     is ClientboundStopSoundPacket -> stoppedSounds.add(packet.sound?.asString() ?: "*")

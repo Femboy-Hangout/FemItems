@@ -152,6 +152,14 @@ class JukeboxFeature(
         const val ADMIN_PERMISSION = "femjukebox.admin"
         /** Using a placed Admin Jukebox (menu, discs). `femjukebox.admin` holders may too. */
         const val USE_ADMIN_JUKEBOX_PERMISSION = "femjukebox.use.admin"
+        /**
+         * Personal music: `/femjukebox play`, `gui`, `pause`, `resume`, `stop`, `shuffle` (heard only by the player).
+         * Default false so a server can hand it out (e.g. as a tier reward); `femjukebox.admin` holders may too.
+         */
+        const val PERSONAL_PERMISSION = "femjukebox.personal"
+
+        fun mayPlayPersonal(sender: org.bukkit.permissions.Permissible): Boolean =
+            sender.hasPermission(PERSONAL_PERMISSION) || sender.hasPermission(ADMIN_PERMISSION)
         private val DEFAULT_RESOURCES = listOf("config.yml")
     }
 }

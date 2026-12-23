@@ -28,7 +28,7 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
         Commands.literal(label)
             .executes { ctx -> help(ctx) }
             .then(Commands.literal("help").executes { ctx -> help(ctx) })
-            .then(Commands.literal("gui").executes { ctx -> ctx.asPlayer { feature.menu.open(it, null) } })
+            .then(Commands.literal("gui").executes { ctx -> ctx.asPersonalPlayer { feature.menu.open(it, null) } })
             .then(Commands.literal("songs").executes { ctx ->
                 val catalog = music.catalog
                 val ids = if (ctx.isAdmin()) catalog.ids else catalog.noteSongs.map(Song::id)
@@ -38,7 +38,7 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
             .then(
                 Commands.literal("play").then(
                     Commands.argument("song", StringArgumentType.string()).suggests(songSuggestions).executes { ctx ->
-                        ctx.asPlayer { player ->
+                        ctx.asPersonalPlayer { player ->
                             val song = music.catalog.song(StringArgumentType.getString(ctx, "song"))
                             when {
                                 song == null -> player.sendMessage(JukeboxMessages.unknownSong())
@@ -49,10 +49,10 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
                     },
                 ),
             )
-            .then(Commands.literal("pause").executes { ctx -> ctx.asPlayer(music::pause) })
-            .then(Commands.literal("resume").executes { ctx -> ctx.asPlayer(music::resume) })
-            .then(Commands.literal("stop").executes { ctx -> ctx.asPlayer { music.stop(it, null) } })
-            .then(Commands.literal("shuffle").executes { ctx -> ctx.asPlayer(music::toggleShuffle) })
+            .then(Commands.literal("pause").executes { ctx -> ctx.asPersonalPlayer(music::pause) })
+            .then(Commands.literal("resume").executes { ctx -> ctx.asPersonalPlayer(music::resume) })
+            .then(Commands.literal("stop").executes { ctx -> ctx.asPersonalPlayer { music.stop(it, null) } })
+            .then(Commands.literal("shuffle").executes { ctx -> ctx.asPersonalPlayer(music::toggleShuffle) })
             .then(admin("give").executes { ctx -> giveJukebox(ctx, ctx.senderPlayerOrNull(), 1) }
                 .then(Commands.argument("player", ArgumentTypes.player())
                     .executes { ctx -> giveJukebox(ctx, ctx.targetPlayer(), 1) }
@@ -92,7 +92,7 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
         val admin = ctx.isAdmin()
         val player = ctx.source.sender as? Player
         if (player != null && BedrockForms.canUse(player)) {
-            val lines = JukeboxMessages.helpLines(admin)
+            val lines = JukeboxMessages.helpLines(admin, JukeboxFeature.mayPlayPersonal(player))
             val content = listOf(JukeboxMessages.helpHeader()) + lines.map { (command, key) -> JukeboxMessages.helpLine(command, key) }
             val runnable = lines.flatMap { (command, key) ->
                 when {
@@ -108,7 +108,7 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
             }
             if (BedrockForms.menu(plugin, player, "FemJukebox", BedrockForms.legacy(content), buttons, null)) return Command.SINGLE_SUCCESS
         }
-        return ctx.reply(JukeboxMessages.help(admin))
+        return ctx.reply(JukeboxMessages.help(admin, ctx.source.sender !is Player || JukeboxFeature.mayPlayPersonal(ctx.source.sender)))
     }
 
     private fun admin(name: String): LiteralArgumentBuilder<CommandSourceStack> =
@@ -175,6 +175,14 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
         val player = source.sender as? Player ?: return reply(JukeboxMessages.playersOnly())
         action(player)
         return Command.SINGLE_SUCCESS
+    }
+
+    /**
+     * Personal music (only the player hears it) needs `femjukebox.personal`; checked when run rather than hiding the
+     * command, so a player without it learns how to get it. The check is live, so granting it needs no rejoin.
+     */
+    private fun CommandContext<CommandSourceStack>.asPersonalPlayer(action: (Player) -> Unit): Int = asPlayer { player ->
+        if (JukeboxFeature.mayPlayPersonal(player)) action(player) else player.sendMessage(JukeboxMessages.personalLocked())
     }
 
     private fun CommandContext<CommandSourceStack>.senderPlayerOrNull(): Player? = source.sender as? Player

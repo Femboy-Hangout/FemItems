@@ -21,7 +21,8 @@ import kotlin.test.assertTrue
  * - Player-initiated /femitems debug + live custom-named mob kill + custom drop pickup
  * - Live shaped & shapeless recipe registration in Minecraft's RecipeManager
  * - Invalid config reload error reporting without crashing
- * - Jukebox: song reload, permission-gated admin commands, personal playback heard by nearby players
+ * - Jukebox: song reload, permission-gated admin commands, personal music only its player hears (and locked
+ *   without femjukebox.personal), jukebox playback heard by nearby players
  *   (global region clock -> each listener's EntityScheduler), pause/resume/stop, Custom Jukebox items,
  *   disc insertion into a Custom Jukebox block, automatic disc ejection, and the jukebox GUI
  * - Custom items: content pack -> generated resource pack; mode external (upload verified by SHA-1, nothing
@@ -85,11 +86,11 @@ class LiveServerFakePlayerIT {
             )
             assertTrue(
                 startupLog.contains("Loaded 30 mob rules and 0 recipes."),
-                "[$platform] Expected the default 30 mob rules (its recipes all need the custom: pack) on startup",
+                "[$platform] Expected the 30 example mob rules (docs/examples; their recipes all need the custom: pack) on startup",
             )
             assertTrue(
                 startupLog.contains("Jukebox ready: loaded 4 song(s)."),
-                "[$platform] Expected the jukebox to load the 4 bundled resource-pack tracks on startup",
+                "[$platform] Expected the jukebox to load the 4 example resource-pack tracks on startup",
             )
             // The freshly saved default files have every setting, so nothing may be reported missing.
             assertFalse(
@@ -148,8 +149,9 @@ class LiveServerFakePlayerIT {
                     }
                     assertTrue(Files.readAllLines(server.pluginConfigFile()).none { it.startsWith("mobs:") || it.startsWith("recipes:") }, "[$platform] config.yml has no mobs:/recipes:")
                     // The steps below set their drops and recipes in config.yml (still read): empty the folders so only those count.
-                    for (folder in dev.femitems.plugin.ContentFiles.ALL) for (file in folder.bundled) {
-                        Files.delete(server.pluginDataDir().resolve(folder.name).resolve(file))
+                    // (Since 2.61.0 they hold the docs/examples files the harness put there, not bundled ones.)
+                    for (folder in dev.femitems.plugin.ContentFiles.ALL) {
+                        Files.list(server.pluginDataDir().resolve(folder.name)).use { files -> files.forEach(Files::delete) }
                     }
 
                     // 4. Write deterministic config with colorized mob drops + shaped/shapeless/book recipes & metadata
@@ -665,8 +667,20 @@ class LiveServerFakePlayerIT {
         guest.awaitChatContaining("[FemJukebox] Songs (2): livelong, livetest", sinceIndex = guestChatBeforeSongs)
         val guestItemsBeforeGive = guest.receivedItemCount()
         guest.sendCommand("femjukebox give")
-        guest.sendCommand("femjukebox play pack-lucys-ward")
-        guest.awaitChatContaining("Custom disc tracks can only be played", sinceIndex = guestChatBeforeSongs)
+        // 2.62.0: personal music needs femjukebox.personal (a tier reward); FakeGuest has none, so every personal
+        // command answers with the locked message, the help leaves them out, and /femjukebox gui opens nothing.
+        val guestScreensBeforePersonal = guest.openedScreenCount()
+        for (command in listOf("femjukebox play pack-lucys-ward", "femjukebox play livetest", "femjukebox gui", "femjukebox shuffle")) {
+            val mark = guest.chatCount()
+            guest.sendCommand(command)
+            guest.awaitChatContaining("[FemJukebox] Personal music is a tier reward. You can still use jukeboxes.", sinceIndex = mark)
+        }
+        val guestChatBeforeHelp = guest.chatCount()
+        guest.sendCommand("femjukebox help")
+        guest.awaitChatContaining("/femjukebox songs", sinceIndex = guestChatBeforeHelp)
+        guest.assertNoChatContaining("/femjukebox play", sinceIndex = guestChatBeforeHelp)
+        assertEquals(guestScreensBeforePersonal, guest.openedScreenCount(), "[$platform] /femjukebox gui opened without femjukebox.personal")
+        guest.assertNoChatContaining("Now playing", sinceIndex = guestChatBeforeSongs, waitDuration = java.time.Duration.ZERO)
         guest.assertNoChatContaining("Gave", sinceIndex = guestChatBeforeSongs)
         assertTrue(
             guest.receivedItemsSnapshot().drop(guestItemsBeforeGive)
@@ -674,15 +688,19 @@ class LiveServerFakePlayerIT {
             "[$platform] Non-admin received a jukebox item",
         )
 
-        // J3. Personal playback is heard by the player AND a nearby player, then finishes on its own.
+        // J3. Personal music (FakeOp has it as an admin) is heard only by that player, not by FakeGuest 6.5 blocks
+        //     away, and finishes on its own.
         val opChatBeforePlay = op.chatCount()
         val opSoundsBefore = op.soundCount()
         val guestSoundsBefore = guest.soundCount()
         op.sendCommand("femjukebox play livetest")
         op.awaitChatContaining("[FemJukebox] Now playing: Live Test Tune", sinceIndex = opChatBeforePlay)
         op.awaitSoundContaining("note_block.harp", sinceIndex = opSoundsBefore)
-        guest.awaitSoundContaining("note_block.harp", sinceIndex = guestSoundsBefore)
         op.awaitChatContaining("[FemJukebox] Finished: Live Test Tune", sinceIndex = opChatBeforePlay)
+        assertTrue(
+            guest.soundsSince(guestSoundsBefore).none { it.name.contains("note_block.harp") },
+            "[$platform] FakeGuest heard FakeOp's personal music: ${guest.soundsSince(guestSoundsBefore)}",
+        )
 
         // J4. Pause / resume / stop; stopping sends stop-sound packets for the notes that were playing.
         val opChatBeforeLong = op.chatCount()
@@ -727,8 +745,11 @@ class LiveServerFakePlayerIT {
         op.sendCommand("""setblock 2 -60 0 minecraft:jukebox{PublicBukkitValues:{"femjukebox:custom_jukebox":1b}}""")
         Thread.sleep(1000)
         val opChatBeforeInsert = op.chatCount()
+        val guestSoundsBeforeInsert = guest.soundCount()
         op.useItemOnBlock(2, -60, 0)
         op.awaitChatContaining("[FemJukebox] Now playing: Live Test Tune", sinceIndex = opChatBeforeInsert)
+        // A jukebox is still shared: FakeGuest, 8.5 blocks from it, hears it.
+        guest.awaitSoundContaining("note_block.harp", sinceIndex = guestSoundsBeforeInsert)
 
         // J7. When the song ends the disc is ejected from the block, intact, and can be picked up again.
         //     (Verified through gameplay: Folia has no /data command to inspect the block directly.)
@@ -3272,6 +3293,10 @@ class LiveServerFakePlayerIT {
             FakePlayerClient(username = "Soak$round", port = server.port).use { visitor ->
                 visitor.connectAndAwaitSpawn()
                 server.sendConsoleCommand("effect give Soak$round minecraft:resistance infinite 4 true")
+                // Personal music needs femjukebox.personal; there's no permission plugin here, so op (admin) them.
+                val logBeforeOp = server.readLog().length
+                server.sendConsoleCommand("op Soak$round")
+                server.awaitLog(Regex("""Made Soak$round a server operator"""), fromOffset = logBeforeOp)
                 if (round == 0) {
                     // Loaded recipes are unlocked in a joining player's recipe book.
                     val logBeforeUnlockCheck = server.readLog().length
@@ -3291,6 +3316,7 @@ class LiveServerFakePlayerIT {
                 visitor.awaitChatContaining("[FemJukebox] Playback volume: 110%", sinceIndex = chat)
                 visitor.awaitSoundContaining("note_block.harp", sinceIndex = sounds) // listener sets are populated
             } // disconnects while playing, with shuffle on and a custom volume
+            server.sendConsoleCommand("deop Soak$round")
         }
 
         Thread.sleep(2000)

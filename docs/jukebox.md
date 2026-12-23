@@ -27,10 +27,10 @@ Drop `.nbs` files (from [Open Note Block Studio](https://opennbs.org)) into `con
 | Command | Permission | What it does |
 | :--- | :--- | :--- |
 | `/femjukebox` | — | Shows the command list. |
-| `/femjukebox gui` | — | Opens your own playback controls and the song list (titled "Jukebox"; not tied to a jukebox block). |
+| `/femjukebox gui` | `femjukebox.personal` | Opens your personal music controls and the song list (titled "Jukebox"; not tied to a jukebox block). |
 | `/femjukebox songs` | — | Lists songs (admins also see resource-pack disc tracks). |
-| `/femjukebox play <song>` | — | Plays a song to you and players within the radius. Disc-only tracks require `femjukebox.admin`. |
-| `/femjukebox pause` / `resume` / `stop` / `shuffle` | — | Controls your playback; shuffle picks a random song when one ends. |
+| `/femjukebox play <song>` | `femjukebox.personal` | Plays a song only you can hear (see [Personal music](#personal-music)). Disc-only tracks require `femjukebox.admin`. |
+| `/femjukebox pause` / `resume` / `stop` / `shuffle` | `femjukebox.personal` | Controls your personal music; shuffle picks a random song when one ends. |
 | `/femjukebox give [player] [amount] [admin\|custom]` | `femjukebox.admin` | Gives jukeboxes: an **Admin Jukebox** (the default; every song) or a **Custom Jukebox** (`custom`; the craftable one with its own songs). |
 | `/femjukebox disc <song> [player]` | `femjukebox.admin` | Gives a disc mapped to a song. |
 | `/femjukebox map <song>` | `femjukebox.admin` | Maps the item in your main hand to a song, keeping its look and other data. |
@@ -38,9 +38,21 @@ Drop `.nbs` files (from [Open Note Block Studio](https://opennbs.org)) into `con
 
 `femjukebox.admin` defaults to operators. Song IDs with spaces must be quoted (`/femjukebox play "My Song"`); tab completion does this for you.
 
+## Personal music
+
+`/femjukebox play` and `/femjukebox gui` play music that **only you hear**. The sound comes from where you stand and follows you, and nobody near you hears it. Jukebox blocks are still shared: everyone within the `radius` hears them.
+
+Personal music needs `femjukebox.personal`. Nobody has it by default (`femjukebox.admin` holders do), so a server can hand it out, for example as a tier reward:
+
+```
+lp user <player> permission set femjukebox.personal true
+```
+
+Without it, `/femjukebox play`, `gui`, `pause`, `resume`, `stop` and `shuffle` answer with `jukebox.personal-locked` from `messages.yml` ("Personal music is a tier reward. You can still use jukeboxes."), `/femjukebox help` lists only `songs`, and the `/settings` Music page is hidden. Everyone can still use vanilla and Custom Jukeboxes. The permission is checked each time, so giving or taking it works at once, without rejoining.
+
 ## Music settings in FemCore's `/settings`
 
-FemCore's `/settings` menu (FemCore 1.0-039-DEV or newer) gets a **Music** page from FemItems: shuffle on/off, and your own playback volume (click louder, right-click quieter, 0–200%). Both last until you leave, like the commands. Its texts are `jukebox.settings` in `messages.yml`. Without FemCore nothing changes. Since 2.49.0 the shuffle button tells FemCore whether it's on (its glint override is set to `false` when off), so FemCore 1.0-040-DEV or newer shows a lime ON or gray OFF dye under it; the volume button has none.
+FemCore's `/settings` menu (FemCore 1.0-039-DEV or newer) gets a **Music** page from FemItems for players with [personal music](#personal-music): shuffle on/off, and your own playback volume (click louder, right-click quieter, 0–200%). Both last until you leave, like the commands. Its texts are `jukebox.settings` in `messages.yml`. Without FemCore nothing changes. Since 2.49.0 the shuffle button tells FemCore whether it's on (its glint override is set to `false` when off), so FemCore 1.0-040-DEV or newer shows a lime ON or gray OFF dye under it; the volume button has none.
 
 ## Admin Jukebox and Custom Jukebox
 

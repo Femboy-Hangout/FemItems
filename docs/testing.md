@@ -42,6 +42,8 @@ Always take the count **before** the action and pass it as `sinceIndex`, so earl
 
 ## Pitfalls we've already hit
 
+- **Example content:** a first start has no drop rules, recipes or resource-pack discs, so before booting `LiveServerHarness` copies `docs/examples/drops`, `recipes` and `jukebox/resource-pack-discs.yml` into `plugins/FemItems/` (it's still a first start, since that only depends on `config.yml`). The startup step expects their 30 mob rules and 4 tracks; step 4 empties `drops/` and `recipes/` again so only its own config counts.
+- **Sounds:** `FakePlayerClient` records sounds played at a position and sounds attached to an entity (personal music is played on the player).
 - **Slimes in flat worlds** kill fake players and block placing. `LiveServerHarness` turns off monster spawning at boot, deletes saved entities before every run, and gives both players Resistance.
 - **Any entity blocks placing a block there**, including the other fake player. Teleport players to known spots before placing, and check the space with `assertNoEntityIn` so a failure says why.
 - **The world persists between runs** (only player data and entities reset). Clear leftover blocks at the start of a step, and don't check blocks the world changes by itself (grass turns to dirt under a block).

@@ -114,6 +114,14 @@ class MessagesTest {
         val help = plain(JukeboxMessages.help(admin = false)).lines()
         assertEquals("[FemJukebox] Jukebox commands", help.first())
         assertEquals("  ▸ /femjukebox gui — open playback controls", help[1])
+        assertEquals("  ▸ /femjukebox play <song> — play a song only you can hear", help[3])
+        // Without femjukebox.personal only /femjukebox songs is listed.
+        val locked = plain(JukeboxMessages.help(admin = false, personal = false)).lines()
+        assertEquals(listOf("[FemJukebox] Jukebox commands", "  ▸ /femjukebox songs — list songs"), locked)
+        assertEquals(
+            "[FemJukebox] Personal music is a tier reward. You can still use jukeboxes.",
+            plain(JukeboxMessages.personalLocked()),
+        )
         val outdated = Messages.packStatus(dev.femitems.plugin.items.ExternalPackStatus.Outdated("http://x", "abc"), "p.zip")
         assertEquals("Link: http://x\nIts SHA-1: abc",plain(outdated.hoverEvent()!!.value() as Component))
     }

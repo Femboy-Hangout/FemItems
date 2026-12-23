@@ -64,6 +64,21 @@ class LiveServerHarness(
             pluginsDir.resolve(pluginJar.fileName),
             StandardCopyOption.REPLACE_EXISTING,
         )
+        // Since 2.61.0 a first start has no drop rules, recipes or resource-pack discs; the suite is written for the
+        // SMP's (docs/examples), so put those in place first. Still a first start: that only depends on config.yml.
+        val examples = repoRoot.resolve("docs").resolve("examples")
+        val dataDir = pluginsDir.resolve("FemItems")
+        for (folder in listOf("drops", "recipes")) {
+            val target = Files.createDirectories(dataDir.resolve(folder))
+            Files.list(examples.resolve(folder)).use { files ->
+                files.forEach { Files.copy(it, target.resolve(it.fileName.toString()), StandardCopyOption.REPLACE_EXISTING) }
+            }
+        }
+        Files.copy(
+            examples.resolve("jukebox").resolve("resource-pack-discs.yml"),
+            Files.createDirectories(dataDir.resolve("jukebox")).resolve("resource-pack-discs.yml"),
+            StandardCopyOption.REPLACE_EXISTING,
+        )
 
         Files.writeString(serverDir.resolve("eula.txt"), "eula=true\n", StandardCharsets.US_ASCII)
         Files.writeString(
