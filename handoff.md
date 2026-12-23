@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.66.3 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.67.0 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -765,3 +765,13 @@ This file is the project's running notes for developers. Update it in the same c
 - Servers keep whatever their own `messages.yml` says; only missing keys use the new defaults.
 - Tests: MessagesTest, JukeboxParsingTest and the live fake-player assertions follow the new texts; `./mvnw -B clean verify -P live-test` on Paper and Folia.
 - 2.66.3: the live test's "Nothing in range." step now clears every mob within 20 blocks, not just pigs. On Folia a mob left from an earlier step took the aura hit and started its 60 s cooldown, which failed the 2.66.2 run. Test-only change.
+
+## Mob spawners (2.67.0, 2026-12-23)
+- `spawners.yml` + `/femitems spawner <id> [player]` (`femitems.give`): spawners for FemMobs mobs, for the skyblock. Options: mob, name, lore, delay, amount, max-nearby, player-range, spawn-range, ignore-light. Read with the rest of the config, so a mistake fails the reload with its line.
+- How: they're vanilla spawners with their settings filled in (`MobSpawners.kt`). The block holds its spawner id (PDC `femitems:spawner`) and the mob id (`femitems:spawner_mob`); FemMobs 2.7.0 cancels the vanilla spawn on that second key and spawns its own mob. Mob ids and entity types come from FemMobs' `femItemsSpawnerMobs()` by reflection.
+- Placed spawners get the current settings on place, on chunk load and on a reload, so tuning one doesn't mean replacing it.
+- `ignore-light` uses a spawn rule that skips all of vanilla's checks, the ground included, so FemItems cancels spawns with no solid block under them (nothing falls into the void).
+- `-Dlive.femmobs.jar=<jar>` puts FemMobs on the live test servers and runs the whole way from the command to the mob. CI has no FemMobs jar and skips that part.
+- Tested: unit tests for the file, and the live fake-player suite four ways: Paper and Folia, each with and without FemMobs. With FemMobs: get one with the command, place it, the FemMobs mob spawns at night with `ignore-light` on, and a reload changes the placed spawner.
+- Two live test steps fixed on the way. The sword step's pig suffocated in a spawner left by an earlier failed run (the test worlds are kept between runs), so the suite clears that spot at the start. The smithing step could lose an item when a console give landed before a put-back click; it now waits for the put-back.
+- Open: Silk Touch, how players get one (shop, recipe, drops), stacking of spawner mobs, whether bosses should be allowed, and spawn eggs (one used on a placed spawner changes its type until the next reload or chunk load). Not on live.

@@ -21,6 +21,7 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.Clie
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundRemoveMobEffectPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.ClientboundSetActionBarTextPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.player.ClientboundSetHealthPacket
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundDamageEventPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundSetEntityDataPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.entity.ClientboundUpdateAttributesPacket
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.player.ServerboundAttackPacket
@@ -95,6 +96,9 @@ data class SpawnedEntity(val id: Int, val type: String)
 
 /** A health value the server synced for a living entity. */
 data class EntityHealth(val entityId: Int, val health: Float)
+
+/** Something got hurt: [type] is the damage type's registry number, [cause] who did it (and [direct] with what, e.g. an arrow), as entity ids. */
+data class EntityDamage(val entityId: Int, val type: Int, val cause: Int, val direct: Int)
 
 /** The attribute's effective value, computed from its base and modifiers exactly as the vanilla client does. */
 internal fun attributeValue(attribute: Attribute): Double {
@@ -175,6 +179,7 @@ class FakePlayerClient(
     private val ownAttributes = ConcurrentHashMap<String, Double>()
     private val spawnedEntities = BoundedEventBuffer<SpawnedEntity>(MAX_CAPTURED_EVENTS)
     private val entityHealth = BoundedEventBuffer<EntityHealth>(MAX_CAPTURED_EVENTS)
+    private val entityDamage = BoundedEventBuffer<EntityDamage>(MAX_CAPTURED_EVENTS)
     /** Other entities' velocity changes (knockback), as entity id + x/y/z. */
     private val entityMotion = BoundedEventBuffer<Pair<Int, List<Double>>>(MAX_CAPTURED_EVENTS)
     /** Other entities' powder-snow frozen ticks (metadata index 7), as entity id to ticks. */
@@ -280,6 +285,9 @@ class FakePlayerClient(
                     }
 
                     // Living entities sync their health to every viewer (metadata index 9).
+                    is ClientboundDamageEventPacket ->
+                        entityDamage.add(EntityDamage(packet.entityId, packet.sourceTypeId, packet.sourceCauseId, packet.sourceDirectId))
+
                     is ClientboundSetEntityDataPacket -> for (data in packet.metadata) {
                         val health = data.value
                         if (data.id == 9 && health is Float) entityHealth.add(EntityHealth(packet.entityId, health))
@@ -622,6 +630,10 @@ class FakePlayerClient(
         awaitEvent(entityFrozen, "entity $entityId frozen for $ticks ticks", sinceIndex, timeout) { it.first == entityId && it.second >= ticks }.second
 
     fun entityHealthCount(): Int = entityHealth.count()
+
+    /** Every health update and hit of [entityId] so far, to explain a wrong amount of damage. */
+    fun damageHistory(entityId: Int): String =
+        "health ${entityHealth.snapshot().filter { it.entityId == entityId }.map(EntityHealth::health)}, hits ${entityDamage.snapshot().filter { it.entityId == entityId }}"
 
     /** Waits for a health update of [entityId] matching [predicate]. */
     fun awaitEntityHealth(entityId: Int, sinceIndex: Int = 0, timeout: Duration = Duration.ofSeconds(15), predicate: (Float) -> Boolean): EntityHealth =

@@ -55,6 +55,7 @@ Every change should come with a unit test for the logic and a live fake-player c
 | An item option (`items.yml`) | [docs/custom-items.md](docs/custom-items.md), including the "All item options" table |
 | A recipe type or recipe option | [docs/recipes.md](docs/recipes.md) |
 | A drop rule option, `blocked-loot`, PvP or advancement setting | [docs/mob-drops.md](docs/mob-drops.md) |
+| Mob spawners | [docs/mob-spawners.md](docs/mob-spawners.md) |
 | Resource pack building, hosting or checking | [docs/resource-pack.md](docs/resource-pack.md) |
 | Jukebox, songs, discs | [docs/jukebox.md](docs/jukebox.md) |
 | Something players see or do | README: For players |

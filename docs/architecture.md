@@ -54,6 +54,7 @@ Parsing and building are **pure** (no server needed), so they're unit-tested dir
 | `SetBonusService.kt` | Armour set bonuses: effects, immunities, when-hit, heal-on-kill, weapon bonus |
 | `AnvilRepairService.kt` | `repair-with` |
 | `PersonalItemGuard.kt`, `SkinSelectionService.kt`, `SkinApi.kt` | Personal items, skins, selected skins, and the public API in `dev/femitems/api/FemItemsSkins.kt` |
+| `MobSpawners.kt`, `MobSpawnerConfig.kt` | Spawners for FemMobs mobs: `spawners.yml` and `/femitems spawner` |
 | `DecorationService.kt` | `placeable: true` items (boss trophies), with Lands checks |
 | `ItemBrowser.kt`, `ItemSources.kt`, `RecipeLayout.kt` | `/items` and `/femitems gui` menus, and the "how to get it" lines |
 | `AdvancementGuard.kt` | Keeps custom items from granting vanilla item advancements |

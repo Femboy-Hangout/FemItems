@@ -21,7 +21,7 @@ items:
   # A reload failed. Hovering the message shows the exact problem. <line>; <file> is the content pack file.
   config-error-at-line: "<color:#ff6b81>Config error at line <line>.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
   config-error: "<color:#ff6b81>Config error; see console.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
-  # A mistake in a file in drops/ or recipes/. <file>, <line>.
+  # A mistake in a file in drops/ or recipes/, or in spawners.yml. <file>, <line>.
   content-error-at-line: "<color:#ff6b81>Error in <file> at line <line>.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
   content-error: "<color:#ff6b81>Error in <file>; see console.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
   pack-error-at-line: "<color:#ff6b81>Content pack error in <file> at line <line>.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
@@ -34,6 +34,13 @@ items:
   unknown-item: "<color:#ff6b81>Unknown custom item: <id></color> <color:#a1a1aa>(see /femitems items)</color>"
   display-only-item: "<color:#ff6b81><id> is display-only</color> <color:#a1a1aa>(another plugin makes the real item; it is only shown in /items)</color>"
   gave-item: "<color:#7ee8a2>Gave <amount>x <id> to <target>.</color>"
+  # /femitems spawner and spawners.yml. spawner-name is the item's name when the spawner has none. <mob>; <id>, <target>.
+  spawner-name: "<yellow><mob> Spawner</yellow>"
+  gave-spawner: "<color:#7ee8a2>Gave the <id> spawner to <target>.</color>"
+  spawner-unknown: "<color:#ff6b81>There's no spawner called <id> in spawners.yml.</color>"
+  spawner-unknown-mob: "<color:#ff6b81>FemMobs has no mob called <mob>.</color>"
+  spawner-no-femmobs: "<color:#ff6b81>Mob spawners need FemMobs 2.7.0 or newer on the server.</color>"
+  spawner-needs-player: "<color:#ff6b81>Say who gets it: /femitems spawner [id] [player]</color>"
   players-only: "<color:#ff6b81>Only players can open the item browser.</color>"
   # /items particles: a player hides (or shows again) custom item particles: auras, on-hit and ability particles.
   particles-off: "<color:#a1a1aa>Item particles are now <color:#ff6b81>hidden</color> for you. Use /items particles to show them again.</color>"

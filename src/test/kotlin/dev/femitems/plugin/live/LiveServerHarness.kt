@@ -33,6 +33,9 @@ class LiveServerHarness(
     private val cacheDir: Path = repoRoot.resolve(".mc-test").resolve("cache")
     private val latestLog: Path = serverDir.resolve("logs").resolve("latest.log")
 
+    /** FemMobs' jar from `-Dlive.femmobs.jar`, or null (CI) to run without it. */
+    val femMobsJar: Path? = System.getProperty("live.femmobs.jar")?.takeIf(String::isNotBlank)?.let(Path::of)
+
     private var process: Process? = null
     private var stdinWriter: BufferedWriter? = null
 
@@ -58,6 +61,11 @@ class LiveServerHarness(
         // The world persists between runs; drop its saved entities so mobs (flat-world slimes split and
         // multiply) and dropped items never pile up from one run into the next.
         deleteRecursively(serverDir.resolve("world").resolve("dimensions").resolve("minecraft").resolve("overworld").resolve("entities"))
+
+        // Optional: FemMobs next to FemItems (-Dlive.femmobs.jar=...), for the mob spawner steps.
+        Files.deleteIfExists(pluginsDir.resolve("FemMobs-live.jar"))
+        deleteRecursively(pluginsDir.resolve("FemMobs"))
+        femMobsJar?.let { Files.copy(it, pluginsDir.resolve("FemMobs-live.jar")) }
 
         Files.copy(
             pluginJar,

@@ -109,6 +109,9 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     private val skinSelections = dev.femitems.plugin.items.SkinSelectionService(this, customItems)
     private val skinApi = dev.femitems.plugin.items.SkinApi(customItems, skinSelections)
 
+    /** Spawners for FemMobs mobs: spawners.yml and `/femitems spawner`. */
+    private val mobSpawners = dev.femitems.plugin.items.MobSpawners(this)
+
     /** Armour set bonuses (`sets:` in items.yml). */
     private val setBonuses = dev.femitems.plugin.items.SetBonusService(this, customItems)
 
@@ -125,6 +128,8 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val firstStart = !File(dataFolder, "config.yml").exists()
         saveDefaultConfig()
         ContentFiles.createOnFirstStart(this, firstStart)
+        // Only comments in it, so servers from before spawners get it too.
+        if (!File(dataFolder, dev.femitems.plugin.items.MobSpawnerConfig.FILE).exists()) saveResource(dev.femitems.plugin.items.MobSpawnerConfig.FILE, false)
         recipeLogFilter = RecipeLogFilter.install(name.lowercase())
         dropLimiterPrune = server.asyncScheduler.runAtFixedRate(this, { _ -> dropLimiter.prune() }, 10L, 10L, java.util.concurrent.TimeUnit.MINUTES)
         runCatching { firstKills.load() }.onFailure { logger.warning("first-kills.yml could not be read: ${it.message}") }
@@ -139,6 +144,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         server.pluginManager.registerEvents(dev.femitems.plugin.items.PersonalItemGuard(customItems), this)
         server.servicesManager.register(dev.femitems.api.FemItemsSkins::class.java, skinApi, this, org.bukkit.plugin.ServicePriority.Normal)
         server.pluginManager.registerEvents(setBonuses, this)
+        server.pluginManager.registerEvents(mobSpawners, this)
         server.pluginManager.registerEvents(anvilRepairs, this)
         server.pluginManager.registerEvents(decorations, this)
         server.pluginManager.registerEvents(auras, this)
@@ -378,6 +384,26 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                         ),
                     ),
             )
+            .then(
+                Commands.literal("spawner")
+                    .requires { source -> source.sender.hasPermission("femitems.give") }
+                    .then(
+                        Commands.argument("spawner", StringArgumentType.word())
+                            .suggests { _, builder ->
+                                mobSpawners.spawners.keys.filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
+                                builder.buildFuture()
+                            }
+                            .executes { context ->
+                                val player = context.source.executor as? Player ?: context.source.sender as? Player
+                                giveSpawner(context.source.sender, listOfNotNull(player), StringArgumentType.getString(context, "spawner"))
+                            }
+                            .then(
+                                Commands.argument("player", ArgumentTypes.player()).executes { context ->
+                                    giveSpawner(context.source.sender, context.getArgument("player", PlayerSelectorArgumentResolver::class.java).resolve(context.source), StringArgumentType.getString(context, "spawner"))
+                                },
+                            ),
+                    ),
+            )
             .build()
 
     /**
@@ -573,6 +599,35 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         return Command.SINGLE_SUCCESS
     }
 
+    private fun giveSpawner(sender: CommandSender, targets: List<Player>, input: String): Int {
+        val spawner = mobSpawners.spawners[input.lowercase(Locale.ROOT)]
+        if (spawner == null) {
+            sender.sendMessage(Messages.unknownSpawner(input))
+            return 0
+        }
+        val mobs = mobSpawners.mobs()
+        if (mobs == null) {
+            sender.sendMessage(Messages.spawnerNoFemMobs())
+            return 0
+        }
+        if (spawner.mob !in mobs) {
+            sender.sendMessage(Messages.unknownSpawnerMob(spawner.mob))
+            return 0
+        }
+        if (targets.isEmpty()) {
+            sender.sendMessage(Messages.spawnerNeedsPlayer())
+            return 0
+        }
+        val item = mobSpawners.create(spawner)
+        for (target in targets) {
+            target.scheduler.run(this, { _ ->
+                target.inventory.addItem(item.clone()).values.forEach { target.world.dropItemNaturally(target.location, it) }
+                sender.sendMessage(Messages.gaveSpawner(spawner.id, target.name))
+            }, null)
+        }
+        return Command.SINGLE_SUCCESS
+    }
+
     private fun toggleDebugMobDeaths(): Boolean {
         while (true) {
             val current = debugMobDeaths.get()
@@ -602,6 +657,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val sources: Map<String, List<String>> = emptyMap(),
         /** The recipes that make each custom item, for the item browser's recipe pages. */
         val recipesByResult: Map<String, List<RecipeDefinition>> = emptyMap(),
+        val spawners: Map<String, dev.femitems.plugin.items.MobSpawner> = emptyMap(),
     )
 
     private class RecipeSwap(val registered: Set<NamespacedKey>, val added: Set<NamespacedKey>)
@@ -694,6 +750,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                 logger.severe("config.yml resource-pack: ${exception.message}. The pack will not be sent until this is fixed; items, recipes and drops still load.")
                 ResourcePackSettings(mode = dev.femitems.plugin.items.PackMode.OFF)
             }
+            val spawners = dev.femitems.plugin.items.MobSpawnerConfig.load(File(dataFolder, dev.femitems.plugin.items.MobSpawnerConfig.FILE))
             val items = customItems.load(settings)
             // drops/ and recipes/ join config.yml's own mobs:/recipes: (each file is checked on its own first,
             // so a mistake names its file and line).
@@ -718,7 +775,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
                     definition.name?.let { PlainTextComponentSerializer.plainText().serialize(CustomItemService.legacy(it)) } ?: definition.key
                 }
             }
-            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, parsed.customItemsCountForAdvancements, sources, dev.femitems.plugin.items.RecipeLayout.byResult(parsed.recipes)))
+            LoadResult.Loaded(LoadedContent(parsed.mobRules, recipes, parsed.recipes.size, items, parsed.skipped, parsed.blockedLoot, parsed.effectsAffectPlayers, parsed.customItemsCountForAdvancements, sources, dev.femitems.plugin.items.RecipeLayout.byResult(parsed.recipes), spawners))
         } catch (exception: ContentPackException) {
             val line = ConfigParser.findErrorLine(exception, exception.file).takeIf { it > 0 }
             val detail = ConfigParser.conciseError(exception)
@@ -758,6 +815,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
     private fun applyContent(content: LoadedContent) {
         customItems.apply(content.items)
         mobRules = content.mobRules
+        mobSpawners.apply(content.spawners)
         blockedLoot = content.blockedLoot
         perks.effectsAffectPlayers = content.effectsAffectPlayers
         setBonuses.effectsAffectPlayers = content.effectsAffectPlayers

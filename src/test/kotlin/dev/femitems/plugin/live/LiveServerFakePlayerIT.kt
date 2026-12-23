@@ -119,6 +119,10 @@ class LiveServerFakePlayerIT {
                     server.sendConsoleCommand("op FakeOp")
                     server.awaitLog(Regex("""Made FakeOp a server operator"""), fromOffset = logBeforeOp)
 
+                    // The world is kept between runs: a run that failed in the spawner steps left its spawner where the
+                    // sword step puts its pig, which then suffocated and lost more health than the hit took.
+                    opPlayer.sendCommand("setblock 0 -60 2 minecraft:air")
+
                     // Verify the bare /femitems info panel shows version, platform, and default counts
                     val opChatBeforeInfo = opPlayer.chatCount()
                     opPlayer.sendCommand("femitems")
@@ -525,6 +529,7 @@ class LiveServerFakePlayerIT {
 
                     runJukeboxSuite(server, opPlayer, guestPlayer)
                     runCustomItemsSuite(server, opPlayer, guestPlayer)
+                    runSpawnerSuite(server, opPlayer, guestPlayer)
                     runSoakTest(server, opPlayer)
                 }
             }
@@ -564,6 +569,17 @@ class LiveServerFakePlayerIT {
                 !conditional(player, "execute if items entity @s armor.* *")) return
         }
         throw AssertionError("[$platform] /clear never emptied ${player.username}'s inventory")
+    }
+
+    /** What [player] holds and carries, asked slot by slot (Folia has no /data), to explain a failed step. */
+    private fun describeItems(player: FakePlayerClient): String {
+        val names = listOf(
+            "minecraft:diamond_sword", "minecraft:diamond_helmet", "minecraft:netherite_helmet", "minecraft:diamond",
+            "minecraft:netherite_ingot", "minecraft:netherite_upgrade_smithing_template", "*",
+        )
+        fun at(slot: String) = names.firstOrNull { conditional(player, "execute if items entity @s $slot $it") }
+        val slots = listOf("weapon.mainhand", "armor.head") + (0..35).map { "container.$it" }
+        return slots.mapNotNull { slot -> at(slot)?.let { "$slot=$it" } }.toString()
     }
 
     /** Waits for [item] to reach the hotbar, then holds that slot (like a player would) and waits until it's in hand. */
@@ -1736,7 +1752,7 @@ class LiveServerFakePlayerIT {
         val healthBeforeHit = op.entityHealthCount()
         op.attack(pig.id)
         val hit = op.awaitEntityHealth(pig.id, sinceIndex = healthBeforeHit) { it < 100f }
-        assertEquals(88f, hit.health, "[$platform] Ruby sword hit did not deal its configured 12 damage")
+        assertEquals(88f, hit.health, "[$platform] Ruby sword hit did not deal its configured 12 damage (${op.damageHistory(pig.id)})")
         op.sendCommand("kill @e[type=minecraft:pig,distance=..10]")
         op.selectHotbarSlot(0)
 
@@ -2665,7 +2681,7 @@ class LiveServerFakePlayerIT {
                 (0..35).firstOrNull { conditional(op, "execute if items entity @s container.$it $item") }?.let { return if (it < 9) 31 + it else it - 5 }
                 Thread.sleep(250)
             }
-            throw AssertionError("[$platform] $item never reached FakeOp's inventory")
+            throw AssertionError("[$platform] $item never reached FakeOp's inventory: ${describeItems(op)}")
         }
         // The Forged Helmet again, with another ruby: no result.
         giveCustom("ruby") // hotbar 0
@@ -2707,6 +2723,9 @@ class LiveServerFakePlayerIT {
         op.clickContainerSlot(smithy, ingotSlot) // netherite ingot back
         // Custom base: the enchanted Forged Helmet + a diamond becomes the Masterwork Helmet, still enchanted;
         // a plain netherite helmet + a diamond gives nothing.
+        // Wait for each put-back to land before the next console give: a give that came first took the slot, and the
+        // put-back click then picked that item up onto the cursor, so it never showed up in the inventory.
+        smithyHotbarSlot("minecraft:netherite_ingot")
         server.sendConsoleCommand("give FakeOp minecraft:diamond 2")
         val diamondsSlot = smithyHotbarSlot("minecraft:diamond")
         val forgedSlot = smithyHotbarSlot("minecraft:netherite_helmet[minecraft:custom_data]")
@@ -2722,6 +2741,7 @@ class LiveServerFakePlayerIT {
         )
         op.clickContainerSlot(smithy, 1)
         op.clickContainerSlot(smithy, forgedSlot) // Forged Helmet back; the diamonds stay in the addition slot
+        smithyHotbarSlot("minecraft:netherite_helmet[minecraft:custom_data]")
         server.sendConsoleCommand("give FakeOp minecraft:netherite_helmet")
         val plainHelmetSlot = smithyHotbarSlot("minecraft:netherite_helmet[!minecraft:custom_data]")
         slotMark = op.slotUpdateCount()
@@ -3424,6 +3444,106 @@ class LiveServerFakePlayerIT {
         mark = op.chatCount()
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
+    }
+
+    /**
+     * Mob spawners from spawners.yml. Without FemMobs: the command says it's needed, and a placed spawner item (made
+     * with /give) gets its settings. With `-Dlive.femmobs.jar`: the whole way from the command to the FemMobs mob.
+     */
+    private fun runSpawnerSuite(server: LiveServerHarness, op: FakePlayerClient, guest: FakePlayerClient) {
+        val platform = server.platform
+        val file = server.pluginDataDir().resolve("spawners.yml")
+        assertTrue(Files.isRegularFile(file), "[$platform] spawners.yml is written on a first start")
+        val original = Files.readString(file)
+        fun write(amount: String) = Files.writeString(
+            file,
+            """
+            live_pigs:
+              mob: live_pig
+              name: "&6Live Pigs"
+              delay: 1-2
+              amount: $amount
+              max-nearby: 5
+              player-range: 20
+              spawn-range: 3
+              ignore-light: true
+            """.trimIndent() + "\n",
+        )
+        fun reload(expected: String) {
+            val mark = op.chatCount()
+            op.sendCommand("femitems reload")
+            op.awaitChatContaining(expected, sinceIndex = mark)
+        }
+        fun awaitSpawnerBlock(nbt: String, what: String) {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!conditional(op, "execute if block 0 -60 2 minecraft:spawner$nbt")) {
+                assertTrue(System.currentTimeMillis() < deadline, "[$platform] $what (expected $nbt)")
+                Thread.sleep(300)
+            }
+        }
+        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
+        clearInventory(server, op, platform)
+        op.sendCommand("kill @e[type=!minecraft:player,distance=..20]")
+        op.sendCommand("setblock 0 -60 2 minecraft:air")
+        Thread.sleep(500)
+
+        // With FemMobs: give it a plain pig profile to spawn.
+        if (server.femMobsJar != null) {
+            val mobs = server.serverDir.resolve("plugins").resolve("FemMobs").resolve("mobs")
+            Files.writeString(mobs.resolve("live-test.yml"), "live_pig:\n  entity-type: PIG\n  name: \"Live Pig\"\n  persistent: true\n")
+            val logMark = server.readLog().length
+            server.sendConsoleCommand("femmobs reload")
+            server.awaitLog(Regex("(?i)reloaded"), fromOffset = logMark)
+        }
+
+        // A mistake names the file and line; the fixed file loads.
+        write("none")
+        reload("spawners.yml at line 5.")
+        write("2")
+        reload("[FemItems] Config reloaded.")
+
+        val guestMark = guest.chatCount()
+        guest.sendCommand("femitems spawner live_pigs")
+        guest.assertNoChatContaining("spawner to", sinceIndex = guestMark)
+        val mark = op.chatCount()
+        op.sendCommand("femitems spawner nosuch")
+        op.awaitChatContaining("[FemItems] There's no spawner called nosuch in spawners.yml.", sinceIndex = mark)
+        op.sendCommand("femitems spawner live_pigs")
+        if (server.femMobsJar == null) {
+            op.awaitChatContaining("[FemItems] Mob spawners need FemMobs", sinceIndex = mark)
+            op.sendCommand("""give @s minecraft:spawner[custom_data={PublicBukkitValues:{"femitems:spawner":"live_pigs"}}]""")
+        } else {
+            op.awaitChatContaining("[FemItems] Gave the live_pigs spawner to FakeOp.", sinceIndex = mark)
+        }
+        holdItem(op, "minecraft:spawner")
+        server.sendConsoleCommand("time set midnight") // too dark for a pig without ignore-light
+        op.useItemOnBlock(0, -61, 2)
+        awaitSpawnerBlock(
+            """{SpawnCount:2s,MinSpawnDelay:20s,MaxSpawnDelay:40s,MaxNearbyEntities:5s,RequiredPlayerRange:20s,SpawnRange:3s,PublicBukkitValues:{"femitems:spawner_mob":"live_pig"}}""",
+            "The placed spawner doesn't have its settings",
+        )
+
+        if (server.femMobsJar != null) {
+            awaitSpawnerBlock("""{SpawnData:{entity:{id:"minecraft:pig"}}}""", "The placed spawner doesn't have the mob's type")
+            val spawned = "execute if entity @e[type=minecraft:pig,tag=femmobs.profile.live_pig,distance=..12]"
+            val deadline = System.currentTimeMillis() + 60_000
+            while (!conditional(op, spawned) && System.currentTimeMillis() < deadline) Thread.sleep(1000)
+            assertTrue(conditional(op, spawned), "[$platform] The spawner never spawned the FemMobs mob")
+            assertFalse(conditional(op, "execute if entity @e[type=minecraft:pig,tag=!femmobs.profile.live_pig,distance=..12]"), "[$platform] The spawner also spawned a plain pig")
+        }
+
+        // A reload changes the spawner that's already placed.
+        write("3")
+        reload("[FemItems] Config reloaded.")
+        awaitSpawnerBlock("{SpawnCount:3s}", "A reload didn't change the placed spawner")
+
+        op.sendCommand("setblock 0 -60 2 minecraft:air")
+        Thread.sleep(300)
+        op.sendCommand("kill @e[type=!minecraft:player,distance=..20]")
+        server.sendConsoleCommand("time set noon")
+        clearInventory(server, op, platform)
+        Files.writeString(file, original)
+        reload("[FemItems] Config reloaded.")
     }
 
     /**
