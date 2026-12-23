@@ -192,7 +192,7 @@ jukebox:
   volume: "<color:#a1a1aa>Playback volume: <volume>%</color>"
   unknown-song: "<color:#ff6b81>Unknown song. Use /femjukebox songs.</color>"
   players-only: "<color:#ff6b81>Only players can do that.</color>"
-  disc-only: "<color:#ff6b81>Custom disc tracks can only be played by using the disc in a Custom Jukebox.</color>"
+  disc-only: "<color:#ff6b81>Custom disc tracks can only be played by putting the disc in a jukebox.</color>"
   # /femjukebox play, gui, pause, resume, stop or shuffle without femjukebox.personal (or femjukebox.admin).
   personal-locked: "<color:#ff6b81>Personal music is a tier reward.</color> <color:#a1a1aa>You can still use jukeboxes.</color>"
   # A cover (an earnable song) the player hasn't unlocked. <title>

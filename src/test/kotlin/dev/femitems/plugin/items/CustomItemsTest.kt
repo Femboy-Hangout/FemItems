@@ -514,6 +514,32 @@ class CustomItemsTest {
     }
 
     @Test
+    fun `a pack download that stalls halfway reports instead of hanging`() {
+        // Headers and half the file, then nothing: before 2.66.1 the check waited forever and never reported.
+        val release = java.util.concurrent.CountDownLatch(1)
+        val http = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        http.createContext("/pack.zip") { exchange ->
+            exchange.sendResponseHeaders(200, 1000)
+            exchange.responseBody.write(ByteArray(500))
+            exchange.responseBody.flush()
+            release.await(20, java.util.concurrent.TimeUnit.SECONDS)
+            runCatching { exchange.close() }
+        }
+        http.executor = java.util.concurrent.Executors.newCachedThreadPool()
+        http.start()
+        try {
+            val started = System.currentTimeMillis()
+            val status = ExternalPackVerifier.verify("http://127.0.0.1:${http.address.port}/pack.zip", "x", java.time.Duration.ofSeconds(1))
+            val took = System.currentTimeMillis() - started
+            assertTrue(status is ExternalPackStatus.Unreachable, "expected Unreachable, got $status")
+            assertTrue(took < 10_000, "the check took ${took} ms despite a 1 s deadline")
+        } finally {
+            release.countDown()
+            http.stop(0)
+        }
+    }
+
+    @Test
     fun `pack status messages tell the admin what to do`() {
         val plain = PlainTextComponentSerializer.plainText()
         assertEquals(

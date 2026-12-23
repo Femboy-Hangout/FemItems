@@ -229,7 +229,7 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
      * mode: external — downloads the configured link on the AsyncScheduler and compares it with the built pack.
      * Players only get the link once it matches; [report] receives the outcome (e.g. the reloading admin).
      */
-    fun checkExternalPack(report: (Component) -> Unit) {
+    fun checkExternalPack(report: (Component) -> Unit, retry: Boolean = true) {
         val loaded = current
         val pack = loaded.resourcePack
         if (loaded.settings.mode != PackMode.EXTERNAL || pack == null) return
@@ -251,7 +251,16 @@ class CustomItemService(private val plugin: JavaPlugin) : Listener {
                     "The pack at ${status.url} is outdated (sha1 ${status.remoteSha1}, expected ${pack.sha1}); " +
                         "upload the new $packFile and update resource-pack.url. Players are not sent the old link.",
                 )
-                is ExternalPackStatus.Unreachable -> plugin.logger.warning("Could not download the pack from ${status.url}: ${status.reason}.")
+                is ExternalPackStatus.Unreachable -> {
+                    plugin.logger.warning("Could not download the pack from ${status.url}: ${status.reason}.")
+                    // One more try: a link that only stalled once shouldn't leave players without the pack.
+                    if (retry && plugin.isEnabled) {
+                        plugin.logger.info("Checking the pack again in 30 seconds.")
+                        plugin.server.asyncScheduler.runDelayed(plugin, { _ ->
+                            if (current === loaded) checkExternalPack(report, retry = false)
+                        }, 30, java.util.concurrent.TimeUnit.SECONDS)
+                    }
+                }
                 else -> Unit
             }
             report(Messages.packStatus(status, packFile.fileName.toString()))

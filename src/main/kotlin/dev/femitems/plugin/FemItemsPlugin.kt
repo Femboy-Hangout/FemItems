@@ -616,7 +616,7 @@ class FemItemsPlugin : JavaPlugin(), Listener {
         val result = loadContent()
         if (result is LoadResult.Loaded) {
             applyContent(result.content)
-            customItems.checkExternalPack { } // outcome is logged; runs on the AsyncScheduler
+            customItems.checkExternalPack({ }) // outcome is logged; runs on the AsyncScheduler
         }
     }
 

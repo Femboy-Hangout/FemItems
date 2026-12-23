@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.66.0 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.66.1 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -749,3 +749,11 @@ This file is the project's running notes for developers. Update it in the same c
 - Tested: `verify -P live-test` on Paper + Folia on the merged code.
 
 - Live (2026-12-23 19:32): femitems-2.66.0.jar (2.65.0 deleted, none kept), one `plm reload FemItems`: 149 items, 31 mob rules, 62 recipes, 36 songs, pack verified at once (sha1 unchanged), no missing settings (the 22 jukebox texts were added before), Floodgate crossplay hooks active. The live Mystery Disc in `contents/custom/jukebox.yml` is now `music_disc_5` + `jukebox-playable: false` + `max-stack-size: 16`.
+
+## Pack check can't hang any more (2.66.1, 2026-12-23)
+
+- Cause of the silent pack check after the 2.64.0 reload: `ExternalPackVerifier`'s 30 s request timeout only covers the response headers; reading the 10 MB body had no limit, so a download that stalled halfway hung forever, `externalStatus` stayed `Checking` and players weren't sent the pack until `/femitems pack`.
+- Fix: `verify` has an overall deadline (60 s, `DEADLINE`): a watchdog shuts the HttpClient down, which aborts the read, and the result is `Unreachable("no complete download within 60 s")`; runtime exceptions also end as `Unreachable` instead of killing the task. An unreachable check (startup, reload or `/femitems pack`) is retried once after 30 s (`checkExternalPack(report, retry)`), skipped if a newer load replaced it.
+- Also: `jukebox.disc-only` said disc tracks play "in a Custom Jukebox", which refuses them; it now says "in a jukebox".
+- Tested: `CustomItemsTest` "a pack download that stalls halfway reports instead of hanging" (local server sends half the file and stalls; a 1 s deadline returns Unreachable quickly) and `verify -P live-test` on Paper + Folia.
+

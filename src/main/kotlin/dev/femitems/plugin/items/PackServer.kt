@@ -114,12 +114,31 @@ object ExternalPackVerifier {
         .connectTimeout(Duration.ofSeconds(10))
         .build()
 
-    fun verify(url: String, expectedSha1: String): ExternalPackStatus {
+    /** How long the whole check may take; the request timeout alone only covers the response headers. */
+    val DEADLINE: Duration = Duration.ofSeconds(60)
+
+    /**
+     * [deadline] bounds the whole download, body included: reading the body has no timeout of its own, so a download
+     * that stalls halfway would otherwise hang forever and never report. When it runs out the client is shut down,
+     * which aborts the read.
+     */
+    fun verify(url: String, expectedSha1: String, deadline: Duration = DEADLINE): ExternalPackStatus {
         if (url.isBlank()) return ExternalPackStatus.NotConfigured
         val client = newClient()
+        val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watchdog = java.util.concurrent.CompletableFuture.runAsync(
+            { timedOut.set(true); client.shutdownNow() },
+            java.util.concurrent.CompletableFuture.delayedExecutor(deadline.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS),
+        )
         try {
-            return download(client, url, expectedSha1)
+            val status = download(client, url, expectedSha1)
+            return if (timedOut.get() && status !is ExternalPackStatus.Verified && status !is ExternalPackStatus.Outdated) {
+                ExternalPackStatus.Unreachable(url, "no complete download within ${deadline.seconds} s")
+            } else {
+                status
+            }
         } finally {
+            watchdog.cancel(false)
             client.shutdownNow()
             client.close()
         }
@@ -158,6 +177,9 @@ object ExternalPackVerifier {
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
             ExternalPackStatus.Unreachable(url, "interrupted")
+        } catch (e: RuntimeException) {
+            // e.g. the client shut down by the deadline mid-request; never let the check die without a result.
+            ExternalPackStatus.Unreachable(url, e.message ?: e.javaClass.simpleName)
         }
     }
 }
