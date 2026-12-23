@@ -701,7 +701,7 @@ This file is the project's running notes for developers. Update it in the same c
 - Guessed names worth a check: "Can We Fix It - Bob the Builder", "Looney Tunes Theme - Warner Bros.", "Astronomia (Coffin Dance) - Vicetone & Tony Igy", "Nyan Cat - daniwell", "We Are Number One - LazyTown".
 - Song ids changed, so a disc mapped to an old cover id (admin-only `/femjukebox disc`/`map`) no longer plays.
 - Later the same day: femitems-2.63.0.jar went on live (one `plm reload FemItems`: 36 songs, pack verified; the old FemItems jars were deleted, none kept), then the 8 originals were moved to `gnbs/originals/` and the 24 covers to `gnbs/covers/` (no loose files left, 36 songs, no warnings). The reload re-converted every `.nbs`, so the `.gnbs` files now carry their credits. `player-jukebox.groups: [originals]` was added to live's jukebox/config.yml (add-only, the jar's default; the old file is in the backup folder).
-- Players now need `femjukebox.personal` for `/femjukebox play` and `gui` (2.62.0); the economy tiers don't hand it out yet.
+- Players now need `femjukebox.personal` for `/femjukebox play` and `gui` (2.62.0); economy tier III hands it out (live since 2026-12-23).
 
 ## Covers credit their arranger (2.63.1, 2026-12-23)
 
@@ -736,7 +736,7 @@ This file is the project's running notes for developers. Update it in the same c
 - The example Mystery Disc is now `material: music_disc_5` + `jukebox-playable: false` + `max-stack-size: 16` (records stack to 1), so it and the Disc Fragment (`disc_fragment_5`) look like the vanilla disc and its fragment. Why: the disc should look like a disc, the fragment like a piece of it.
 - Tested: `CustomItemsTest` (the option and its error) and `verify -P live-test` on Paper + Folia: C9f gives two stacked discs (`jukebox_playable` removed on the client), redeems, and a vanilla jukebox right-clicked with the disc stays empty.
 - Live messages.yml: the 22 jukebox texts missing since 2.62.0 were added from the jar's copy (add-only, next to the same keys as in the jar's file; old file `messages-before-2.64-texts.yml.bak`).
-- Tier suggestion for `femjukebox.personal`: tier III (ƒ7,500), next to "no /home warmup" (quality of life, mid-ladder). Not applied.
+- `femjukebox.personal` is a tier III reward (ƒ7,500), next to "no /home warmup" (quality of life, mid-ladder). Live since 2026-12-23.
 
 ## Jukebox menu buttons without lore (2.65.1, 2026-12-23)
 
@@ -758,4 +758,4 @@ This file is the project's running notes for developers. Update it in the same c
 - Tested: `CustomItemsTest` "a pack download that stalls halfway reports instead of hanging" (local server sends half the file and stalls; a 1 s deadline returns Unreachable quickly) and `verify -P live-test` on Paper + Folia.
 
 - Live (2026-12-23 20:35): femitems-2.66.1.jar (2.66.0 deleted), one `plm reload FemItems`: 149 items, 31 rules, 62 recipes, 36 songs, pack verified within a second. Live messages.yml `jukebox.disc-only` changed to the new text (it had the old default).
-- Not done: `femjukebox.personal` isn't in FemEconomy's `tiers.yml` on live yet (suggested: tier III). Players who already have tier III or higher would also need it given once by hand (`lp user <name> permission set femjukebox.personal true`), since tier commands only run on upgrade.
+- 2026-12-23: the economy tiers went live with `femjukebox.personal` in tier III's commands. Nobody was above tier I before, so no one needed it by hand.
