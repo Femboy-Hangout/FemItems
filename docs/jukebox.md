@@ -61,18 +61,20 @@ All the wording is under `jukebox.credits` in `messages.yml` (`cover-of`, `arran
 | `/femjukebox` | — | Shows the command list. |
 | `/femjukebox gui` | `femjukebox.personal` | Opens your personal music controls and the song list (titled "Jukebox"; not tied to a jukebox block). |
 | `/femjukebox songs` | — | Lists songs, one line per group once songs are in group folders (admins also see resource-pack disc tracks). |
-| `/femjukebox play <song>` | `femjukebox.personal` | Plays a song only you can hear (see [Personal music](#personal-music)). Disc-only tracks require `femjukebox.admin`. |
+| `/femjukebox play <song>` | `femjukebox.personal` | Plays a note block song only you can hear (see [Personal music](#personal-music)): free songs and the covers you've unlocked. Resource-pack disc tracks only play in a jukebox. |
 | `/femjukebox pause` / `resume` / `stop` / `shuffle` | `femjukebox.personal` | Controls your personal music; shuffle picks a random song when one ends. |
 | `/femjukebox give [player] [amount] [admin\|custom]` | `femjukebox.admin` | Gives jukeboxes: an **Admin Jukebox** (the default; every song) or a **Custom Jukebox** (`custom`; the craftable one with its own songs). |
 | `/femjukebox disc <song> [player]` | `femjukebox.admin` | Gives a disc mapped to a song. |
 | `/femjukebox map <song>` | `femjukebox.admin` | Maps the item in your main hand to a song, keeping its look and other data. |
+| `/femjukebox unlock <player> <song>` / `lock <player> <song>` | `femjukebox.admin` | Adds a cover to a player's library, or takes it out. Online players only. |
+| `/femjukebox library <player>` | `femjukebox.admin` | Lists the covers a player has unlocked. Online players only. |
 | `/femjukebox reload` | `femjukebox.admin` | Converts NBS imports and reloads songs and jukebox settings. |
 
 `femjukebox.admin` defaults to operators. Song IDs with spaces must be quoted (`/femjukebox play "My Song"`); tab completion does this for you.
 
 ## Personal music
 
-`/femjukebox play` and `/femjukebox gui` play music that **only you hear**. The sound comes from where you stand and follows you, and nobody near you hears it. Jukebox blocks are still shared: everyone within the `radius` hears them.
+`/femjukebox play` and `/femjukebox gui` play music that **only you hear**. The sound comes from where you stand and follows you, and nobody near you hears it. Jukebox blocks are still shared: everyone within the `radius` hears them. Personal music is note block songs only (resource-pack disc tracks are physical discs, so they play in a jukebox, for admins too), and only the songs you have: every song outside the [earnable groups](#earning-covers) plus the covers in your library.
 
 Personal music needs `femjukebox.personal`. Nobody has it by default (`femjukebox.admin` holders do), so a server can hand it out, for example as a tier reward:
 
@@ -81,6 +83,29 @@ lp user <player> permission set femjukebox.personal true
 ```
 
 Without it, `/femjukebox play`, `gui`, `pause`, `resume`, `stop` and `shuffle` answer with `jukebox.personal-locked` from `messages.yml` ("Personal music is a tier reward. You can still use jukeboxes."), `/femjukebox help` lists only `songs`, and the `/settings` Music page is hidden. Everyone can still use vanilla and Custom Jukeboxes. The permission is checked each time, so giving or taking it works at once, without rejoining.
+
+## Earning covers
+
+Covers have to be earned one by one; every other song is free. Each player has a **song library** of the covers they've unlocked. It decides what they can pick in personal music and at a Custom Jukebox, whoever's jukebox it is; everyone nearby still hears what they pick. Covers you don't have show up greyed out with how to get them, and the group button says how many you've unlocked ("3 of 24 unlocked"). Admins (`femjukebox.admin`) have every cover, and the Admin Jukebox plays everything as before.
+
+**Mystery Discs** unlock them:
+
+1. **Disc Fragments** drop from FemMobs mobs (any profile mob: events, invasions, bosses, dungeons; and structure mobs). The example rule gives a 6% chance per kill, only for a player's own kill with at least a quarter of the damage, and at most 5 fragments per player per hour. Fragments can be traded.
+2. **8 Disc Fragments around a note block** craft a Mystery Disc. It's bound to whoever crafts it (`personal: true`, its tooltip says so): it can't be dropped, stored or handed over.
+3. **Right-click it** to unlock a random cover you don't have yet. It's used up, and it tells you where to play the song: with `/femjukebox play` if you have personal music, or in a Custom Jukebox. One redemption per player every 24 hours (`mystery-disc.cooldown-hours`); another disc waits in your inventory until then. Once you have every cover it refuses and you keep the disc.
+
+The items, drop rule and recipe aren't on a new server; copy them from [examples/jukebox/mystery-discs/](examples/jukebox/mystery-discs/) (the items into a content pack, the rule into `drops/`, the recipe into `recipes/`). The example items use a glowing disc fragment and Heart of the Sea as their icons, so no resource-pack change is needed; add textures if you want your own. In `jukebox/config.yml`:
+
+```yaml
+library:
+  earnable-groups:      # groups players unlock one by one; everything else is free
+    - covers
+mystery-disc:
+  item: custom:mystery_disc   # the content-pack item that is a Mystery Disc
+  cooldown-hours: 24          # 0 = no wait
+```
+
+The library is saved on the player. Staff can change it with `/femjukebox unlock` / `lock` and look at it with `/femjukebox library` (online players). Texts: `jukebox.song-locked`, `mystery-*` and `library*` in `messages.yml`.
 
 ## Music settings in FemCore's `/settings`
 
@@ -94,7 +119,7 @@ There are three kinds of jukebox:
 | :--- | :--- | :--- |
 | **Vanilla jukebox** | Crafted as usual | Works exactly like vanilla, plus [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. |
 | **Admin Jukebox** | `/femjukebox give [player] [amount]` | All music: every song, plain vanilla discs, mapped discs and resource-pack discs, plus the admin **Custom discs** page for admins and [disc storage and a playlist](#disc-storage-and-playlists) when that is switched on. Only players with `femjukebox.use.admin` or `femjukebox.admin` (both op by default) can use one; anyone else gets a message when right-clicking it. Jukeboxes and items from before 2.55.0 (called Custom Jukebox then) are Admin Jukeboxes. |
-| **Custom Jukebox** | Crafted, once you add its recipe (see below), or `/femjukebox give [player] [amount] custom` | Only the groups in `player-jukebox.groups` (Originals by default) and the single songs in `player-jukebox.songs` of `jukebox/config.yml`: its menu lists only those, it refuses discs of other songs (with a message), and shuffle only picks from them. |
+| **Custom Jukebox** | Crafted, once you add its recipe (see below), or `/femjukebox give [player] [amount] custom` | The groups in `player-jukebox.groups` (Originals by default), the single songs in `player-jukebox.songs` of `jukebox/config.yml`, and the covers the player picking a song has unlocked: it refuses discs of other songs (with a message), and shuffle only picks from them. |
 
 The Custom Jukebox is a content-pack item, so it shows up in `/items` with its recipe once both are added. Add it to your `items.yml` (the id must match `player-jukebox.item`, `custom:custom_jukebox` by default) with `material: jukebox`, for example:
 
@@ -121,7 +146,7 @@ player-jukebox:
 
 Breaking a jukebox drops the same kind again. An Admin Jukebox only drops as one for players with `femjukebox.admin`; anyone else gets a plain jukebox, so admin jukeboxes don't spread.
 
-The menu's top row has a button for each song group the jukebox has songs in (with how many), then **Custom discs** for admins on an Admin Jukebox or in `/femjukebox gui`. Each group's page has 45 songs a page, with **Previous page** / **Next page** buttons when there are more.
+The menu's top row has a button for each song group the jukebox has songs in (with how many, or how many you've unlocked), then **Custom discs** for admins on an Admin Jukebox. A Custom Jukebox also lists the covers, each player's own unlocked ones playable (see [Earning covers](#earning-covers)). Each group's page has 45 songs a page, with **Previous page** / **Next page** buttons when there are more.
 
 ## Disc storage and playlists
 

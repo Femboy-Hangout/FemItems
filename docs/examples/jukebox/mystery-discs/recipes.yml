@@ -1,0 +1,12 @@
+# The Mystery Disc recipe: 8 Disc Fragments around a note block. Copy into a file in plugins/FemItems/recipes/.
+mystery_disc:
+  type: shaped
+  shape:
+    - "FFF"
+    - "FNF"
+    - "FFF"
+  ingredients:
+    F: custom:disc_fragment
+    N: NOTE_BLOCK
+  result:
+    item: custom:mystery_disc

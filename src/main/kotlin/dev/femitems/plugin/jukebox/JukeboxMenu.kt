@@ -113,13 +113,32 @@ class JukeboxMenu(
         }
     }
 
-    /** The songs a jukebox of [tier] lists and plays (personal playback, [tier] null, has them all). */
-    private fun songsFor(tier: JukeboxTier?): List<Song> {
+    /**
+     * The songs a jukebox of [tier] lists (personal playback: [tier] null): every note song on an Admin Jukebox and
+     * in personal music, a Custom Jukebox's own songs plus the earnable ones (covers). Locked ones are shown greyed.
+     */
+    private fun listedFor(tier: JukeboxTier?): List<Song> {
         val all = music.catalog.noteSongs
         if (tier != JukeboxTier.PLAYER) return all
         val current = settings()
-        return all.filter(current::playerMayPlay)
+        return all.filter { current.playerMayPlay(it) || !SongLibrary.isFree(it, current) }
     }
+
+    /**
+     * Whether [player] may pick [song] at a jukebox of [tier]: anything on an Admin Jukebox; a Custom Jukebox's own
+     * songs, or an earnable song in the player's library; in personal music, free songs and their library.
+     */
+    private fun mayPick(player: Player, tier: JukeboxTier?, song: Song): Boolean {
+        val current = settings()
+        return when (tier) {
+            JukeboxTier.ADMIN -> true
+            JukeboxTier.PLAYER -> current.playerMayPlay(song) || (!SongLibrary.isFree(song, current) && SongLibrary.has(player, song, current))
+            null -> SongLibrary.has(player, song, current)
+        }
+    }
+
+    /** The songs [player] may pick at a jukebox of [tier]. */
+    private fun songsFor(tier: JukeboxTier?, player: Player): List<Song> = listedFor(tier).filter { mayPick(player, tier, it) }
 
     private fun show(player: Player, jukebox: BlockPos?, page: Page, snapshot: JukeboxSnapshot?, index: Int = 0, group: String? = null) {
         val tier = snapshot?.tier
@@ -147,14 +166,17 @@ class JukeboxMenu(
                     MessageTexts.words(if (music.isShuffling(player.uniqueId)) "jukebox.menu.shuffle-on" else "jukebox.menu.shuffle-off")), MenuAction.ToggleShuffle)
                 put(14, button(Material.BARRIER, MessageTexts.words("jukebox.menu.stop")), MenuAction.Stop)
                 // The top row: one button per song group this jukebox has songs in, then the admin Custom discs page
-                // (a Custom Jukebox only plays its own songs, so it has none). Centred, every other slot.
+                // (a Custom Jukebox only plays its own songs, and personal music only note songs, so they have
+                // none). Centred, every other slot. A group with locked songs says how many are unlocked.
                 val groupButtons = ArrayList<Pair<ItemStack, MenuAction>>()
-                for ((group, songs) in SongGroups.grouped(songsFor(tier))) {
-                    groupButtons += button(SongCredits.groupIcon(group), SongCredits.groupName(group),
-                        MessageTexts.words("jukebox.menu.group-songs", "count" to songs.size)) to MenuAction.Open(Page.SONGS, 0, group)
+                for ((group, songs) in SongGroups.grouped(listedFor(tier))) {
+                    val open = songs.count { mayPick(player, tier, it) }
+                    val lore = if (open < songs.size) MessageTexts.words("jukebox.menu.group-unlocked", "count" to open, "total" to songs.size)
+                        else MessageTexts.words("jukebox.menu.group-songs", "count" to songs.size)
+                    groupButtons += button(SongCredits.groupIcon(group), SongCredits.groupName(group), lore) to MenuAction.Open(Page.SONGS, 0, group)
                 }
                 if (groupButtons.isEmpty()) groupButtons += button(Material.BOOK, MessageTexts.words("jukebox.menu.browse")) to MenuAction.Open(Page.SONGS)
-                if (admin && tier != JukeboxTier.PLAYER) {
+                if (admin && tier == JukeboxTier.ADMIN) {
                     groupButtons += button(Material.MUSIC_DISC_PIGSTEP, MessageTexts.words("jukebox.menu.custom-discs")) to MenuAction.Open(Page.CUSTOM_DISCS)
                 }
                 for ((slot, entry) in groupSlots(groupButtons.size).zip(groupButtons)) put(slot, entry.first, entry.second)
@@ -172,13 +194,23 @@ class JukeboxMenu(
                 val adminOnly = page == Page.CUSTOM_DISCS
                 val songs = when {
                     adminOnly -> music.catalog.customDiscSongs
-                    group != null -> songsFor(tier).filter { it.group == group }
-                    else -> songsFor(tier)
+                    group != null -> listedFor(tier).filter { it.group == group }
+                    else -> listedFor(tier)
                 }
                 // 45 songs a page, with Previous / Back / Next on the bottom row.
                 val pages = ((songs.size + SONGS_PER_PAGE - 1) / SONGS_PER_PAGE).coerceAtLeast(1)
                 val current = index.coerceIn(0, pages - 1)
                 for ((slot, song) in songs.drop(current * SONGS_PER_PAGE).take(SONGS_PER_PAGE).withIndex()) {
+                    if (!adminOnly && !mayPick(player, tier, song)) {
+                        // Locked: greyed out, with how to unlock it, and not clickable.
+                        put(slot, ItemStack(Material.GRAY_DYE).apply {
+                            editMeta {
+                                it.displayName(JukeboxItems.plain(song.title, NamedTextColor.GRAY))
+                                it.lore(SongCredits.lore(song) + JukeboxItems.plain(MessageTexts.words("jukebox.menu.locked"), NamedTextColor.RED))
+                            }
+                        }, null)
+                        continue
+                    }
                     put(slot, ItemStack(JukeboxItems.discMaterial(song)).apply {
                         editMeta {
                             it.displayName(JukeboxItems.plain(song.title))
@@ -280,18 +312,22 @@ class JukeboxMenu(
                 if (jukebox == null) {
                     // The permission may have been taken away while the menu was open.
                     if (!JukeboxFeature.mayPlayPersonal(player)) return player.sendMessage(JukeboxMessages.personalLocked())
-                    music.play(player, song)
+                    if (song.isResourcePackTrack) return player.sendMessage(JukeboxMessages.discOnlyTrack())
+                    if (!mayPick(player, null, song)) return player.sendMessage(JukeboxMessages.songLocked(song.title))
+                    music.play(player, song, null, songsFor(null, player).mapTo(HashSet(), Song::id))
                 } else {
-                    // Choosing a song at a jukebox replaces (ejects) whatever disc it holds.
+                    // The library lives on the player, so read what a Custom Jukebox lets them pick here, then go to
+                    // the block's thread. Choosing a song at a jukebox replaces (ejects) whatever disc it holds.
+                    val customAllowed = songsFor(JukeboxTier.PLAYER, player).mapTo(HashSet(), Song::id)
                     onRegion(jukebox) { block ->
                         val state = block.state as? Jukebox ?: return@onRegion
                         val tier = JukeboxItems.tierOf(state) ?: return@onRegion
-                        if (tier == JukeboxTier.PLAYER && !settings().playerMayPlay(song)) {
+                        if (tier == JukeboxTier.PLAYER && song.id !in customAllowed) {
                             player.sendMessage(JukeboxMessages.notOnThisJukebox())
                             return@onRegion
                         }
                         takeDisc(block)?.let { ejectOnTop(block, it) }
-                        music.play(player, song, JukeboxStart(jukebox, volumeOf(state), null, allowedFor(tier)))
+                        music.play(player, song, JukeboxStart(jukebox, volumeOf(state), null, if (tier == JukeboxTier.PLAYER) customAllowed else null))
                     }
                 }
             }
@@ -340,8 +376,9 @@ class JukeboxMenu(
     private fun mayUseAdminJukebox(player: Player): Boolean =
         player.hasPermission(JukeboxFeature.USE_ADMIN_JUKEBOX_PERMISSION) || player.hasPermission(JukeboxFeature.ADMIN_PERMISSION)
 
-    private fun allowedFor(tier: JukeboxTier): Set<String>? =
-        if (tier == JukeboxTier.PLAYER) songsFor(tier).mapTo(HashSet(), Song::id) else null
+    /** What shuffle may pick at a jukebox of [tier] that [player] started: a Custom Jukebox's songs for them, or all. */
+    private fun allowedFor(tier: JukeboxTier, player: Player): Set<String>? =
+        if (tier == JukeboxTier.PLAYER) songsFor(tier, player).mapTo(HashSet(), Song::id) else null
 
     /** Top-row slots for [count] group buttons: centred with a gap between them, or side by side when more than 5. */
     private fun groupSlots(count: Int): List<Int> =
@@ -387,8 +424,9 @@ class JukeboxMenu(
             show(player, pos, Page.HOME, snapshot)
             return
         }
-        // A Custom Jukebox only takes discs of its own songs; anything else stays in the hand.
-        if (snapshot.tier == JukeboxTier.PLAYER && !settings().playerMayPlay(track)) {
+        // A Custom Jukebox only takes discs of its own songs (and covers the player unlocked); anything else stays in
+        // the hand. (A right-click runs on the thread that owns both the player and the block.)
+        if (snapshot.tier == JukeboxTier.PLAYER && !mayPick(player, JukeboxTier.PLAYER, track)) {
             player.sendMessage(JukeboxMessages.notOnThisJukebox())
             show(player, pos, Page.HOME, snapshot)
             return
@@ -402,7 +440,7 @@ class JukeboxMenu(
         pdc.set(JukeboxKeys.INSERTED_TOKEN, PersistentDataType.STRING, token)
         state.update(true, false)
         if (player.gameMode != GameMode.CREATIVE) inventory.setItem(hand, held.subtract())
-        music.play(player, track, JukeboxStart(pos, snapshot.volume, token, allowedFor(snapshot.tier)))
+        music.play(player, track, JukeboxStart(pos, snapshot.volume, token, allowedFor(snapshot.tier, player)))
     }
 
     @EventHandler(ignoreCancelled = true)

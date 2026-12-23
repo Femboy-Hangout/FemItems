@@ -777,4 +777,42 @@ class ConfigParserTest {
         assertFalse(dev.femitems.plugin.items.effectLands(isPlayer = true, affectPlayers = false))
         assertTrue(dev.femitems.plugin.items.effectLands(isPlayer = true, affectPlayers = true))
     }
+
+    @Test
+    fun `entity-tag takes a list with wildcards, and exclude-tags keeps mobs out`() {
+        // The Mystery Disc example (docs/examples/jukebox/mystery-discs): fragments from every FemMobs mob.
+        fun text(name: String) = checkNotNull(javaClass.classLoader.getResourceAsStream("jukebox/mystery-discs/$name")).reader().readText()
+        fun indented(t: String) = t.lines().joinToString("\n") { "  $it" }
+        val yaml = YamlConfiguration().apply {
+            loadFromString("mobs:\n" + indented(text("drops.yml")) + "\nrecipes:\n" + indented(text("recipes.yml")))
+        }
+        val parsed = ConfigParser.parse(yaml, testMaxStackSize, testEnchantmentValidator,
+            customItems = mapOf("custom:disc_fragment" to Material.PAPER, "custom:mystery_disc" to Material.PAPER))
+        val rule = parsed.mobRules.single()
+        assertEquals(listOf("femmobs.profile.*", "femmobs.structure", "femmobs.instance"), rule.entityTags)
+        assertEquals("femmobs.profile.*", rule.entityTag)
+        assertEquals(listOf("femmobs.simulation", "femmobs.npc", "femmobs.trader", "femmobs.body"), rule.excludeTags)
+        assertEquals(Triple(true, 0.25, 5), Triple(rule.playerKillOnly, rule.minPlayerDamage, rule.maxPerHour))
+        assertEquals("custom:disc_fragment", rule.drops.single().customItem)
+        assertEquals(listOf("mystery_disc"), parsed.recipes.map { it.id })
+
+        fun matches(vararg tags: String) = ConfigParser.matchesRule(rule, EntityType.ZOMBIE, null, tags.toSet())
+        assertTrue(matches("femmobs.profile.grunt", "forsaken.grunt"))
+        assertTrue(matches("femmobs.structure", "femmobs.structure.woodland_mansion"))
+        assertTrue(matches("femmobs.instance"))
+        assertFalse(matches("forsaken.grunt"), "the prefix must match from the start")
+        assertFalse(matches("femmobs.profilex"))
+        assertFalse(matches("femmobs.profile.grunt", "femmobs.simulation"), "balance-test mobs are excluded")
+        assertFalse(matches("femmobs.npc", "femmobs.profile.guide"))
+        assertFalse(matches(), "untagged vanilla mobs never match")
+
+        // A single tag still works as before, and exclude-tags also take wildcards.
+        val single = YamlConfiguration().apply {
+            loadFromString("mobs:\n  r:\n    entity: ANY\n    entity-tag: forsaken.grunt\n    exclude-tags: femmobs.event.*\n    drops:\n      - { material: STONE, chance: 1 }\n")
+        }
+        val one = ConfigParser.parse(single, testMaxStackSize, testEnchantmentValidator).mobRules.single()
+        assertEquals(listOf("forsaken.grunt"), one.entityTags)
+        assertTrue(ConfigParser.matchesRule(one, EntityType.ZOMBIE, null, setOf("forsaken.grunt")))
+        assertFalse(ConfigParser.matchesRule(one, EntityType.ZOMBIE, null, setOf("forsaken.grunt", "femmobs.event.grunt_invasion")))
+    }
 }

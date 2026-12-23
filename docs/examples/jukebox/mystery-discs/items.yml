@@ -1,0 +1,24 @@
+# Mystery Discs (see docs/jukebox.md, "Earning covers"): put these in a content pack, e.g.
+# plugins/FemItems/contents/custom/jukebox.yml. The ids must match the drop rule and recipe next to this file, and
+# mystery-disc.item in jukebox/config.yml. Without a texture an item keeps its base item's icon, so these work with
+# no resource-pack change; add `texture:` lines (and the PNGs) for your own icons.
+# The base items are safe: custom items never work as their base item in vanilla recipes (so a fragment can't make
+# Music Disc 5), and a Mystery Disc isn't a music disc, so it never goes into a jukebox.
+items:
+  disc_fragment:
+    material: disc_fragment_5
+    glow: true
+    name: "<gradient:#ff7eb6:#c084fc>Disc Fragment</gradient>"
+    lore:
+      - "<gray>A piece of a song, dropped by FemMobs mobs."
+      - "<gray>8 around a note block make a Mystery Disc."
+  mystery_disc:
+    material: heart_of_the_sea
+    glow: true
+    # Bound to whoever crafts it: it can't be dropped, stored or handed over.
+    personal: true
+    name: "<gradient:#ff7eb6:#c084fc>Mystery Disc</gradient>"
+    lore:
+      - "<gray>Right-click to unlock a random cover"
+      - "<gray>you don't have yet (one a day)."
+      - "<red>Player bound: it can't be traded or stored."

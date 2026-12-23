@@ -35,3 +35,14 @@ player-jukebox:
 #     original-author: "Who made the real song (makes it a cover)"
 #     description: "A short line, like the genre"
 credits: {}
+# Song library: players unlock the songs of these groups one by one (with Mystery Discs or /femjukebox unlock); every
+# other song is free. Personal music and the Custom Jukebox only offer a player the ones they unlocked.
+library:
+  earnable-groups:
+    - covers
+# Mystery Discs: right-clicking one unlocks a random song from the earnable groups that the player doesn't have yet.
+mystery-disc:
+  # The content-pack item (items.yml) that is a Mystery Disc. Make it personal: true so it's bound to its crafter.
+  item: custom:mystery_disc
+  # Hours a player waits between two redemptions (0 = no wait).
+  cooldown-hours: 24

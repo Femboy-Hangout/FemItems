@@ -42,6 +42,13 @@ data class MobRule(
     val minPlayerDamage: Double = 0.0,
     /** At most this many kills per player per hour give this rule's drops (null = no limit). */
     val maxPerHour: Int? = null,
+    /**
+     * Every tag `entity-tag` lists (a mob needs one of them); a tag ending in `*` matches any tag starting with the
+     * rest. [entityTag] is the first.
+     */
+    val entityTags: List<String> = listOfNotNull(entityTag),
+    /** `exclude-tags`: a mob with one of these (same `*` rule) never matches. */
+    val excludeTags: List<String> = emptyList(),
 )
 
 data class ItemDefinition(

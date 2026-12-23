@@ -33,6 +33,44 @@ object JukeboxMessages {
     fun playersOnly(): Component = render("players-only")
     fun discOnlyTrack(): Component = render("disc-only")
     fun personalLocked(): Component = render("personal-locked")
+
+    /** A cover the player hasn't unlocked yet. */
+    fun songLocked(title: String): Component = render("song-locked", value("title", title))
+
+    /** A Mystery Disc unlocked [title]; [personal]: the player has personal music. */
+    fun mysteryUnlocked(title: String, personal: Boolean): Component =
+        render(if (personal) "mystery-unlocked-personal" else "mystery-unlocked-jukebox", value("title", title))
+
+    fun mysteryAllOwned(): Component = render("mystery-all-owned")
+
+    /** [millis] until the next redemption, as "5h 12m" / "12m" / "under a minute". */
+    fun mysteryCooldown(millis: Long): Component = render("mystery-cooldown", value("time", duration(millis)))
+
+    fun duration(millis: Long): String {
+        val minutes = (millis + 59_999) / 60_000
+        return when {
+            minutes < 1 -> "under a minute"
+            minutes < 60 -> "${minutes}m"
+            else -> "${minutes / 60}h ${minutes % 60}m"
+        }
+    }
+
+    /** `/femjukebox library <player>`: the unlocked songs of the earnable groups. */
+    fun library(player: String, titles: List<String>, total: Int): Component = render(
+        "library", value("player", player), value("count", titles.size), value("total", total),
+        if (titles.isEmpty()) Placeholder.component("list", MessageTexts.render("jukebox.songs-none")) else value("list", titles.joinToString(", ")),
+    )
+
+    /** `/femjukebox unlock|lock`; [changed] false: it already was. */
+    fun libraryChanged(unlock: Boolean, changed: Boolean, title: String, player: String): Component = render(
+        when {
+            unlock && changed -> "library-unlocked"
+            unlock -> "library-already-unlocked"
+            changed -> "library-locked"
+            else -> "library-not-unlocked"
+        },
+        value("title", title), value("player", player),
+    )
     fun holdItemToMap(): Component = render("hold-item")
 
     /** [separator]: ", " in chat; a Bedrock form lists one per line. */
@@ -114,6 +152,8 @@ object JukeboxMessages {
                 add("/femjukebox give [player] [amount] [admin|custom]" to "give")
                 add("/femjukebox disc <song> [player]" to "disc")
                 add("/femjukebox map <song>" to "map")
+                add("/femjukebox unlock | lock <player> <song>" to "unlock")
+                add("/femjukebox library <player>" to "library")
                 add("/femjukebox reload" to "reload")
             }
         }

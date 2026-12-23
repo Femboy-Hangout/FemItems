@@ -42,10 +42,13 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
                     Commands.argument("song", StringArgumentType.string()).suggests(songSuggestions).executes { ctx ->
                         ctx.asPersonalPlayer { player ->
                             val song = music.catalog.song(StringArgumentType.getString(ctx, "song"))
+                            val settings = feature.settings
                             when {
                                 song == null -> player.sendMessage(JukeboxMessages.unknownSong())
-                                song.isResourcePackTrack && !ctx.isAdmin() -> player.sendMessage(JukeboxMessages.discOnlyTrack())
-                                else -> music.play(player, song)
+                                // Personal music is note block songs only: disc tracks play in a jukebox, for admins too.
+                                song.isResourcePackTrack -> player.sendMessage(JukeboxMessages.discOnlyTrack())
+                                !SongLibrary.has(player, song, settings) -> player.sendMessage(JukeboxMessages.songLocked(song.title))
+                                else -> music.play(player, song, null, feature.personalSongs(player).mapTo(HashSet(), Song::id))
                             }
                         }
                     },
@@ -73,6 +76,24 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
                     .executes { ctx -> giveDisc(ctx, ctx.targetPlayer()) })))
             .then(admin("map").then(Commands.argument("song", StringArgumentType.string()).suggests(songSuggestions)
                 .executes { ctx -> ctx.asPlayer { player -> mapHeld(player, StringArgumentType.getString(ctx, "song")) } }))
+            // A player's song library (online players; it's saved on the player).
+            .then(admin("unlock").then(Commands.argument("player", ArgumentTypes.player())
+                .then(Commands.argument("song", StringArgumentType.string()).suggests(earnableSuggestions)
+                    .executes { ctx -> changeLibrary(ctx, unlock = true) })))
+            .then(admin("lock").then(Commands.argument("player", ArgumentTypes.player())
+                .then(Commands.argument("song", StringArgumentType.string()).suggests(earnableSuggestions)
+                    .executes { ctx -> changeLibrary(ctx, unlock = false) })))
+            .then(admin("library").then(Commands.argument("player", ArgumentTypes.player()).executes { ctx ->
+                val target = ctx.targetPlayer() ?: return@executes ctx.reply(JukeboxMessages.playersOnly())
+                val sender = ctx.source.sender
+                target.scheduler.run(plugin, {
+                    val settings = feature.settings
+                    val earnable = music.catalog.noteSongs.filterNot { SongLibrary.isFree(it, settings) }
+                    val owned = SongLibrary.owned(target)
+                    sender.sendMessage(JukeboxMessages.library(target.name, earnable.filter { it.id.lowercase() in owned }.map(Song::title), earnable.size))
+                }, null)
+                Command.SINGLE_SUCCESS
+            }))
             .then(admin("reload").executes { ctx ->
                 val sender = ctx.source.sender
                 feature.reloadAsync { result ->
@@ -116,9 +137,33 @@ class JukeboxCommands(private val plugin: JavaPlugin, private val feature: Jukeb
     private fun admin(name: String): LiteralArgumentBuilder<CommandSourceStack> =
         Commands.literal(name).requires { it.sender.hasPermission(JukeboxFeature.ADMIN_PERMISSION) }
 
+    /** The songs of the earnable groups, for `unlock` / `lock`. */
+    private val earnableSuggestions = SuggestionProvider<CommandSourceStack> { _, builder ->
+        val settings = feature.settings
+        val typed = builder.remainingLowerCase.removePrefix("\"")
+        for (song in music.catalog.noteSongs) {
+            if (!SongLibrary.isFree(song, settings) && song.id.lowercase().startsWith(typed)) builder.suggest(quoteIfNeeded(song.id))
+        }
+        builder.buildFuture()
+    }
+
+    /** `/femjukebox unlock|lock <player> <song>`; the library is changed on the target's thread. */
+    private fun changeLibrary(ctx: CommandContext<CommandSourceStack>, unlock: Boolean): Int {
+        val target = ctx.targetPlayer() ?: return ctx.reply(JukeboxMessages.playersOnly())
+        val song = music.catalog.song(StringArgumentType.getString(ctx, "song"))?.takeUnless(Song::isResourcePackTrack)
+            ?: return ctx.reply(JukeboxMessages.unknownSong())
+        val sender = ctx.source.sender
+        target.scheduler.run(plugin, {
+            val changed = if (unlock) SongLibrary.unlock(target, song.id) else SongLibrary.lock(target, song.id)
+            sender.sendMessage(JukeboxMessages.libraryChanged(unlock, changed, song.title, target.name))
+        }, null)
+        return Command.SINGLE_SUCCESS
+    }
+
     private val songSuggestions = SuggestionProvider<CommandSourceStack> { ctx, builder ->
         val admin = ctx.source.sender.hasPermission(JukeboxFeature.ADMIN_PERMISSION)
-        val songs = if (admin) music.catalog.all else music.catalog.noteSongs
+        // /femjukebox play takes note block songs only; disc and map also take resource-pack tracks.
+        val songs = if (admin && !ctx.input.trimStart('/').startsWith("femjukebox play")) music.catalog.all else music.catalog.noteSongs
         val typed = builder.remainingLowerCase.removePrefix("\"")
         for (song in songs) {
             if (song.id.lowercase().startsWith(typed)) builder.suggest(quoteIfNeeded(song.id))

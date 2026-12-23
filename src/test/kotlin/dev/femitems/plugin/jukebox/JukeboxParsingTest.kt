@@ -465,6 +465,59 @@ class JukeboxParsingTest {
     }
 
     @Test
+    fun `covers are earned one by one and Mystery Discs never give one you have`() {
+        fun song(id: String, group: String) = Song(id, id, 20f, 20, emptyList(), group = group)
+        val bundled = JukeboxSettings.from(YamlConfiguration.loadConfiguration(resource("jukebox/config.yml").reader()))
+        assertEquals(setOf(SongGroups.COVERS), bundled.earnableGroups)
+        assertEquals("custom:mystery_disc", bundled.mysteryDiscItem)
+        assertEquals(24 * 3_600_000L, bundled.mysteryDiscCooldownMillis)
+        val custom = JukeboxSettings.from(YamlConfiguration().apply {
+            set("library.earnable-groups", listOf(" Covers ", "Anime"))
+            set("mystery-disc.item", " Custom:Disc ")
+            set("mystery-disc.cooldown-hours", -3)
+        })
+        assertEquals(setOf("covers", "anime"), custom.earnableGroups)
+        assertEquals("custom:disc", custom.mysteryDiscItem)
+        assertEquals(0L, custom.mysteryDiscCooldownMillis)
+
+        // Only the earnable groups need unlocking.
+        assertTrue(SongLibrary.isFree(song("Pixel Sunrise", SongGroups.ORIGINALS), bundled))
+        assertTrue(SongLibrary.isFree(song("Loose", SongGroups.OTHER), bundled))
+        assertFalse(SongLibrary.isFree(song("All Star", SongGroups.COVERS), bundled))
+
+        val catalog = SongCatalog(listOf(song("a", "covers"), song("B", "covers"), song("c", "originals")).associateBy(Song::id) +
+            ("pack-x" to Song("pack-x", "x", 20f, 20, emptyList(), soundEvent = "a:b", group = SongGroups.CUSTOM_DISCS)))
+        assertEquals(listOf("a", "B"), SongLibrary.redeemable(catalog, emptySet(), bundled).map(Song::id))
+        assertEquals(listOf("a"), SongLibrary.redeemable(catalog, setOf("b"), bundled).map(Song::id), "owned ids are lower case")
+        assertEquals(emptyList(), SongLibrary.redeemable(catalog, setOf("a", "b"), bundled))
+
+        // The cooldown: none before the first redemption or with 0 hours.
+        val day = 24 * 3_600_000L
+        assertEquals(0L, SongLibrary.cooldownLeft(null, 1_000, day))
+        assertEquals(day - 1_000, SongLibrary.cooldownLeft(0, 1_000, day))
+        assertEquals(0L, SongLibrary.cooldownLeft(0, day + 5, day))
+        assertEquals(0L, SongLibrary.cooldownLeft(0, 1_000, 0))
+    }
+
+    @Test
+    fun `mystery disc and library messages read well`() {
+        val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+        assertEquals("[FemJukebox] Unlocked All Star! It's in your library: play it in a Custom Jukebox.",
+            plain.serialize(JukeboxMessages.mysteryUnlocked("All Star", personal = false)))
+        assertEquals("[FemJukebox] Unlocked All Star! It's in your library: play it with /femjukebox play or in a Custom Jukebox.",
+            plain.serialize(JukeboxMessages.mysteryUnlocked("All Star", personal = true)))
+        assertEquals("[FemJukebox] You can redeem another Mystery Disc in 5h 12m.", plain.serialize(JukeboxMessages.mysteryCooldown((5 * 60 + 12) * 60_000L)))
+        assertEquals("12m", JukeboxMessages.duration(11 * 60_000L + 1))
+        assertEquals("under a minute", JukeboxMessages.duration(0))
+        assertEquals("[FemJukebox] Lucy's library (1/24): All Star", plain.serialize(JukeboxMessages.library("Lucy", listOf("All Star"), 24)))
+        assertEquals("[FemJukebox] Unlocked All Star for Lucy.", plain.serialize(JukeboxMessages.libraryChanged(true, true, "All Star", "Lucy")))
+        assertEquals("[FemJukebox] Lucy doesn't have All Star.", plain.serialize(JukeboxMessages.libraryChanged(false, false, "All Star", "Lucy")))
+        assertTrue(plain.serialize(JukeboxMessages.songLocked("All Star")).contains("You haven't unlocked All Star yet."))
+        assertTrue(plain.serialize(JukeboxMessages.help(admin = true)).contains("/femjukebox library <player>"))
+        assertFalse(plain.serialize(JukeboxMessages.help(admin = false)).contains("/femjukebox unlock"))
+    }
+
+    @Test
     fun `credits show on tooltips and the now-playing bar`() {
         val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
         val cover = Song("x", "Song", 20f, 20, emptyList(), group = SongGroups.COVERS, author = "Arranger", originalAuthor = "The Band",

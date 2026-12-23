@@ -195,6 +195,21 @@ jukebox:
   disc-only: "<color:#ff6b81>Custom disc tracks can only be played by using the disc in a Custom Jukebox.</color>"
   # /femjukebox play, gui, pause, resume, stop or shuffle without femjukebox.personal (or femjukebox.admin).
   personal-locked: "<color:#ff6b81>Personal music is a tier reward.</color> <color:#a1a1aa>You can still use jukeboxes.</color>"
+  # A cover (an earnable song) the player hasn't unlocked. <title>
+  song-locked: "<color:#ff6b81>You haven't unlocked <white><title></white> yet.</color> <color:#a1a1aa>Redeem a Mystery Disc to unlock covers.</color>"
+  # Redeeming a Mystery Disc. <title>. The first is for players with personal music, the second for everyone else.
+  mystery-unlocked-personal: "<color:#7ee8a2>Unlocked <white><title></white>!</color> <color:#a1a1aa>It's in your library: play it with /femjukebox play or in a Custom Jukebox.</color>"
+  mystery-unlocked-jukebox: "<color:#7ee8a2>Unlocked <white><title></white>!</color> <color:#a1a1aa>It's in your library: play it in a Custom Jukebox.</color>"
+  mystery-all-owned: "<color:#a1a1aa>You've already unlocked every cover. Keep the disc for when new ones arrive.</color>"
+  # <time>, like "5h 12m".
+  mystery-cooldown: "<color:#ff6b81>You can redeem another Mystery Disc in <time>.</color>"
+  # /femjukebox library <player>. <player>, <count>, <total>, <list>.
+  library: "<color:#c084fc><player>'s library (<count>/<total>):</color> <white><list></white>"
+  # /femjukebox unlock / lock. <title>, <player>.
+  library-unlocked: "<color:#7ee8a2>Unlocked <title> for <player>.</color>"
+  library-already-unlocked: "<color:#a1a1aa><player> already has <title>.</color>"
+  library-locked: "<color:#7ee8a2>Took <title> out of <player>'s library.</color>"
+  library-not-unlocked: "<color:#a1a1aa><player> doesn't have <title>.</color>"
   hold-item: "<color:#ff6b81>Hold the disc you want to map in your main hand.</color>"
   # /femjukebox songs. <count>, <list>.
   songs: "<color:#c084fc>Songs (<count>):</color> <white><list></white>"
@@ -261,6 +276,8 @@ jukebox:
     disc: "give a mapped disc"
     map: "map the held item to a song"
     reload: "convert NBS imports and reload songs"
+    unlock: "add a cover to (or take it out of) a player's library"
+    library: "list a player's unlocked covers"
 
   # The jukebox menu and items. Plain words: the menu colours them.
   menu:
@@ -286,6 +303,9 @@ jukebox:
     group-other: "Other songs"
     group-custom-discs: "Custom discs"
     group-songs: "<count> songs"
+    # A group with songs the player still has to unlock. <count>, <total>.
+    group-unlocked: "<count> of <total> unlocked"
+    locked: "Locked: redeem a Mystery Disc to unlock covers"
     pause: "Pause / resume"
     shuffle: "Toggle shuffle"
     shuffle-on: "Currently on"

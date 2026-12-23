@@ -135,7 +135,15 @@ object ConfigParser {
 
             val nameContains = section.getString("name-contains", "").orEmpty()
             // No entity-tag: a rule for ordinary (vanilla) mobs of one type, with farm safeguards on by default.
-            val entityTag = section.getString("entity-tag")?.trim()?.takeIf(String::isNotEmpty)
+            // entity-tag may also be a list (any of them), and a tag ending in * matches every tag starting with it.
+            fun tagList(key: String): List<String> = when (val value = section.get(key)) {
+                null -> emptyList()
+                is List<*> -> value.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+                else -> listOfNotNull(value.toString().trim().takeIf(String::isNotEmpty))
+            }
+            val entityTags = tagList("entity-tag")
+            val excludeTags = tagList("exclude-tags")
+            val entityTag = entityTags.firstOrNull()
             val vanilla = entityTag == null
             if (vanilla && type == null) {
                 throw IllegalArgumentException("mobs.$id: a rule without entity-tag needs a specific entity type, not ANY")
@@ -220,7 +228,8 @@ object ConfigParser {
                 }
             }
 
-            rules.add(MobRule(id, type, nameContains, entityTag, drops.toList(), playerKillOnly, ignoreSpawners, minPlayerDamage, maxPerHour))
+            rules.add(MobRule(id, type, nameContains, entityTag, drops.toList(), playerKillOnly, ignoreSpawners, minPlayerDamage, maxPerHour,
+                entityTags, excludeTags))
         }
 
         return rules.toList()
@@ -439,11 +448,18 @@ object ConfigParser {
         if (rule.type != null && entityType != rule.type) {
             return false
         }
-        if (rule.entityTag != null && rule.entityTag !in scoreboardTags) {
+        if (rule.entityTags.isNotEmpty() && rule.entityTags.none { hasTag(scoreboardTags, it) }) {
+            return false
+        }
+        if (rule.excludeTags.any { hasTag(scoreboardTags, it) }) {
             return false
         }
         return matchesName(customNamePlain, rule.nameContains)
     }
+
+    /** Whether [tags] has [pattern]: the exact tag, or for `prefix*` any tag starting with the prefix. */
+    fun hasTag(tags: Set<String>, pattern: String): Boolean =
+        if (pattern.endsWith("*")) pattern.dropLast(1).let { prefix -> tags.any { it.startsWith(prefix) } } else pattern in tags
 
     fun matchesName(actualCustomName: String?, expectedSubstring: String?): Boolean {
         if (expectedSubstring.isNullOrBlank()) {

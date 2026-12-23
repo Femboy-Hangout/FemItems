@@ -1,0 +1,12 @@
+# Disc Fragments from every FemMobs mob: profile mobs (events, invasions, bosses, dungeons, /mob), structure and
+# dungeon mobs. Copy into a file in plugins/FemItems/drops/. Not NPCs, traders, mob bodies or balance tests.
+disc_fragments:
+  entity: ANY
+  entity-tag: ["femmobs.profile.*", "femmobs.structure", "femmobs.instance"]
+  exclude-tags: ["femmobs.simulation", "femmobs.npc", "femmobs.trader", "femmobs.body"]
+  # Against farms: a player has to kill it and deal a quarter of its health, and gets at most 5 fragments an hour.
+  player-kill-only: true
+  min-player-damage: 0.25
+  max-per-hour: 5
+  drops:
+    - { item: custom:disc_fragment, min: 1, max: 1, chance: 0.06 }

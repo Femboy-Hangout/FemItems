@@ -146,9 +146,10 @@ class MusicService(
 
     /**
      * Starts [song] for [controller]. For a personal playback ([jukebox] == null) this reads the controller's
-     * location, so call it on the controller's own thread (command/event/GUI handlers already are).
+     * location, so call it on the controller's own thread (command/event/GUI handlers already are). [allowed]: for
+     * personal playback, the song ids shuffle may pick (the controller's library); a jukebox brings its own.
      */
-    fun play(controller: Player, song: Song, jukebox: JukeboxStart? = null) {
+    fun play(controller: Player, song: Song, jukebox: JukeboxStart? = null, allowed: Set<String>? = null) {
         val id = controller.uniqueId
         val at = jukebox?.pos?.center() ?: controller.location.clone()
         global {
@@ -163,7 +164,7 @@ class MusicService(
                 at = at,
                 jukeboxVolume = jukebox?.volume ?: settings().defaultVolume,
                 discToken = jukebox?.discToken,
-                allowed = jukebox?.allowed?.mapTo(HashSet()) { it.lowercase() },
+                allowed = (jukebox?.allowed ?: allowed)?.mapTo(HashSet()) { it.lowercase() },
                 playlist = jukebox?.playlist,
             )
             playbacks[id] = state

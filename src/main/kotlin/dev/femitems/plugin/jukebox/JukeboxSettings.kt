@@ -19,9 +19,17 @@ data class JukeboxSettings(
     val playerGroups: Set<String> = setOf(SongGroups.ORIGINALS),
     /** `credits:` overrides by song id. */
     val credits: Map<String, CreditOverride> = emptyMap(),
+    /** Song groups players have to unlock (`library.earnable-groups`), lower case; other songs are free. */
+    val earnableGroups: Set<String> = setOf(SongGroups.COVERS),
+    /** The content-pack item that is a Mystery Disc (`mystery-disc.item`). */
+    val mysteryDiscItem: String = DEFAULT_MYSTERY_DISC,
+    /** Hours between two Mystery Disc redemptions per player (`mystery-disc.cooldown-hours`; 0 = none). */
+    val mysteryDiscCooldownHours: Double = 24.0,
     /** Disc storage and playlists on vanilla jukeboxes and the Admin Jukebox (`disc-storage.enabled`); off by default. */
     val discStorage: Boolean = false,
 ) {
+    val mysteryDiscCooldownMillis: Long get() = (mysteryDiscCooldownHours * 3_600_000).toLong()
+
     /** Whether a Custom Jukebox may play [song]: its group is in [playerGroups] or its id in [playerSongs] (any case). */
     fun playerMayPlay(song: Song): Boolean =
         !song.isResourcePackTrack && (song.group in playerGroups || playerSongs.any { it.equals(song.id, ignoreCase = true) })
@@ -55,10 +63,19 @@ data class JukeboxSettings(
                         )
                     }.toMap()
                 }.orEmpty(),
+                earnableGroups = if (config.isList("library.earnable-groups")) {
+                    config.getStringList("library.earnable-groups").map { it.trim().lowercase(Locale.ROOT) }.filter(String::isNotEmpty).toSet()
+                } else {
+                    setOf(SongGroups.COVERS)
+                },
+                mysteryDiscItem = config.getString("mystery-disc.item", DEFAULT_MYSTERY_DISC).orEmpty().trim().lowercase(Locale.ROOT)
+                    .ifEmpty { DEFAULT_MYSTERY_DISC },
+                mysteryDiscCooldownHours = config.getDouble("mystery-disc.cooldown-hours", 24.0).coerceAtLeast(0.0),
             )
         }
 
         const val DEFAULT_PLAYER_ITEM = "custom:custom_jukebox"
+        const val DEFAULT_MYSTERY_DISC = "custom:mystery_disc"
     }
 }
 

@@ -707,6 +707,12 @@ class LiveServerFakePlayerIT {
             "[$platform] FakeGuest heard FakeOp's personal music: ${guest.soundsSince(guestSoundsBefore)}",
         )
 
+        // J3b (2.64.0). Personal music is note block songs only: a resource-pack disc track is refused, for admins too.
+        val opChatBeforeDiscTrack = op.chatCount()
+        op.sendCommand("femjukebox play pack-lucys-ward")
+        op.awaitChatContaining("Custom disc tracks can only be played", sinceIndex = opChatBeforeDiscTrack)
+        op.assertNoChatContaining("Now playing", sinceIndex = opChatBeforeDiscTrack)
+
         // J4. Pause / resume / stop; stopping sends stop-sound packets for the notes that were playing.
         val opChatBeforeLong = op.chatCount()
         op.sendCommand("femjukebox play livelong")
@@ -949,8 +955,10 @@ class LiveServerFakePlayerIT {
         op.assertNoChatContaining("Finished: Live Long Tune", sinceIndex = opChatBeforeBreak)
         server.sendConsoleCommand("effect clear FakeOp minecraft:haste")
 
-        // J13 (2.52.0). A Custom Jukebox (tier 2, the craftable kind) plays only its groups (Originals: livetest here):
-        // its home has only the Originals button, it refuses a disc of another song, and breaking it drops a Custom Jukebox.
+        // J13 (2.52.0). A Custom Jukebox (tier 2, the craftable kind) plays its groups (Originals: livetest here) and the
+        // covers a player unlocked (2.64.0): FakeOp (an admin, who has every cover) sees Originals (slot 3) and Covers
+        // (slot 5); FakeGuest, with no covers unlocked, sees the cover greyed out and its disc is refused. Breaking
+        // the jukebox drops a Custom Jukebox.
         op.sendCommand("tp @s 0.5 -60 0.5")
         op.sendCommand("kill @e[type=minecraft:item]")
         server.sendConsoleCommand("clear FakeOp")
@@ -960,22 +968,51 @@ class LiveServerFakePlayerIT {
         op.useItemOnBlock(2, -60, -2)
         val customHome = op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = customScreens)
         customScreens = op.openedScreenCount()
-        op.clickContainerSlot(customHome, 4) // one group button, centred
+        op.clickContainerSlot(customHome, 3) // Originals, then Covers at 5
         val customSongs = op.awaitScreenTitleContaining("Custom Jukebox • Originals", sinceIndex = customScreens)
         val opChatBeforeCustom = op.chatCount()
         op.clickContainerSlot(customSongs, 0)
         op.awaitChatContaining("[FemJukebox] Now playing: Live Test Tune", sinceIndex = opChatBeforeCustom)
         op.awaitChatContaining("[FemJukebox] Finished: Live Test Tune", sinceIndex = opChatBeforeCustom)
-        // A disc of a song that isn't on the list stays in the hand.
-        op.sendCommand("femjukebox disc livelong")
-        op.awaitChatContaining("[FemJukebox] Gave ♫ Live Long Tune to FakeOp.", sinceIndex = opChatBeforeCustom)
-        holdItem(op, "minecraft:music_disc_13")
-        val opChatBeforeRefuse = op.chatCount()
-        op.useItemOnBlock(2, -60, -2)
-        op.awaitChatContaining("This Custom Jukebox can't play that song", sinceIndex = opChatBeforeRefuse)
-        op.assertNoChatContaining("Now playing", sinceIndex = opChatBeforeRefuse)
-        assertTrue(conditional(op, "execute if items entity @s weapon.mainhand minecraft:music_disc_13"), "[$platform] The Custom Jukebox took a disc of another song")
-        op.closeContainer(op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = customScreens))
+        // FakeGuest: the Covers button says how many are unlocked, and the locked cover is a grey, unclickable item.
+        op.sendCommand("tp FakeGuest 1.5 -60 -3.5")
+        server.sendConsoleCommand("clear FakeGuest")
+        Thread.sleep(1000)
+        var guestScreens = guest.openedScreenCount()
+        val guestSlots = guest.slotUpdateCount()
+        guest.useItemOnBlock(2, -60, -2)
+        val guestHome = guest.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("the Covers button with 0 of 1 unlocked", sinceIndex = guestSlots) { update ->
+            update.slot == 5 && update.item?.dataComponentsPatch?.toString().orEmpty().contains("0 of 1 unlocked")
+        }
+        guestScreens = guest.openedScreenCount()
+        val guestCoverSlots = guest.slotUpdateCount()
+        guest.clickContainerSlot(guestHome, 5)
+        val guestCovers = guest.awaitScreenTitleContaining("Custom Jukebox • Covers", sinceIndex = guestScreens)
+        guest.awaitSlotUpdate("Live Long Tune locked on the Covers page", sinceIndex = guestCoverSlots) { update ->
+            val data = update.item?.dataComponentsPatch?.toString().orEmpty()
+            update.slot == 0 && update.item?.id?.toString().orEmpty().isNotEmpty() && data.contains("Live Long Tune") && data.contains("Locked")
+        }
+        val guestChatBeforeLockedClick = guest.chatCount()
+        guest.clickContainerSlot(guestCovers, 0)
+        guest.assertNoChatContaining("Now playing", sinceIndex = guestChatBeforeLockedClick)
+        guest.closeContainer(guestCovers)
+        // A disc of a cover FakeGuest hasn't unlocked stays in the hand.
+        op.sendCommand("femjukebox disc livelong FakeGuest")
+        op.awaitChatContaining("[FemJukebox] Gave ♫ Live Long Tune to FakeGuest.", sinceIndex = opChatBeforeCustom)
+        Thread.sleep(700)
+        assertTrue(conditional(op, "execute if items entity FakeGuest hotbar.0 minecraft:music_disc_13"), "[$platform] the cover disc isn't in FakeGuest's hotbar 0")
+        guest.selectHotbarSlot(0)
+        Thread.sleep(300)
+        val guestChatBeforeRefuse = guest.chatCount()
+        guestScreens = guest.openedScreenCount()
+        guest.useItemOnBlock(2, -60, -2)
+        guest.awaitChatContaining("This Custom Jukebox can't play that song", sinceIndex = guestChatBeforeRefuse)
+        guest.assertNoChatContaining("Now playing", sinceIndex = guestChatBeforeRefuse)
+        assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:music_disc_13"), "[$platform] The Custom Jukebox took a disc of a locked cover")
+        guest.closeContainer(guest.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = guestScreens))
+        server.sendConsoleCommand("clear FakeGuest")
+        op.sendCommand("tp FakeGuest -6.5 -60 0.5")
         // Breaking it drops a Custom Jukebox again, never an Admin Jukebox.
         server.sendConsoleCommand("effect give FakeOp minecraft:haste 60 255 true")
         val opItemsBeforeCustomBreak = op.receivedItemCount()
@@ -2018,6 +2055,96 @@ class LiveServerFakePlayerIT {
         op.useItemOnBlock(-2, -60, 2)
         op.closeContainer(op.awaitScreenTitleContaining("Custom Jukebox • home", sinceIndex = jukeScreens))
         op.sendCommand("setblock -2 -60 2 minecraft:air")
+        Files.writeString(jukeboxSettingsFile, jukeboxSettingsBefore)
+        Files.writeString(tomeConfigFile, tomeConfigBefore)
+        Files.writeString(gemsItemsFile, gemsBefore)
+        jukeMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = jukeMark)
+        op.sendCommand("femjukebox reload")
+        op.awaitChatContaining("[FemJukebox] Loaded", sinceIndex = jukeMark)
+
+        // C9f (2.64.0). Mystery Discs. A drop rule with a tag list and a wildcard (femmobs.profile.*) drops Disc
+        // Fragments from FemMobs mobs but not from an excluded tag; a player-bound Mystery Disc unlocks a cover
+        // (livelong, the only one) into FakeGuest's library with the jukebox-only message, the second disc waits for
+        // the cooldown, the disc can't be dropped, and the admin library commands list and take the cover back.
+        Files.writeString(gemsItemsFile, gemsBefore +
+            "  disc_fragment:\n    name: \"&dDisc Fragment\"\n    material: PAPER\n    category: gems\n" +
+            "  mystery_disc:\n    name: \"&dMystery Disc\"\n    material: PAPER\n    personal: true\n    category: gems\n" +
+            "    lore: [\"&cPlayer bound: it can't be traded or stored.\"]\n")
+        Files.writeString(tomeConfigFile, tomeConfigBefore.replaceFirst("mobs:\n",
+            "mobs:\n  livetest_fragments:\n    entity: ANY\n    entity-tag: [\"femmobs.profile.*\", \"femmobs.structure\"]\n" +
+                "    exclude-tags: [\"femmobs.npc\"]\n    drops:\n      - { item: livetest:disc_fragment, min: 1, max: 1, chance: 1.0 }\n"))
+        Files.writeString(jukeboxSettingsFile, jukeboxSettingsBefore.replace("item: custom:mystery_disc", "item: livetest:mystery_disc"))
+        jukeMark = op.chatCount()
+        op.sendCommand("femitems reload")
+        op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = jukeMark)
+        op.sendCommand("femjukebox reload")
+        op.awaitChatContaining("[FemJukebox] Loaded", sinceIndex = jukeMark)
+
+        fun killTagged(tags: String) {
+            op.sendCommand("""summon minecraft:zombie ~ ~ ~2 {Tags:[$tags],NoAI:1b,Silent:1b}""")
+            Thread.sleep(500)
+            op.sendCommand("kill @e[type=minecraft:zombie,distance=..10]")
+            Thread.sleep(500)
+            op.sendCommand("tp @e[type=minecraft:item,distance=..8] @s")
+        }
+        op.sendCommand("kill @e[type=minecraft:item]")
+        val opItemsBeforeExcluded = op.receivedItemCount()
+        killTagged(""""femmobs.profile.livetest","femmobs.npc"""")
+        Thread.sleep(1500)
+        assertTrue(op.receivedItemsSince(opItemsBeforeExcluded).none { it.dataComponentsPatch?.toString().orEmpty().contains("livetest:disc_fragment") },
+            "[$platform] an excluded FemMobs NPC dropped a Disc Fragment")
+        val opItemsBeforeFragment = op.receivedItemCount()
+        killTagged(""""femmobs.profile.livetest"""")
+        op.awaitItemMatching("a Disc Fragment from a FemMobs profile mob", sinceIndex = opItemsBeforeFragment) { item ->
+            item.dataComponentsPatch?.toString().orEmpty().contains("livetest:disc_fragment")
+        }
+
+        server.sendConsoleCommand("clear FakeGuest")
+        Thread.sleep(500)
+        val guestItemsBeforeDisc = guest.receivedItemCount()
+        jukeMark = op.chatCount()
+        op.sendCommand("femitems give FakeGuest livetest:mystery_disc 2")
+        guest.awaitItemMatching("two player-bound Mystery Discs", sinceIndex = guestItemsBeforeDisc) { item ->
+            val data = item.dataComponentsPatch?.toString().orEmpty()
+            item.amount == 2 && data.contains("livetest:mystery_disc") && data.contains("Player bound")
+        }
+        Thread.sleep(500)
+        assertTrue(conditional(op, "execute if items entity FakeGuest hotbar.0 minecraft:paper"), "[$platform] the Mystery Discs aren't in FakeGuest's hotbar 0")
+        guest.selectHotbarSlot(0)
+        Thread.sleep(300)
+        val guestChatBeforeRedeem = guest.chatCount()
+        guest.useHeldItem()
+        guest.awaitChatContaining("[FemJukebox] Unlocked Live Long Tune! It's in your library: play it in a Custom Jukebox.", sinceIndex = guestChatBeforeRedeem)
+        Thread.sleep(500)
+        assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:paper"), "[$platform] redeeming used up both discs")
+        val guestChatBeforeSecond = guest.chatCount()
+        guest.useHeldItem()
+        guest.awaitChatContaining("You can redeem another Mystery Disc in", sinceIndex = guestChatBeforeSecond)
+        guest.assertNoChatContaining("Unlocked", sinceIndex = guestChatBeforeSecond)
+        // Player bound: dropping it does nothing.
+        guest.dropHeldStack()
+        Thread.sleep(700)
+        assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:paper"), "[$platform] FakeGuest dropped a player-bound Mystery Disc")
+
+        jukeMark = op.chatCount()
+        op.sendCommand("femjukebox library FakeGuest")
+        op.awaitChatContaining("[FemJukebox] FakeGuest's library (1/1): Live Long Tune", sinceIndex = jukeMark)
+        op.sendCommand("femjukebox lock FakeGuest livelong")
+        op.awaitChatContaining("[FemJukebox] Took Live Long Tune out of FakeGuest's library.", sinceIndex = jukeMark)
+        op.sendCommand("femjukebox library FakeGuest")
+        op.awaitChatContaining("[FemJukebox] FakeGuest's library (0/1): none", sinceIndex = jukeMark)
+
+        server.sendConsoleCommand("clear FakeGuest")
+        // Leave nothing behind for the area abilities below (C12 expects nothing in range).
+        repeat(10) {
+            op.sendCommand("kill @e[type=minecraft:zombie]")
+            op.sendCommand("kill @e[type=minecraft:item]")
+            Thread.sleep(300)
+            if (!conditional(op, "execute if entity @e[type=minecraft:zombie]")) return@repeat
+        }
+        assertFalse(conditional(op, "execute if entity @e[type=minecraft:zombie]"), "[$platform] a zombie from C9f is still alive")
         Files.writeString(jukeboxSettingsFile, jukeboxSettingsBefore)
         Files.writeString(tomeConfigFile, tomeConfigBefore)
         Files.writeString(gemsItemsFile, gemsBefore)

@@ -55,10 +55,15 @@ class JukeboxFeature(
         val count = reload()
         plugin.server.pluginManager.registerEvents(menu, plugin)
         plugin.server.pluginManager.registerEvents(playlists, plugin)
+        plugin.server.pluginManager.registerEvents(MysteryDiscs(this), plugin)
         music.start()
         startWatcher()
         plugin.logger.info("Jukebox ready: loaded $count song(s).")
     }
+
+    /** The note songs [player] may play as personal music (free ones and their library). Player thread. */
+    fun personalSongs(player: org.bukkit.entity.Player): List<Song> =
+        music.catalog.noteSongs.filter { SongLibrary.has(player, it, settings) }
 
     fun disable() {
         pendingReload.getAndSet(null)?.cancel()
