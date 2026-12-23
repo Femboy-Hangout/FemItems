@@ -20,8 +20,8 @@ item-effects:
 # false = only real vanilla items earn them; true = custom items count too (vanilla behaviour).
 custom-items-count-for-advancements: false
 
-# Bedrock players (Geyser + Floodgate) get native forms instead of chest menus (/items, /femitems gui, the jukebox)
-# and long chat texts. false = they get the Java menus.
+# Bedrock players (Floodgate or standalone Geyser-Spigot) get native forms instead of chest menus (/items,
+# /femitems gui, the jukebox) and long chat texts. false = they get the Java menus.
 bedrock-forms: true
 
 # Skin vouchers: items with unlocks-skin: <skin id>. Right-clicking one runs this command as the console to give the

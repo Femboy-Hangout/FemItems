@@ -1,5 +1,6 @@
 package dev.femitems.plugin.bedrock
 
+import dev.femitems.plugin.crossplay.CrossplaySupport
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.command.CommandSender
@@ -25,11 +26,12 @@ object BedrockTexts {
     fun plain(text: Component): String = PlainTextComponentSerializer.plainText().serialize(text)
 
     /**
-     * A long text: a form for a Bedrock player, the [chat] message for everyone else (Java, console).
+     * A long text: a form for a Bedrock player, the [chat] message for everyone else (Java, console),
+     * downgrading RGB/hex colors automatically for pre-1.16 ViaVersion Java clients or Bedrock chat fallback.
      * [form] builds the form's text (often the same message with one entry per line).
      */
     fun sendLong(plugin: Plugin, sender: CommandSender, title: String, chat: Component, form: () -> Component = { chat }) {
         if (sender is Player && BedrockForms.canUse(sender) && BedrockForms.text(plugin, sender, title, BedrockForms.legacy(form()), CLOSE)) return
-        sender.sendMessage(chat)
+        sender.sendMessage(CrossplaySupport.adaptComponent(sender, chat))
     }
 }
