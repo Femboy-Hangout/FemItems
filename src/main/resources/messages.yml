@@ -16,7 +16,7 @@ items:
   reloaded-custom-items: ", <count> custom items"
   # After a reload: drops/recipes left out because they use a custom item that isn't loaded (hover lists them). <count>.
   skipped-missing: "<color:#ff6b81><count> drop(s)/recipe(s) skipped: they use custom items that aren't loaded.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
-  reload-in-progress: "<color:#a1a1aa>A reload is already in progress; please wait.</color>"
+  reload-in-progress: "<color:#a1a1aa>A reload is already running, give it a moment.</color>"
 
   # A reload failed. Hovering the message shows the exact problem. <line>; <file> is the content pack file.
   config-error-at-line: "<color:#ff6b81>Config error at line <line>.</color> <color:#a1a1aa><italic>(hover for details)</italic></color>"
@@ -80,8 +80,8 @@ items:
   set-bonus-off: "<color:#a1a1aa>Set bonus lost:</color> <set>"
 
   # /femitems debug
-  debug-on: "<color:#c084fc>Mob death debug enabled; check console after killing a mob.</color>"
-  debug-off: "<color:#a1a1aa>Mob death debug disabled.</color>"
+  debug-on: "<color:#c084fc>Mob death debug is on. Kill a mob and check the console.</color>"
+  debug-off: "<color:#a1a1aa>Mob death debug is off.</color>"
 
   # /femitems stats. <sizes>.
   stats: "<color:#a1a1aa>State:</color> <white><sizes></white>"
@@ -179,30 +179,30 @@ jukebox:
   # <title>
   now-playing: "<color:#c084fc>Now playing:</color> <white><title></white>"
   finished: "<color:#a1a1aa>Finished:</color> <white><title></white>"
-  paused: "<color:#a1a1aa>Playback paused.</color>"
-  resumed: "<color:#7ee8a2>Playback resumed.</color>"
+  paused: "<color:#a1a1aa>Paused.</color>"
+  resumed: "<color:#7ee8a2>Resumed.</color>"
   # Resuming a song played from the resource pack starts it over.
-  resumed-from-start: "<color:#7ee8a2>Playback resumed.</color> <color:#a1a1aa>Resource-pack audio restarts from the beginning.</color>"
-  stopped: "<color:#a1a1aa>Playback stopped.</color>"
+  resumed-from-start: "<color:#7ee8a2>Resumed.</color> <color:#a1a1aa>Disc tracks start over from the beginning.</color>"
+  stopped: "<color:#a1a1aa>Stopped.</color>"
   nothing-playing: "<color:#a1a1aa>Nothing is playing.</color>"
   nothing-paused: "<color:#a1a1aa>Nothing is paused.</color>"
-  shuffle-on: "<color:#a1a1aa>Shuffle enabled.</color>"
-  shuffle-off: "<color:#a1a1aa>Shuffle disabled.</color>"
+  shuffle-on: "<color:#a1a1aa>Shuffle is on.</color>"
+  shuffle-off: "<color:#a1a1aa>Shuffle is off.</color>"
   # <volume> is a percentage, without the % sign.
-  volume: "<color:#a1a1aa>Playback volume: <volume>%</color>"
-  unknown-song: "<color:#ff6b81>Unknown song. Use /femjukebox songs.</color>"
+  volume: "<color:#a1a1aa>Volume: <volume>%</color>"
+  unknown-song: "<color:#ff6b81>There's no song called that. /femjukebox songs lists them all.</color>"
   players-only: "<color:#ff6b81>Only players can do that.</color>"
-  disc-only: "<color:#ff6b81>Custom disc tracks can only be played by putting the disc in a jukebox.</color>"
+  disc-only: "<color:#ff6b81>That one's a disc track, put the disc in a jukebox to play it.</color>"
   # /femjukebox play, gui, pause, resume, stop or shuffle without femjukebox.personal (or femjukebox.admin).
-  personal-locked: "<color:#ff6b81>Personal music is a tier reward.</color> <color:#a1a1aa>You can still use jukeboxes.</color>"
+  personal-locked: "<color:#ff6b81>Personal music comes with a higher /tier.</color> <color:#a1a1aa>You can still use any jukebox.</color>"
   # A cover (an earnable song) the player hasn't unlocked. <title>
-  song-locked: "<color:#ff6b81>You haven't unlocked <white><title></white> yet.</color> <color:#a1a1aa>Redeem a Mystery Disc to unlock covers.</color>"
+  song-locked: "<color:#ff6b81>You haven't unlocked <white><title></white> yet.</color> <color:#a1a1aa>Mystery Discs unlock covers.</color>"
   # Redeeming a Mystery Disc. <title>. The first is for players with personal music, the second for everyone else.
-  mystery-unlocked-personal: "<color:#7ee8a2>Unlocked <white><title></white>!</color> <color:#a1a1aa>It's in your library: play it with /femjukebox play or in a Custom Jukebox.</color>"
-  mystery-unlocked-jukebox: "<color:#7ee8a2>Unlocked <white><title></white>!</color> <color:#a1a1aa>It's in your library: play it in a Custom Jukebox.</color>"
-  mystery-all-owned: "<color:#a1a1aa>You've already unlocked every cover. Keep the disc for when new ones arrive.</color>"
+  mystery-unlocked-personal: "<color:#7ee8a2>Unlocked <white><title></white>!</color> <color:#a1a1aa>Play it with /femjukebox play or in a Custom Jukebox.</color>"
+  mystery-unlocked-jukebox: "<color:#7ee8a2>Unlocked <white><title></white>!</color> <color:#a1a1aa>Play it in a Custom Jukebox.</color>"
+  mystery-all-owned: "<color:#a1a1aa>You already have every cover. Hang on to the disc for when new ones come out.</color>"
   # <time>, like "5h 12m".
-  mystery-cooldown: "<color:#ff6b81>You can redeem another Mystery Disc in <time>.</color>"
+  mystery-cooldown: "<color:#ff6b81>You can open another Mystery Disc in <time>.</color>"
   # /femjukebox library <player>. <player>, <count>, <total>, <list>.
   library: "<color:#c084fc><player>'s library (<count>/<total>):</color> <white><list></white>"
   # /femjukebox unlock / lock. <title>, <player>.
@@ -246,32 +246,32 @@ jukebox:
   mapped: "<color:#7ee8a2>Mapped the held item to <title>.</color>"
   # /femjukebox reload. <count>. Hovering the failure message shows the exact problem.
   reloaded: "<color:#7ee8a2>Loaded <count> song(s).</color> <color:#a1a1aa>File changes also reload automatically.</color>"
-  reload-failed: "<color:#ff6b81>Song reload failed; see console.</color>"
+  reload-failed: "<color:#ff6b81>Couldn't reload the songs, check the console.</color>"
 
   # FemCore's /settings: the Music page. <volume> is a percentage, without the % sign.
   settings:
     category-name: "<gradient:#ff7eb6:#c084fc><bold>Music</bold></gradient>"
-    category-lore: "<gray>Shuffle and your playback volume.</gray>"
+    category-lore: "<gray>Shuffle and how loud your music is.</gray>"
     open: "<yellow>➜</yellow> <gray>Click to open.</gray>"
     shuffle-name: "<white>Shuffle</white>"
-    shuffle-lore: "<gray>A random next song when one ends.</gray>"
+    shuffle-lore: "<gray>Plays a random song when one ends.</gray>"
     now-on: "<gray>Now:</gray> <green><bold>ON</bold></green>"
     now-off: "<gray>Now:</gray> <red><bold>OFF</bold></red>"
     click-on: "<yellow>➜</yellow> <gray>Click to turn it on.</gray>"
     click-off: "<yellow>➜</yellow> <gray>Click to turn it off.</gray>"
     volume-name: "<white>Volume</white>"
-    volume-lore: "<gray>How loud songs you play are for you.</gray>"
+    volume-lore: "<gray>How loud your music is.</gray>"
     volume-now: "<gray>Now:</gray> <white><volume>%</white>"
     volume-click: "<yellow>➜</yellow> <gray>Click: louder, right-click: quieter.</gray>"
 
   # /femjukebox help: the header line (with the prefix), then one command-line per command.
   help:
     header: "<color:#c084fc>Jukebox commands</color>"
-    gui: "open playback controls"
+    gui: "open your music controls"
     songs: "list songs"
     play: "play a song only you can hear"
     controls: "control your own music"
-    shuffle: "toggle random next song"
+    shuffle: "turn shuffle on or off"
     give: "give jukeboxes (admin: every song, custom: the craftable one)"
     disc: "give a mapped disc"
     map: "map the held item to a song"

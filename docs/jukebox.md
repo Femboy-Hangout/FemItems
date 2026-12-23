@@ -82,7 +82,7 @@ Personal music needs `femjukebox.personal`. Nobody has it by default (`femjukebo
 lp user <player> permission set femjukebox.personal true
 ```
 
-Without it, `/femjukebox play`, `gui`, `pause`, `resume`, `stop` and `shuffle` answer with `jukebox.personal-locked` from `messages.yml` ("Personal music is a tier reward. You can still use jukeboxes."), `/femjukebox help` lists only `songs`, and the `/settings` Music page is hidden. Everyone can still use vanilla and Custom Jukeboxes. The permission is checked each time, so giving or taking it works at once, without rejoining.
+Without it, `/femjukebox play`, `gui`, `pause`, `resume`, `stop` and `shuffle` answer with `jukebox.personal-locked` from `messages.yml` ("Personal music comes with a higher /tier. You can still use any jukebox."), `/femjukebox help` lists only `songs`, and the `/settings` Music page is hidden. Everyone can still use vanilla and Custom Jukeboxes. The permission is checked each time, so giving or taking it works at once, without rejoining.
 
 ## Earning covers
 

@@ -279,7 +279,7 @@ class LiveServerFakePlayerIT {
                     assertTrue(
                         burstReplies.size == 2 && burstReplies.all {
                             it == "[FemItems] Config reloaded. (1 mob rules, 3 recipes)" ||
-                                it == "[FemItems] A reload is already in progress; please wait."
+                                it == "[FemItems] A reload is already running, give it a moment."
                         },
                         "[$platform] Unexpected replies to back-to-back reloads: $burstReplies",
                     )
@@ -350,7 +350,7 @@ class LiveServerFakePlayerIT {
                     // 7. Player-initiated /femitems debug + live custom-named mob kill + colorized custom drop verification
                     val opChatBeforeDebug = opPlayer.chatCount()
                     opPlayer.sendCommand("femitems debug")
-                    opPlayer.awaitChatContaining("[FemItems] Mob death debug enabled", sinceIndex = opChatBeforeDebug)
+                    opPlayer.awaitChatContaining("[FemItems] Mob death debug is on", sinceIndex = opChatBeforeDebug)
 
                     // Ensure FakeOp is in survival, protected from flat-world slimes, with a clean inventory
                     server.sendConsoleCommand("gamemode survival FakeOp")
@@ -439,7 +439,7 @@ class LiveServerFakePlayerIT {
                     // Toggle debug back off
                     val opChatBeforeDebugOff = opPlayer.chatCount()
                     opPlayer.sendCommand("femitems debug")
-                    opPlayer.awaitChatContaining("[FemItems] Mob death debug disabled.", sinceIndex = opChatBeforeDebugOff)
+                    opPlayer.awaitChatContaining("[FemItems] Mob death debug is off.", sinceIndex = opChatBeforeDebugOff)
 
                     // 8. Verify invalid material & invalid enchantment config reloads report error lines cleanly without crashing
                     Files.writeString(
@@ -678,7 +678,7 @@ class LiveServerFakePlayerIT {
         for (command in listOf("femjukebox play pack-lucys-ward", "femjukebox play livetest", "femjukebox gui", "femjukebox shuffle")) {
             val mark = guest.chatCount()
             guest.sendCommand(command)
-            guest.awaitChatContaining("[FemJukebox] Personal music is a tier reward. You can still use jukeboxes.", sinceIndex = mark)
+            guest.awaitChatContaining("[FemJukebox] Personal music comes with a higher /tier. You can still use any jukebox.", sinceIndex = mark)
         }
         val guestChatBeforeHelp = guest.chatCount()
         guest.sendCommand("femjukebox help")
@@ -710,7 +710,7 @@ class LiveServerFakePlayerIT {
         // J3b (2.64.0). Personal music is note block songs only: a resource-pack disc track is refused, for admins too.
         val opChatBeforeDiscTrack = op.chatCount()
         op.sendCommand("femjukebox play pack-lucys-ward")
-        op.awaitChatContaining("Custom disc tracks can only be played", sinceIndex = opChatBeforeDiscTrack)
+        op.awaitChatContaining("put the disc in a jukebox to play it", sinceIndex = opChatBeforeDiscTrack)
         op.assertNoChatContaining("Now playing", sinceIndex = opChatBeforeDiscTrack)
 
         // J4. Pause / resume / stop; stopping sends stop-sound packets for the notes that were playing.
@@ -718,14 +718,14 @@ class LiveServerFakePlayerIT {
         op.sendCommand("femjukebox play livelong")
         op.awaitChatContaining("[FemJukebox] Now playing: Live Long Tune", sinceIndex = opChatBeforeLong)
         op.sendCommand("femjukebox pause")
-        op.awaitChatContaining("[FemJukebox] Playback paused.", sinceIndex = opChatBeforeLong)
+        op.awaitChatContaining("[FemJukebox] Paused.", sinceIndex = opChatBeforeLong)
         op.sendCommand("femjukebox resume")
-        op.awaitChatContaining("[FemJukebox] Playback resumed.", sinceIndex = opChatBeforeLong)
+        op.awaitChatContaining("[FemJukebox] Resumed.", sinceIndex = opChatBeforeLong)
         val opSoundsBeforeStop = op.soundCount()
         op.awaitSoundContaining("note_block.harp", sinceIndex = opSoundsBeforeStop)
         val opStopsBefore = op.stoppedSoundCount()
         op.sendCommand("femjukebox stop")
-        op.awaitChatContaining("[FemJukebox] Playback stopped.", sinceIndex = opChatBeforeLong)
+        op.awaitChatContaining("[FemJukebox] Stopped.", sinceIndex = opChatBeforeLong)
         op.awaitStoppedSoundContaining("note_block.harp", sinceIndex = opStopsBefore)
         op.assertNoChatContaining("Finished: Live Long Tune", sinceIndex = opChatBeforeLong)
 
@@ -864,7 +864,7 @@ class LiveServerFakePlayerIT {
         val opChatBeforeVolume = op.chatCount()
         screens = op.openedScreenCount()
         op.clickContainerSlot(home, 17)
-        op.awaitChatContaining("[FemJukebox] Playback volume: 110%", sinceIndex = opChatBeforeVolume)
+        op.awaitChatContaining("[FemJukebox] Volume: 110%", sinceIndex = opChatBeforeVolume)
         home = op.awaitScreenTitleContaining("Admin Jukebox • home", sinceIndex = screens)
 
         // The top row has a button per group (2.63.0): Originals (slot 2), Covers (4), then the admin Custom discs (6).
@@ -889,14 +889,14 @@ class LiveServerFakePlayerIT {
         op.useItemOnBlock(2, -60, 2)
         home = op.awaitScreenTitleContaining("Admin Jukebox • home", sinceIndex = screens)
         op.clickContainerSlot(home, 12)
-        op.awaitChatContaining("[FemJukebox] Playback paused.", sinceIndex = opChatBeforeGuiPlay)
+        op.awaitChatContaining("[FemJukebox] Paused.", sinceIndex = opChatBeforeGuiPlay)
         op.clickContainerSlot(home, 12)
-        op.awaitChatContaining("[FemJukebox] Playback resumed.", sinceIndex = opChatBeforeGuiPlay)
+        op.awaitChatContaining("[FemJukebox] Resumed.", sinceIndex = opChatBeforeGuiPlay)
         // Pausing silenced everything; wait for a note to sound again so Stop has something to stop.
         op.awaitSoundContaining("note_block.harp", sinceIndex = op.soundCount())
         val opStopsBeforeGuiStop = op.stoppedSoundCount()
         op.clickContainerSlot(home, 14)
-        op.awaitChatContaining("[FemJukebox] Playback stopped.", sinceIndex = opChatBeforeGuiPlay)
+        op.awaitChatContaining("[FemJukebox] Stopped.", sinceIndex = opChatBeforeGuiPlay)
         op.awaitStoppedSoundContaining("note_block.harp", sinceIndex = opStopsBeforeGuiStop)
 
         // Admin-only Custom discs page is reachable for an operator.
@@ -1110,7 +1110,7 @@ class LiveServerFakePlayerIT {
         op.useItemOnBlock(3, -60, 1)
         op.awaitChatContaining("[FemJukebox] Now playing: Cat", sinceIndex = opChatBeforeAdminDisc)
         op.sendCommand("femjukebox stop")
-        op.awaitChatContaining("[FemJukebox] Playback stopped.", sinceIndex = opChatBeforeAdminDisc)
+        op.awaitChatContaining("[FemJukebox] Stopped.", sinceIndex = opChatBeforeAdminDisc)
         op.sendCommand("setblock 3 -60 1 minecraft:air")
     }
 
@@ -2118,12 +2118,12 @@ class LiveServerFakePlayerIT {
         Thread.sleep(300)
         val guestChatBeforeRedeem = guest.chatCount()
         guest.useHeldItem()
-        guest.awaitChatContaining("[FemJukebox] Unlocked Live Long Tune! It's in your library: play it in a Custom Jukebox.", sinceIndex = guestChatBeforeRedeem)
+        guest.awaitChatContaining("[FemJukebox] Unlocked Live Long Tune! Play it in a Custom Jukebox.", sinceIndex = guestChatBeforeRedeem)
         Thread.sleep(500)
         assertTrue(conditional(op, "execute if items entity FakeGuest weapon.mainhand minecraft:music_disc_5"), "[$platform] redeeming used up both discs")
         val guestChatBeforeSecond = guest.chatCount()
         guest.useHeldItem()
-        guest.awaitChatContaining("You can redeem another Mystery Disc in", sinceIndex = guestChatBeforeSecond)
+        guest.awaitChatContaining("You can open another Mystery Disc in", sinceIndex = guestChatBeforeSecond)
         guest.assertNoChatContaining("Unlocked", sinceIndex = guestChatBeforeSecond)
         // Player bound: dropping it does nothing.
         guest.dropHeldStack()
@@ -3458,12 +3458,12 @@ class LiveServerFakePlayerIT {
                 visitor.sendCommand("femjukebox play livelong")
                 visitor.awaitChatContaining("[FemJukebox] Now playing: Live Long Tune", sinceIndex = chat)
                 visitor.sendCommand("femjukebox shuffle")
-                visitor.awaitChatContaining("[FemJukebox] Shuffle enabled.", sinceIndex = chat)
+                visitor.awaitChatContaining("[FemJukebox] Shuffle is on.", sinceIndex = chat)
                 val screens = visitor.openedScreenCount()
                 visitor.sendCommand("femjukebox gui")
                 val gui = visitor.awaitScreenTitleContaining("Jukebox • home", sinceIndex = screens)
                 visitor.clickContainerSlot(gui, 17)
-                visitor.awaitChatContaining("[FemJukebox] Playback volume: 110%", sinceIndex = chat)
+                visitor.awaitChatContaining("[FemJukebox] Volume: 110%", sinceIndex = chat)
                 visitor.awaitSoundContaining("note_block.harp", sinceIndex = sounds) // listener sets are populated
             } // disconnects while playing, with shuffle on and a custom volume
             server.sendConsoleCommand("deop Soak$round")

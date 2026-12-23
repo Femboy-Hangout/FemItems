@@ -17,7 +17,7 @@ class MessagesTest {
     fun `styled messages keep stable plain-text output`() {
         assertEquals("[FemItems] Config reloaded. (5 mob rules, 8 recipes)", plain(Messages.reloaded(5, 8)))
         assertEquals(
-            "[FemItems] A reload is already in progress; please wait.",
+            "[FemItems] A reload is already running, give it a moment.",
             plain(Messages.reloadInProgress()),
         )
         assertEquals(
@@ -29,10 +29,10 @@ class MessagesTest {
             plain(Messages.configError(null, "boom")),
         )
         assertEquals(
-            "[FemItems] Mob death debug enabled; check console after killing a mob.",
+            "[FemItems] Mob death debug is on. Kill a mob and check the console.",
             plain(Messages.debugToggled(true)),
         )
-        assertEquals("[FemItems] Mob death debug disabled.", plain(Messages.debugToggled(false)))
+        assertEquals("[FemItems] Mob death debug is off.", plain(Messages.debugToggled(false)))
     }
 
     @Test
@@ -72,7 +72,7 @@ class MessagesTest {
         assertEquals("[Items] Here, Steve: 3 of ruby", plain(Messages.gaveCustomItem(3, "ruby", "Steve")))
         // The jukebox keeps its own prefix; untouched messages keep their default text.
         assertEquals("[FemJukebox] Song: Tune", plain(JukeboxMessages.nowPlaying("Tune")))
-        assertEquals("[Items] Mob death debug disabled.", plain(Messages.debugToggled(false)))
+        assertEquals("[Items] Mob death debug is off.", plain(Messages.debugToggled(false)))
     }
 
     @Test
@@ -108,18 +108,18 @@ class MessagesTest {
         val skipped = Messages.skippedMissing(listOf("recipes.a skipped: x", "recipes.b skipped: y"))
         assertEquals("[FemItems] 2 drop(s)/recipe(s) skipped: they use custom items that aren't loaded. (hover for details)", plain(skipped))
         assertEquals("recipes.a skipped: x\nrecipes.b skipped: y", plain(skipped.hoverEvent()!!.value() as Component))
-        assertEquals("[FemJukebox] Shuffle enabled.", plain(JukeboxMessages.shuffle(true)))
-        assertEquals("[FemJukebox] Playback volume: 50%", plain(JukeboxMessages.volume(0.5f)))
+        assertEquals("[FemJukebox] Shuffle is on.", plain(JukeboxMessages.shuffle(true)))
+        assertEquals("[FemJukebox] Volume: 50%", plain(JukeboxMessages.volume(0.5f)))
         assertEquals("[FemJukebox] Songs (0): none", plain(JukeboxMessages.songs(emptyList())))
         val help = plain(JukeboxMessages.help(admin = false)).lines()
         assertEquals("[FemJukebox] Jukebox commands", help.first())
-        assertEquals("  ▸ /femjukebox gui — open playback controls", help[1])
+        assertEquals("  ▸ /femjukebox gui — open your music controls", help[1])
         assertEquals("  ▸ /femjukebox play <song> — play a song only you can hear", help[3])
         // Without femjukebox.personal only /femjukebox songs is listed.
         val locked = plain(JukeboxMessages.help(admin = false, personal = false)).lines()
         assertEquals(listOf("[FemJukebox] Jukebox commands", "  ▸ /femjukebox songs — list songs"), locked)
         assertEquals(
-            "[FemJukebox] Personal music is a tier reward. You can still use jukeboxes.",
+            "[FemJukebox] Personal music comes with a higher /tier. You can still use any jukebox.",
             plain(JukeboxMessages.personalLocked()),
         )
         val outdated = Messages.packStatus(dev.femitems.plugin.items.ExternalPackStatus.Outdated("http://x", "abc"), "p.zip")

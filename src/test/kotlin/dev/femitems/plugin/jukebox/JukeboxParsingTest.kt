@@ -452,7 +452,7 @@ class JukeboxParsingTest {
         val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
         assertEquals("[FemJukebox] Now playing: Live Tune", plain.serialize(JukeboxMessages.nowPlaying("Live Tune")))
         assertEquals("[FemJukebox] Finished: <b>x</b>", plain.serialize(JukeboxMessages.finished("<b>x</b>")))
-        assertEquals("[FemJukebox] Playback volume: 120%", plain.serialize(JukeboxMessages.volume(1.2f)))
+        assertEquals("[FemJukebox] Volume: 120%", plain.serialize(JukeboxMessages.volume(1.2f)))
         assertEquals("[FemJukebox] Songs (2): a, b", plain.serialize(JukeboxMessages.songs(listOf("a", "b"))))
         fun song(id: String, group: String) = Song(id, id, 20f, 20, emptyList(), group = group)
         // Loose files only: the one line it always was. With groups: a line per group.
@@ -502,11 +502,11 @@ class JukeboxParsingTest {
     @Test
     fun `mystery disc and library messages read well`() {
         val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-        assertEquals("[FemJukebox] Unlocked All Star! It's in your library: play it in a Custom Jukebox.",
+        assertEquals("[FemJukebox] Unlocked All Star! Play it in a Custom Jukebox.",
             plain.serialize(JukeboxMessages.mysteryUnlocked("All Star", personal = false)))
-        assertEquals("[FemJukebox] Unlocked All Star! It's in your library: play it with /femjukebox play or in a Custom Jukebox.",
+        assertEquals("[FemJukebox] Unlocked All Star! Play it with /femjukebox play or in a Custom Jukebox.",
             plain.serialize(JukeboxMessages.mysteryUnlocked("All Star", personal = true)))
-        assertEquals("[FemJukebox] You can redeem another Mystery Disc in 5h 12m.", plain.serialize(JukeboxMessages.mysteryCooldown((5 * 60 + 12) * 60_000L)))
+        assertEquals("[FemJukebox] You can open another Mystery Disc in 5h 12m.", plain.serialize(JukeboxMessages.mysteryCooldown((5 * 60 + 12) * 60_000L)))
         assertEquals("12m", JukeboxMessages.duration(11 * 60_000L + 1))
         assertEquals("under a minute", JukeboxMessages.duration(0))
         assertEquals("[FemJukebox] Lucy's library (1/24): All Star", plain.serialize(JukeboxMessages.library("Lucy", listOf("All Star"), 24)))

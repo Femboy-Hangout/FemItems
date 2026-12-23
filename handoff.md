@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.66.1 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.66.2 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -759,3 +759,8 @@ This file is the project's running notes for developers. Update it in the same c
 
 - Live (2026-12-23 20:35): femitems-2.66.1.jar (2.66.0 deleted), one `plm reload FemItems`: 149 items, 31 rules, 62 recipes, 36 songs, pack verified within a second. Live messages.yml `jukebox.disc-only` changed to the new text (it had the old default).
 - 2026-12-23: the economy tiers went live with `femjukebox.personal` in tier III's commands. Nobody was above tier I before, so no one needed it by hand.
+
+## Plainer messages (2.66.2, 2026-12-23)
+- Reworded the stiff default messages so they read like someone talking: "Paused." / "Resumed." / "Stopped." instead of "Playback paused.", "Shuffle is on.", "Volume: 50%", the disc-only, personal-locked ("comes with a higher /tier"), song-locked, Mystery Disc and song-reload texts, the reload-in-progress and mob debug texts, the `/settings` Music lore and two help lines. Keys and placeholders are unchanged.
+- Servers keep whatever their own `messages.yml` says; only missing keys use the new defaults.
+- Tests: MessagesTest, JukeboxParsingTest and the live fake-player assertions follow the new texts; `./mvnw -B clean verify -P live-test` on Paper and Folia.
