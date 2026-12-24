@@ -38,6 +38,7 @@ Every change should come with a unit test for the logic and a live fake-player c
 
 - **Folia safety.** Never use `Bukkit.getScheduler()`, `BukkitRunnable` or `entity.teleport(...)`. Use the global, region, entity or async scheduler and `teleportAsync`. Shared state is an immutable snapshot in a `@Volatile` field, or a concurrent collection.
 - **Adventure text**, not `ChatColor` or `setDisplayName`.
+- **Scoreboards & tablist (bTAB / TAB only).** Never create custom Bukkit/Paper player sidebar scoreboards (`newScoreboard`, `setScoreboard`, `DisplaySlot`), custom tablist headers/footers (`sendPlayerListHeaderAndFooter`), custom tablist names (`playerListName`), or custom player nametag teams. FemboyMC uses **bTAB** (NEZNAMY's `TAB` + `VelocityScoreboardAPI` on the proxy with `TAB-Bridge` + `PlaceholderAPI` on backend servers) for everything scoreboard- and tablist-related; expose data via PlaceholderAPI placeholders (or optional `TabAPI` if programmatic control is ever needed) instead.
 - **Bump the version** in `pom.xml` on every change: patch for fixes, minor for new features. `paper-plugin.yml` takes it from there.
 - **Don't break server configs.** Never rewrite a user's file; new settings need a default in the bundled file, and `MissingKeys` reports them.
 - **Don't break other plugins.** PDC keys (`femitems:item`, ...), message plain texts the tests match on, the `FemItemsSkins` API and the FemCore settings interface are used elsewhere. See [plugin-ecosystem.md](docs/plugin-ecosystem.md#the-hooks-between-them).
