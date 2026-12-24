@@ -51,7 +51,11 @@ interface DecorationProtection {
 class LandsProtection private constructor(
     private val integration: Any,
     private val getArea: java.lang.reflect.Method,
+    private val getLandPlayer: java.lang.reflect.Method,
+    /** For a Lands player; tells them when they can't. */
     private val hasRoleFlag: java.lang.reflect.Method,
+    /** By player UUID, without a message. */
+    private val hasRoleFlagById: java.lang.reflect.Method,
     private val placeFlag: Any,
     private val breakFlag: Any,
 ) : DecorationProtection {
@@ -60,8 +64,11 @@ class LandsProtection private constructor(
 
     private fun check(player: Player, location: Location, flag: Any): Boolean {
         val area = getArea.invoke(integration, location) ?: return true
+        // Null while Lands hasn't loaded the player yet: still ask about the claim, just without its message.
+        val landPlayer = getLandPlayer.invoke(integration, player.uniqueId)
+            ?: return hasRoleFlagById.invoke(area, player.uniqueId, flag) as Boolean
         // The material only matters for Lands' per-block lists; a head is the closest thing to a trophy.
-        return hasRoleFlag.invoke(area, player, flag, Material.PLAYER_HEAD, true) as Boolean
+        return hasRoleFlag.invoke(area, landPlayer, flag, Material.PLAYER_HEAD, true) as Boolean
     }
 
     companion object {
@@ -69,17 +76,7 @@ class LandsProtection private constructor(
         fun create(plugin: Plugin, logger: Logger): LandsProtection? {
             if (plugin.server.pluginManager.getPlugin("Lands")?.isEnabled != true) return null
             return try {
-                val integrationClass = Class.forName("me.angeschossen.lands.api.LandsIntegration")
-                val areaClass = Class.forName("me.angeschossen.lands.api.land.Area")
-                val roleFlagClass = Class.forName("me.angeschossen.lands.api.flags.type.RoleFlag")
-                val flags = Class.forName("me.angeschossen.lands.api.flags.type.Flags")
-                LandsProtection(
-                    integration = integrationClass.getMethod("of", Plugin::class.java).invoke(null, plugin),
-                    getArea = integrationClass.getMethod("getArea", Location::class.java),
-                    hasRoleFlag = areaClass.getMethod("hasRoleFlag", Player::class.java, roleFlagClass, Material::class.java, Boolean::class.javaPrimitiveType),
-                    placeFlag = flags.getField("BLOCK_PLACE").get(null),
-                    breakFlag = flags.getField("BLOCK_BREAK").get(null),
-                )
+                connect(plugin)
             } catch (e: ReflectiveOperationException) {
                 logger.warning("Lands is installed but its API could not be used (${e.javaClass.simpleName}: ${e.message}); placeable items ignore claims.")
                 null
@@ -87,6 +84,24 @@ class LandsProtection private constructor(
                 logger.warning("Lands is installed but its API could not be used (${e.javaClass.simpleName}: ${e.message}); placeable items ignore claims.")
                 null
             }
+        }
+
+        /** Looks up the API (Lands 9's signatures); throws when a class or method isn't there. */
+        internal fun connect(plugin: Plugin): LandsProtection {
+            val integrationClass = Class.forName("me.angeschossen.lands.api.LandsIntegration")
+            val areaClass = Class.forName("me.angeschossen.lands.api.land.Area")
+            val landPlayerClass = Class.forName("me.angeschossen.lands.api.player.LandPlayer")
+            val roleFlagClass = Class.forName("me.angeschossen.lands.api.flags.type.RoleFlag")
+            val flags = Class.forName("me.angeschossen.lands.api.flags.type.Flags")
+            return LandsProtection(
+                integration = integrationClass.getMethod("of", Plugin::class.java).invoke(null, plugin),
+                getArea = integrationClass.getMethod("getArea", Location::class.java),
+                getLandPlayer = integrationClass.getMethod("getLandPlayer", UUID::class.java),
+                hasRoleFlag = areaClass.getMethod("hasRoleFlag", landPlayerClass, roleFlagClass, Material::class.java, Boolean::class.javaPrimitiveType),
+                hasRoleFlagById = areaClass.getMethod("hasRoleFlag", UUID::class.java, roleFlagClass),
+                placeFlag = flags.getField("BLOCK_PLACE").get(null),
+                breakFlag = flags.getField("BLOCK_BREAK").get(null),
+            )
         }
     }
 }
