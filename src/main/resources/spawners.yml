@@ -5,7 +5,7 @@
 # Only mob is needed; leave out anything else to use the value shown here. Copy this, remove the # signs and change it:
 #
 # grunt_basic:
-#   mob: grunt              # a FemMobs mob id, the same ones /mob uses
+#   mob: grunt              # a FemMobs mob id, the same ones /mob uses (not a boss)
 #   name: "&eGrunt Spawner" # the item's name: & colours or MiniMessage
 #   lore:                   # lines under the name (none by default)
 #     - "&7Spawns Forsaken Grunts"

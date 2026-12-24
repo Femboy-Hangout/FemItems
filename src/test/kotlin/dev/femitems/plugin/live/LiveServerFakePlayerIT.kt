@@ -3467,6 +3467,8 @@ class LiveServerFakePlayerIT {
               player-range: 20
               spawn-range: 3
               ignore-light: true
+            live_boss_spawner:
+              mob: live_boss
             """.trimIndent() + "\n",
         )
         fun reload(expected: String) {
@@ -3490,7 +3492,8 @@ class LiveServerFakePlayerIT {
         // With FemMobs: give it a plain pig profile to spawn.
         if (server.femMobsJar != null) {
             val mobs = server.serverDir.resolve("plugins").resolve("FemMobs").resolve("mobs")
-            Files.writeString(mobs.resolve("live-test.yml"), "live_pig:\n  entity-type: PIG\n  name: \"Live Pig\"\n  persistent: true\n")
+            Files.writeString(mobs.resolve("live-test.yml"), "live_pig:\n  entity-type: PIG\n  name: \"Live Pig\"\n  persistent: true\n" +
+                "live_boss:\n  entity-type: PIG\n  name: \"Live Boss\"\n  boss:\n    health-bar: RED\n")
             val logMark = server.readLog().length
             server.sendConsoleCommand("femmobs reload")
             server.awaitLog(Regex("(?i)reloaded"), fromOffset = logMark)
@@ -3514,6 +3517,8 @@ class LiveServerFakePlayerIT {
             op.sendCommand("""give @s minecraft:spawner[custom_data={PublicBukkitValues:{"femitems:spawner":"live_pigs"}}]""")
         } else {
             op.awaitChatContaining("[FemItems] Gave the live_pigs spawner to FakeOp.", sinceIndex = mark)
+            op.sendCommand("femitems spawner live_boss_spawner")
+            op.awaitChatContaining("[FemItems] FemMobs has no mob called live_boss that can go in a spawner", sinceIndex = mark)
         }
         holdItem(op, "minecraft:spawner")
         server.sendConsoleCommand("time set midnight") // too dark for a pig without ignore-light
@@ -3536,6 +3541,37 @@ class LiveServerFakePlayerIT {
         write("3")
         reload("[FemItems] Config reloaded.")
         awaitSpawnerBlock("{SpawnCount:3s}", "A reload didn't change the placed spawner")
+
+        // A Silk Touch pickaxe gives the same spawner back without XP, and it works when placed again.
+        val spawnerItem = """execute if items entity @s container.* minecraft:spawner[custom_data~{PublicBukkitValues:{"femitems:spawner":"live_pigs"}}]"""
+        fun mineSpawner(pickaxe: String) {
+            clearInventory(server, op, platform)
+            server.sendConsoleCommand("xp set FakeOp 0 levels")
+            server.sendConsoleCommand("xp set FakeOp 0 points")
+            server.sendConsoleCommand("give FakeOp $pickaxe")
+            holdItem(op, "minecraft:netherite_pickaxe")
+            op.breakBlock(0, -60, 2, Duration.ofSeconds(2))
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!conditional(op, "execute if block 0 -60 2 minecraft:air")) {
+                assertTrue(System.currentTimeMillis() < deadline, "[$platform] The spawner was never broken")
+                Thread.sleep(300)
+            }
+            op.sendCommand("tp @s 0.5 -60 2.5 0 0") // onto the drop
+            Thread.sleep(3000)
+        }
+        server.sendConsoleCommand("gamemode survival FakeOp")
+        mineSpawner("minecraft:netherite_pickaxe[enchantments={\"minecraft:silk_touch\":1}]")
+        assertTrue(conditional(op, spawnerItem), "[$platform] Silk Touch didn't give the spawner back")
+        assertTrue(conditional(op, "execute if entity @s[level=0]"), "[$platform] Silk Touch also gave the spawner's XP")
+        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
+        op.sendCommand("kill @e[type=!minecraft:player,distance=..20]")
+        Thread.sleep(500)
+        holdItem(op, "minecraft:spawner")
+        op.useItemOnBlock(0, -61, 2)
+        awaitSpawnerBlock("{SpawnCount:3s}", "The spawner from Silk Touch doesn't work when it's placed again")
+        mineSpawner("minecraft:netherite_pickaxe")
+        assertFalse(conditional(op, spawnerItem), "[$platform] A spawner dropped without Silk Touch")
+        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
 
         op.sendCommand("setblock 0 -60 2 minecraft:air")
         Thread.sleep(300)

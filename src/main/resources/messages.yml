@@ -38,7 +38,7 @@ items:
   spawner-name: "<yellow><mob> Spawner</yellow>"
   gave-spawner: "<color:#7ee8a2>Gave the <id> spawner to <target>.</color>"
   spawner-unknown: "<color:#ff6b81>There's no spawner called <id> in spawners.yml.</color>"
-  spawner-unknown-mob: "<color:#ff6b81>FemMobs has no mob called <mob>.</color>"
+  spawner-unknown-mob: "<color:#ff6b81>FemMobs has no mob called <mob> that can go in a spawner (bosses can't).</color>"
   spawner-no-femmobs: "<color:#ff6b81>Mob spawners need FemMobs 2.7.0 or newer on the server.</color>"
   spawner-needs-player: "<color:#ff6b81>Say who gets it: /femitems spawner [id] [player]</color>"
   players-only: "<color:#ff6b81>Only players can open the item browser.</color>"

@@ -12,7 +12,7 @@ It has unit tests, live Paper/Folia fake-player tests, and GitHub Actions CI/CD.
 
 For mandatory coding standards, Folia rules, version bumping, and testing workflows, see [CONTRIBUTING.md](CONTRIBUTING.md). Every change bumps `<version>` in `pom.xml` and must pass `.\mvnw.cmd -B clean verify -P live-test` (about 4 minutes; both servers) before it is committed.
 
-**Current version:** 2.67.0 on `main` (2026-12-23); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
+**Current version:** 2.68.0 on `main` (2026-12-24); `pom.xml` is the source of truth. The sections below are the history, oldest first. The next change bumps the patch number for a fix or the minor number for a feature. Work is committed straight to `main` (the old `test-server` branch is gone).
 
 ## Current implementation
 
@@ -774,4 +774,11 @@ This file is the project's running notes for developers. Update it in the same c
 - `-Dlive.femmobs.jar=<jar>` puts FemMobs on the live test servers and runs the whole way from the command to the mob. CI has no FemMobs jar and skips that part.
 - Tested: unit tests for the file, and the live fake-player suite four ways: Paper and Folia, each with and without FemMobs. With FemMobs: get one with the command, place it, the FemMobs mob spawns at night with `ignore-light` on, and a reload changes the placed spawner.
 - Two live test steps fixed on the way. The sword step's pig suffocated in a spawner left by an earlier failed run (the test worlds are kept between runs), so the suite clears that spot at the start. The smithing step could lose an item when a console give landed before a put-back click; it now waits for the put-back.
-- Open: Silk Touch, how players get one (shop, recipe, drops), stacking of spawner mobs, whether bosses should be allowed, and spawn eggs (one used on a placed spawner changes its type until the next reload or chunk load). Not on live.
+- Open: how players get one (shop, recipe, drops), stacking of spawner mobs, a limit on how many someone places, and spawn eggs (one used on a placed spawner changes its type until the next reload or chunk load). Not on live.
+
+## Silk Touch for mob spawners, no bosses (2.68.0, 2026-12-24)
+- Breaking a placed spawner with a Silk Touch pickaxe gives its item back, with no XP so it can't be farmed. Without Silk Touch, in an explosion, or when the spawner is gone from `spawners.yml`, it's still destroyed.
+- The drop happens at MONITOR priority, so a break that a protection plugin cancels never drops one.
+- Bosses can't go in spawners: FemMobs 2.7.1 leaves them out of `femItemsSpawnerMobs()` and won't spawn one from a spawner either. The unknown-mob message says so.
+- Players don't see any of this: `/femitems` is op-only and `spawners.yml` is all comments until someone adds one.
+- Tested: the live fake-player suite on Paper and Folia, with and without FemMobs: mined with Silk Touch (item back, no XP), placed again with its settings, mined without (nothing drops). With FemMobs: a boss is refused.

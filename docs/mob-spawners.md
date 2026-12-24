@@ -22,7 +22,7 @@ Run `/femitems reload`, then `/femitems spawner grunt_basic [player]` (permissio
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `mob` | needed | A FemMobs mob id, the same ones `/mob` uses |
+| `mob` | needed | A FemMobs mob id, the same ones `/mob` uses. Bosses can't go in a spawner |
 | `name` | `<Mob> Spawner` | The item's name, with `&` colours or MiniMessage. The default text is `spawner-name` in `messages.yml` |
 | `lore` | none | Lines under the name |
 | `delay` | `10-40` | Seconds between spawns, shortest-longest, or one number (0.5 to 1600) |
@@ -38,6 +38,6 @@ Good to know:
 - If you delete a spawner from the file, placed ones keep working with their last settings, but items you still have do nothing when placed.
 - `max-nearby` counts by vanilla type, so a zombie-based spawner also counts plain zombies nearby.
 - The mobs count as spawner mobs: drop rules with `ignore-spawners: true` skip them. They don't stack with FemMobs' mob stacking.
-- Breaking a placed spawner destroys it, even with Silk Touch.
+- Break a placed spawner with a Silk Touch pickaxe to get it back (no XP then). Anything else destroys it, explosions included, and so does breaking one you've deleted from the file.
 - If the mob is removed from FemMobs, the spawner spawns nothing. Without FemMobs it spawns the plain vanilla mob.
 - A mistake in `spawners.yml` makes `/femitems reload` fail with the file and line, and the old settings keep running.

@@ -5,6 +5,7 @@ import dev.femitems.plugin.Messages
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Chunk
+import org.bukkit.GameMode
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
@@ -13,10 +14,12 @@ import org.bukkit.block.BlockFace
 import org.bukkit.block.CreatureSpawner
 import org.bukkit.block.spawner.SpawnRule
 import org.bukkit.block.spawner.SpawnerEntry
+import org.bukkit.enchantments.Enchantment
 import org.bukkit.entity.EntityType
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.world.ChunkLoadEvent
 import org.bukkit.inventory.ItemStack
@@ -36,7 +39,7 @@ class MobSpawners(private val plugin: Plugin) : Listener {
 
     private val femMobs: Plugin? get() = plugin.server.pluginManager.getPlugin("FemMobs")?.takeIf { it.isEnabled }
 
-    /** FemMobs' mob ids with their entity type; null when FemMobs is missing or too old to have the hook. */
+    /** FemMobs' mob ids (no bosses) with their entity type; null when FemMobs is missing or too old to have the hook. */
     fun mobs(): Map<String, EntityType>? {
         val femMobs = femMobs ?: return null
         val result = try {
@@ -80,6 +83,21 @@ class MobSpawners(private val plugin: Plugin) : Listener {
         state.persistentDataContainer.set(ID_KEY, PersistentDataType.STRING, id)
         fill(state, mobs().orEmpty())
         state.update(true, false)
+    }
+
+    /**
+     * A Silk Touch pickaxe gives the spawner back, without the XP (or placing and breaking it would farm XP).
+     * MONITOR, so a break another plugin cancels never drops one.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onBreak(event: BlockBreakEvent) {
+        if (event.player.gameMode == GameMode.CREATIVE || !event.isDropItems) return
+        val state = event.block.getState(false) as? CreatureSpawner ?: return
+        val spawner = spawners[state.persistentDataContainer.get(ID_KEY, PersistentDataType.STRING)] ?: return
+        val tool = event.player.inventory.itemInMainHand
+        if (!tool.containsEnchantment(Enchantment.SILK_TOUCH) || !event.block.isPreferredTool(tool)) return
+        event.expToDrop = 0
+        event.block.world.dropItemNaturally(event.block.location, create(spawner))
     }
 
     @EventHandler
