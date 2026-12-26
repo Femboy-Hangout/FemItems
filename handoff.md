@@ -782,3 +782,5 @@ This file is the project's running notes for developers. Update it in the same c
 - Bosses can't go in spawners: FemMobs 2.7.1 leaves them out of `femItemsSpawnerMobs()` and won't spawn one from a spawner either. The unknown-mob message says so.
 - Players don't see any of this: `/femitems` is op-only and `spawners.yml` is all comments until someone adds one.
 - Tested: the live fake-player suite on Paper and Folia, with and without FemMobs: mined with Silk Touch (item back, no XP), placed again with its settings, mined without (nothing drops). With FemMobs: a boss is refused.
+- Also merged the Lands 9.6.0 fix (placeable items follow claims again), which live has been running since 2026-12-24 as `femitems-2.67.0-lands1.jar`.
+- The smithing live step had one more spot where a console give could land before a put-back click (it failed a Paper run); it now waits there too.

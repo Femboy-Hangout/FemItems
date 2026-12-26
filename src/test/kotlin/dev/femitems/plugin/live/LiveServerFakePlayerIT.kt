@@ -2697,6 +2697,9 @@ class LiveServerFakePlayerIT {
         op.clickContainerSlot(smithy, 33) // back to hotbar 2
         op.clickContainerSlot(smithy, 2)
         op.clickContainerSlot(smithy, 31) // back to hotbar 0
+        // Both have to be back before the next console give, or that item takes their slot and gets swapped around.
+        smithyHotbarSlot("minecraft:netherite_helmet[minecraft:custom_data]")
+        smithyHotbarSlot("""*[minecraft:custom_data~{PublicBukkitValues:{"femitems:item":"livetest:ruby"}}]""")
         // A vanilla netherite upgrade of the custom (diamond) ruby helmet: no result.
         // Ask the server where each given item went: a console give can run before the put-back clicks above, so
         // an item can land in a slot those clicks were about to fill (it used to be assumed: flaky on Paper).
