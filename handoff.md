@@ -784,3 +784,9 @@ This file is the project's running notes for developers. Update it in the same c
 - Tested: the live fake-player suite on Paper and Folia, with and without FemMobs: mined with Silk Touch (item back, no XP), placed again with its settings, mined without (nothing drops). With FemMobs: a boss is refused.
 - Also merged the Lands 9.6.0 fix (placeable items follow claims again), which live has been running since 2026-12-24 as `femitems-2.67.0-lands1.jar`.
 - The smithing live step had one more spot where a console give could land before a put-back click (it failed a Paper run); it now waits there too.
+
+## Mob spawners taken out for now (2.69.0, 2026-12-26)
+- `/femitems spawner`, `spawners.yml`, their messages and the FemMobs hook are gone, in FemMobs 2.11.0 too. They were staff-only and no spawner was ever set up on live. A `spawners.yml` left on a server does nothing. A spawner made with it would go back to a plain vanilla one.
+- To bring them back, revert this commit (code from 2.67.0 and 2.68.0) and FemMobs' matching one. The sections above still describe how they worked.
+- `ignore-spawners` in drop rules is older and still works.
+- Kept from those versions: the Lands 9.6.0 fix and the steadier live test steps.

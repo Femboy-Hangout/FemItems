@@ -25,7 +25,6 @@ Everything is in YAML and reloads live with `/femitems reload`.
   - [Custom items](docs/custom-items.md): every item option, abilities, set bonuses, skins and menus
   - [Recipes](docs/recipes.md): crafting, smelting and smithing upgrades
   - [Mob drops and loot](docs/mob-drops.md): drop rules, farm safeguards and blocked vanilla loot
-  - [Mob spawners](docs/mob-spawners.md): make your own spawners for FemMobs mobs
   - [Resource pack](docs/resource-pack.md): hosting the pack and updating it
   - [Jukebox and music](docs/jukebox.md): songs, Custom Jukeboxes and discs
   - [Development](docs/development.md): building, tests and CI
@@ -117,7 +116,6 @@ Players need the server resource pack to see the textures. Without it, custom it
 | `/femitems gui` | `femitems.reload` | The item menu for staff, with ids. Click to take an item with `femitems.give` (shift-click for a stack). |
 | `/femitems items` | `femitems.reload` | Lists every custom item id. |
 | `/femitems give <player> <namespace:item> [amount]` | `femitems.give` | Gives a custom item. |
-| `/femitems spawner <id> [player]` | `femitems.give` | Gives a mob spawner from `spawners.yml` (needs FemMobs 2.7.0 or newer). See [Mob spawners](docs/mob-spawners.md). |
 | `/femitems pack` | `femitems.reload` | Shows the resource pack status and checks the uploaded copy again. |
 | `/femitems debug` | `femitems.reload` | Turns mob-death diagnostics in the console on or off. |
 | `/femitems stats` | `femitems.reload` | Sizes of internal stores, to check nothing grows over time. |
@@ -131,8 +129,8 @@ Players need the server resource pack to see the textures. Without it, custom it
 | Permission | Default | Allows |
 | --- | --- | --- |
 | `femitems.items` | everyone | `/items`, `/items particles` and `/items skin` |
-| `femitems.reload` | op | All `/femitems` admin commands except `give`, `spawner` and `skin` |
-| `femitems.give` | op | `/femitems give`, `/femitems spawner`, and taking items from `/femitems gui` |
+| `femitems.reload` | op | All `/femitems` admin commands except `give` and `skin` |
+| `femitems.give` | op | `/femitems give`, and taking items from `/femitems gui` |
 | `femitems.skin` | op | `/femitems skin ...` |
 | `femitems.skins.<namespace>.<skin>` | op | Wearing that skin (or the skin's own `permission:`) |
 | `femjukebox.admin` | op | `/femjukebox give`, `disc`, `map`, `unlock`, `lock`, `library`, `reload`, every cover, the admin disc page, using an Admin Jukebox, and keeping one when breaking it |
@@ -146,7 +144,6 @@ Players need the server resource pack to see the textures. Without it, custom it
 | `config.yml` | Settings: `blocked-loot`, item effects in PvP, advancements, `bedrock-forms`, `advanced:` (decorations per chunk, particle range), `resource-pack:` |
 | `drops/` | Mob drop rules, one per id, in any `.yml` file there (sub-folders too). Empty on a new server (FemItems ships no drops); the SMP's rules are in [docs/examples/drops](docs/examples/drops) to copy by hand. Nothing is ever put back. Older servers may still have them under `mobs:` in `config.yml`; that keeps working. |
 | `recipes/` | Recipes, the same way: empty on a new server, examples in [docs/examples/recipes](docs/examples/recipes) (older servers: `recipes:` in `config.yml`). |
-| `spawners.yml` | Your mob spawners ([how](docs/mob-spawners.md)). Only an example in comments at first. |
 | `messages.yml` | Every chat message and the words in the `/items` and jukebox menus (`menus:`, `jukebox.menu:`), in [MiniMessage](https://docs.advntr.dev/minimessage/format.html). Set a prefix to `""` to remove it. A deleted or broken message falls back to the default. |
 | `contents/<namespace>/` | Content packs: `textures/`, `models/` and any number of `.yml` files with `items:`, `sets:`, `equipment:` and `categories:`, so a big pack can be split (e.g. `boss-loot.yml`, `sets.yml`); an id can only be in one of them ([how](docs/custom-items.md#content-packs)) |
 | `resourcepack/femitems-items.zip` | The built pack to upload |

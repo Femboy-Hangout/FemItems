@@ -4,7 +4,7 @@
 
 Every player-facing feature is tested by fake players doing exactly what a real player would do, on both Paper and Folia, in `src/test/kotlin/dev/femitems/plugin/live/LiveServerFakePlayerIT.kt`. The test servers run in offline mode, so `FakePlayerClient` (built on MCProtocolLib) logs in under any name without a Minecraft account. Unit tests and "it compiles" aren't enough for player-facing changes.
 
-Run them with `.\mvnw.cmd -B clean verify -P live-test` (about 8 minutes). Add `"-Dlive.platform=paper"` or `folia` to run one platform while you iterate, but run both before pushing. Add `"-Dlive.femmobs.jar=<path to a FemMobs jar>"` to also run FemMobs on the test servers and check that a mob spawner really spawns its mob (CI doesn't have the jar, so it skips that part).
+Run them with `.\mvnw.cmd -B clean verify -P live-test` (about 8 minutes). Add `"-Dlive.platform=paper"` or `folia` to run one platform while you iterate, but run both before pushing.
 
 ## Rules
 

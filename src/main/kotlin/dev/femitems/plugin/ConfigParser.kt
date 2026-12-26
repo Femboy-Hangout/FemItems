@@ -22,7 +22,7 @@ object ConfigParser {
     private val ENCHANT_ERROR_PATTERN: Pattern =
         Pattern.compile("recipes\\.([A-Za-z0-9_-]+)\\.result\\.enchants\\.([^\\s]+)")
     private val PATH_ERROR_PATTERN: Pattern =
-        Pattern.compile("(?:mobs|recipes|items|equipment|spawners)\\.(?!yml\\b)([A-Za-z0-9_-]+)(?:\\.([A-Za-z0-9_-]+))?")
+        Pattern.compile("(?:mobs|recipes|items|equipment)\\.(?!yml\\b)([A-Za-z0-9_-]+)(?:\\.([A-Za-z0-9_-]+))?")
 
     /**
      * @param customItems custom items (by `namespace:key`) that recipes and drops may reference, mapped to

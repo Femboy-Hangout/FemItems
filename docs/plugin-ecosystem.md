@@ -39,12 +39,11 @@ All of them are Kotlin, Java 25, Paper and Folia 26.3, with a `paper-plugin.yml`
 | Event-only drops | FemMobs → FemItems | Event mobs also get `femmobs.event.<event>`, structure mobs `femmobs.structure.<type>` | FemMobs `Events.kt`, `Structures.kt` |
 | Boss loot winner | FemMobs → FemItems | PDC `femmobs:loot_winner` (UUID string) on the boss, set on the killing blow; FemItems gives first-kill drops, `announce` and `max-per-hour` to that player | FemMobs `BossLoot.kt` (`markWinner`); FemItems `FemItemsPlugin.onMobDeath` |
 | Which drops are custom | FemItems → FemMobs | PDC `femitems:item` on every custom item stack; FemMobs hands only those to the winner | FemMobs `BossLoot.kt`, `FightReports.kt` |
-| Mob spawners | FemItems ↔ FemMobs | FemItems (`spawners.yml`, `/femitems spawner`) gets the mob ids and entity types from `FemMobsPlugin.femItemsSpawnerMobs()` (reflection). The placed spawner holds the mob id in PDC `femitems:spawner_mob`; FemMobs reads it when the spawner goes off and spawns its mob instead | FemItems `items/MobSpawners.kt`; FemMobs `Spawners.kt` |
 | Quest NPCs | FemMobs ↔ FemQuests | Reflection on the other plugin's main class: `QuestBridge` in FemMobs calls `femMobs*` methods on `FemQuestsPlugin`; FemQuests calls `femQuestsNpcLocation` on `FemMobsPlugin` | FemMobs `NpcFeature.kt` (`QuestBridge`); FemQuests `FemQuestsPlugin.kt` ("FemMobs NPCs"), `Npcs.kt` |
 | Skins API | FemItems → any | `FemItemsSkins` interface registered in Bukkit's `ServicesManager` | FemItems `api/FemItemsSkins.kt`, `items/SkinApi.kt` |
 | `/settings` Music page | FemItems → FemCore | A service FemCore finds by the interface's name (`settings/FemSettings.kt` must keep FemCore's exact names and types) | FemItems `settings/` |
 
-**Reflection hooks are an API.** Renaming or changing the parameters of a `femMobs*` / `femQuests*` / `femItems*` method silently breaks the other plugin (it only logs a warning). Change both sides together.
+**Reflection hooks are an API.** Renaming or changing the parameters of a `femMobs*` / `femQuests*` method silently breaks the other plugin (it only logs a warning). Change both sides together.
 
 ## Mob death: who does what, in order
 

@@ -50,19 +50,6 @@ object Messages {
     fun gaveCustomItem(amount: Int, id: String, target: String): Component =
         render("gave-item", value("amount", amount), value("id", id), value("target", target))
 
-    /** The item name of a mob spawner that has no `name:` of its own. */
-    fun spawnerName(mob: String): Component = MessageTexts.render("items.spawner-name", value("mob", mob))
-
-    fun gaveSpawner(id: String, target: String): Component = render("gave-spawner", value("id", id), value("target", target))
-
-    fun unknownSpawner(id: String): Component = render("spawner-unknown", value("id", id))
-
-    fun unknownSpawnerMob(mob: String): Component = render("spawner-unknown-mob", value("mob", mob))
-
-    fun spawnerNoFemMobs(): Component = render("spawner-no-femmobs")
-
-    fun spawnerNeedsPlayer(): Component = render("spawner-needs-player")
-
     /** An `announce: true` item dropped. [item] is its hoverable name; [player] is null with no player killer. */
     fun rareDrop(player: String?, item: Component, mob: Component): Component =
         if (player != null) render("rare-drop", value("player", player), Placeholder.component("item", item), Placeholder.component("mob", mob))
@@ -118,7 +105,7 @@ object Messages {
     fun configError(line: Int?, detail: String, source: String = "config.yml"): Component {
         val key = when {
             source == "config.yml" -> "config-error"
-            source.startsWith("drops/") || source.startsWith("recipes/") || source == "spawners.yml" -> "content-error"
+            source.startsWith("drops/") || source.startsWith("recipes/") -> "content-error"
             else -> "pack-error"
         } + (if (line != null) "-at-line" else "")
         return render(key, value("line", line ?: 0), value("file", source))

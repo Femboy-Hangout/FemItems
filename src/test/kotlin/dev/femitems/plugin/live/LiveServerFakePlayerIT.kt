@@ -119,10 +119,6 @@ class LiveServerFakePlayerIT {
                     server.sendConsoleCommand("op FakeOp")
                     server.awaitLog(Regex("""Made FakeOp a server operator"""), fromOffset = logBeforeOp)
 
-                    // The world is kept between runs: a run that failed in the spawner steps left its spawner where the
-                    // sword step puts its pig, which then suffocated and lost more health than the hit took.
-                    opPlayer.sendCommand("setblock 0 -60 2 minecraft:air")
-
                     // Verify the bare /femitems info panel shows version, platform, and default counts
                     val opChatBeforeInfo = opPlayer.chatCount()
                     opPlayer.sendCommand("femitems")
@@ -529,7 +525,6 @@ class LiveServerFakePlayerIT {
 
                     runJukeboxSuite(server, opPlayer, guestPlayer)
                     runCustomItemsSuite(server, opPlayer, guestPlayer)
-                    runSpawnerSuite(server, opPlayer, guestPlayer)
                     runSoakTest(server, opPlayer)
                 }
             }
@@ -3447,142 +3442,6 @@ class LiveServerFakePlayerIT {
         mark = op.chatCount()
         op.sendCommand("femitems reload")
         op.awaitChatContaining("[FemItems] Config reloaded.", sinceIndex = mark)
-    }
-
-    /**
-     * Mob spawners from spawners.yml. Without FemMobs: the command says it's needed, and a placed spawner item (made
-     * with /give) gets its settings. With `-Dlive.femmobs.jar`: the whole way from the command to the FemMobs mob.
-     */
-    private fun runSpawnerSuite(server: LiveServerHarness, op: FakePlayerClient, guest: FakePlayerClient) {
-        val platform = server.platform
-        val file = server.pluginDataDir().resolve("spawners.yml")
-        assertTrue(Files.isRegularFile(file), "[$platform] spawners.yml is written on a first start")
-        val original = Files.readString(file)
-        fun write(amount: String) = Files.writeString(
-            file,
-            """
-            live_pigs:
-              mob: live_pig
-              name: "&6Live Pigs"
-              delay: 1-2
-              amount: $amount
-              max-nearby: 5
-              player-range: 20
-              spawn-range: 3
-              ignore-light: true
-            live_boss_spawner:
-              mob: live_boss
-            """.trimIndent() + "\n",
-        )
-        fun reload(expected: String) {
-            val mark = op.chatCount()
-            op.sendCommand("femitems reload")
-            op.awaitChatContaining(expected, sinceIndex = mark)
-        }
-        fun awaitSpawnerBlock(nbt: String, what: String) {
-            val deadline = System.currentTimeMillis() + 10_000
-            while (!conditional(op, "execute if block 0 -60 2 minecraft:spawner$nbt")) {
-                assertTrue(System.currentTimeMillis() < deadline, "[$platform] $what (expected $nbt)")
-                Thread.sleep(300)
-            }
-        }
-        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
-        clearInventory(server, op, platform)
-        op.sendCommand("kill @e[type=!minecraft:player,distance=..20]")
-        op.sendCommand("setblock 0 -60 2 minecraft:air")
-        Thread.sleep(500)
-
-        // With FemMobs: give it a plain pig profile to spawn.
-        if (server.femMobsJar != null) {
-            val mobs = server.serverDir.resolve("plugins").resolve("FemMobs").resolve("mobs")
-            Files.writeString(mobs.resolve("live-test.yml"), "live_pig:\n  entity-type: PIG\n  name: \"Live Pig\"\n  persistent: true\n" +
-                "live_boss:\n  entity-type: PIG\n  name: \"Live Boss\"\n  boss:\n    health-bar: RED\n")
-            val logMark = server.readLog().length
-            server.sendConsoleCommand("femmobs reload")
-            server.awaitLog(Regex("(?i)reloaded"), fromOffset = logMark)
-        }
-
-        // A mistake names the file and line; the fixed file loads.
-        write("none")
-        reload("spawners.yml at line 5.")
-        write("2")
-        reload("[FemItems] Config reloaded.")
-
-        val guestMark = guest.chatCount()
-        guest.sendCommand("femitems spawner live_pigs")
-        guest.assertNoChatContaining("spawner to", sinceIndex = guestMark)
-        val mark = op.chatCount()
-        op.sendCommand("femitems spawner nosuch")
-        op.awaitChatContaining("[FemItems] There's no spawner called nosuch in spawners.yml.", sinceIndex = mark)
-        op.sendCommand("femitems spawner live_pigs")
-        if (server.femMobsJar == null) {
-            op.awaitChatContaining("[FemItems] Mob spawners need FemMobs", sinceIndex = mark)
-            op.sendCommand("""give @s minecraft:spawner[custom_data={PublicBukkitValues:{"femitems:spawner":"live_pigs"}}]""")
-        } else {
-            op.awaitChatContaining("[FemItems] Gave the live_pigs spawner to FakeOp.", sinceIndex = mark)
-            op.sendCommand("femitems spawner live_boss_spawner")
-            op.awaitChatContaining("[FemItems] FemMobs has no mob called live_boss that can go in a spawner", sinceIndex = mark)
-        }
-        holdItem(op, "minecraft:spawner")
-        server.sendConsoleCommand("time set midnight") // too dark for a pig without ignore-light
-        op.useItemOnBlock(0, -61, 2)
-        awaitSpawnerBlock(
-            """{SpawnCount:2s,MinSpawnDelay:20s,MaxSpawnDelay:40s,MaxNearbyEntities:5s,RequiredPlayerRange:20s,SpawnRange:3s,PublicBukkitValues:{"femitems:spawner_mob":"live_pig"}}""",
-            "The placed spawner doesn't have its settings",
-        )
-
-        if (server.femMobsJar != null) {
-            awaitSpawnerBlock("""{SpawnData:{entity:{id:"minecraft:pig"}}}""", "The placed spawner doesn't have the mob's type")
-            val spawned = "execute if entity @e[type=minecraft:pig,tag=femmobs.profile.live_pig,distance=..12]"
-            val deadline = System.currentTimeMillis() + 60_000
-            while (!conditional(op, spawned) && System.currentTimeMillis() < deadline) Thread.sleep(1000)
-            assertTrue(conditional(op, spawned), "[$platform] The spawner never spawned the FemMobs mob")
-            assertFalse(conditional(op, "execute if entity @e[type=minecraft:pig,tag=!femmobs.profile.live_pig,distance=..12]"), "[$platform] The spawner also spawned a plain pig")
-        }
-
-        // A reload changes the spawner that's already placed.
-        write("3")
-        reload("[FemItems] Config reloaded.")
-        awaitSpawnerBlock("{SpawnCount:3s}", "A reload didn't change the placed spawner")
-
-        // A Silk Touch pickaxe gives the same spawner back without XP, and it works when placed again.
-        val spawnerItem = """execute if items entity @s container.* minecraft:spawner[custom_data~{PublicBukkitValues:{"femitems:spawner":"live_pigs"}}]"""
-        fun mineSpawner(pickaxe: String) {
-            clearInventory(server, op, platform)
-            server.sendConsoleCommand("xp set FakeOp 0 levels")
-            server.sendConsoleCommand("xp set FakeOp 0 points")
-            server.sendConsoleCommand("give FakeOp $pickaxe")
-            holdItem(op, "minecraft:netherite_pickaxe")
-            op.breakBlock(0, -60, 2, Duration.ofSeconds(2))
-            val deadline = System.currentTimeMillis() + 10_000
-            while (!conditional(op, "execute if block 0 -60 2 minecraft:air")) {
-                assertTrue(System.currentTimeMillis() < deadline, "[$platform] The spawner was never broken")
-                Thread.sleep(300)
-            }
-            op.sendCommand("tp @s 0.5 -60 2.5 0 0") // onto the drop
-            Thread.sleep(3000)
-        }
-        server.sendConsoleCommand("gamemode survival FakeOp")
-        mineSpawner("minecraft:netherite_pickaxe[enchantments={\"minecraft:silk_touch\":1}]")
-        assertTrue(conditional(op, spawnerItem), "[$platform] Silk Touch didn't give the spawner back")
-        assertTrue(conditional(op, "execute if entity @s[level=0]"), "[$platform] Silk Touch also gave the spawner's XP")
-        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
-        op.sendCommand("kill @e[type=!minecraft:player,distance=..20]")
-        Thread.sleep(500)
-        holdItem(op, "minecraft:spawner")
-        op.useItemOnBlock(0, -61, 2)
-        awaitSpawnerBlock("{SpawnCount:3s}", "The spawner from Silk Touch doesn't work when it's placed again")
-        mineSpawner("minecraft:netherite_pickaxe")
-        assertFalse(conditional(op, spawnerItem), "[$platform] A spawner dropped without Silk Touch")
-        op.sendCommand("tp @s 0.5 -60 0.5 0 0")
-
-        op.sendCommand("setblock 0 -60 2 minecraft:air")
-        Thread.sleep(300)
-        op.sendCommand("kill @e[type=!minecraft:player,distance=..20]")
-        server.sendConsoleCommand("time set noon")
-        clearInventory(server, op, platform)
-        Files.writeString(file, original)
-        reload("[FemItems] Config reloaded.")
     }
 
     /**
