@@ -766,27 +766,8 @@ This file is the project's running notes for developers. Update it in the same c
 - Tests: MessagesTest, JukeboxParsingTest and the live fake-player assertions follow the new texts; `./mvnw -B clean verify -P live-test` on Paper and Folia.
 - 2.66.3: the live test's "Nothing in range." step now clears every mob within 20 blocks, not just pigs. On Folia a mob left from an earlier step took the aura hit and started its 60 s cooldown, which failed the 2.66.2 run. Test-only change.
 
-## Mob spawners (2.67.0, 2026-12-23)
-- `spawners.yml` + `/femitems spawner <id> [player]` (`femitems.give`): spawners for FemMobs mobs, for the skyblock. Options: mob, name, lore, delay, amount, max-nearby, player-range, spawn-range, ignore-light. Read with the rest of the config, so a mistake fails the reload with its line.
-- How: they're vanilla spawners with their settings filled in (`MobSpawners.kt`). The block holds its spawner id (PDC `femitems:spawner`) and the mob id (`femitems:spawner_mob`); FemMobs 2.7.0 cancels the vanilla spawn on that second key and spawns its own mob. Mob ids and entity types come from FemMobs' `femItemsSpawnerMobs()` by reflection.
-- Placed spawners get the current settings on place, on chunk load and on a reload, so tuning one doesn't mean replacing it.
-- `ignore-light` uses a spawn rule that skips all of vanilla's checks, the ground included, so FemItems cancels spawns with no solid block under them (nothing falls into the void).
-- `-Dlive.femmobs.jar=<jar>` puts FemMobs on the live test servers and runs the whole way from the command to the mob. CI has no FemMobs jar and skips that part.
-- Tested: unit tests for the file, and the live fake-player suite four ways: Paper and Folia, each with and without FemMobs. With FemMobs: get one with the command, place it, the FemMobs mob spawns at night with `ignore-light` on, and a reload changes the placed spawner.
-- Two live test steps fixed on the way. The sword step's pig suffocated in a spawner left by an earlier failed run (the test worlds are kept between runs), so the suite clears that spot at the start. The smithing step could lose an item when a console give landed before a put-back click; it now waits for the put-back.
-- Open: how players get one (shop, recipe, drops), stacking of spawner mobs, a limit on how many someone places, and spawn eggs (one used on a placed spawner changes its type until the next reload or chunk load). Not on live.
-
-## Silk Touch for mob spawners, no bosses (2.68.0, 2026-12-24)
-- Breaking a placed spawner with a Silk Touch pickaxe gives its item back, with no XP so it can't be farmed. Without Silk Touch, in an explosion, or when the spawner is gone from `spawners.yml`, it's still destroyed.
-- The drop happens at MONITOR priority, so a break that a protection plugin cancels never drops one.
-- Bosses can't go in spawners: FemMobs 2.7.1 leaves them out of `femItemsSpawnerMobs()` and won't spawn one from a spawner either. The unknown-mob message says so.
-- Players don't see any of this: `/femitems` is op-only and `spawners.yml` is all comments until someone adds one.
-- Tested: the live fake-player suite on Paper and Folia, with and without FemMobs: mined with Silk Touch (item back, no XP), placed again with its settings, mined without (nothing drops). With FemMobs: a boss is refused.
-- Also merged the Lands 9.6.0 fix (placeable items follow claims again), which live has been running since 2026-12-24 as `femitems-2.67.0-lands1.jar`.
-- The smithing live step had one more spot where a console give could land before a put-back click (it failed a Paper run); it now waits there too.
-
-## Mob spawners taken out for now (2.69.0, 2026-12-26)
-- `/femitems spawner`, `spawners.yml`, their messages and the FemMobs hook are gone, in FemMobs 2.11.0 too. They were staff-only and no spawner was ever set up on live. A `spawners.yml` left on a server does nothing. A spawner made with it would go back to a plain vanilla one.
-- To bring them back, revert this commit (code from 2.67.0 and 2.68.0) and FemMobs' matching one. The sections above still describe how they worked.
-- `ignore-spawners` in drop rules is older and still works.
-- Kept from those versions: the Lands 9.6.0 fix and the steadier live test steps.
+## Cleanup and Lands fix (2.67.0 to 2.69.0, 2026-12-26)
+- Merged the Lands 9.6.0 fix: placeable items follow claims again. Live has had it since 2026-12-24.
+- 2.69.0 takes out a staff-only feature from 2.67.0 that was never used on live. FemMobs 2.11.0 drops its half.
+- The smithing live step could lose an item when a console give landed before a put-back click. It now waits for each put-back. A failed step also lists what the player holds, and a wrong hit lists the damage seen.
+- Tested: `./mvnw -B clean verify -P live-test` on Paper and Folia; boots with FemMobs 2.11.0 on Paper 26.4.1 build 90.
